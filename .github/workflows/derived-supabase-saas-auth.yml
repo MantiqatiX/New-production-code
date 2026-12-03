@@ -57,7 +57,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Start local Supabase for schema type generation
-        run: npm run db:start
+        run: npm run db:start:minimal
 
       - name: Rebuild local database from committed migrations
         run: npm run db:reset
@@ -101,7 +101,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Start local Supabase
-        run: npm run db:start
+        run: npm run db:start:minimal
 
       - name: Rebuild local database from migrations
         run: npm run db:reset
