@@ -16,8 +16,9 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 
 ## Repository map
 
-- `docs/` — architecture, deployment, data protection, incident response, backup/restore, release and readiness guidance.
+- `docs/` — architecture, deployment, data protection, incident response, backup/restore, release and readiness guidance, plus the external-source catalog and import rules.
 - `templates/` — runnable static-site, React/Vite, Next.js, Node.js API and Python API starters, plus Supabase SQL examples and capability guides for authentication, webhooks, workers and containers.
+- `external-vendor/` — complete, independently pinned public-source snapshots for a directory application, a Supabase SaaS starter, and a multi-vendor marketplace. These are committed files, not submodules, and are not integrated into one another or MantiqatiX.
 - `.github/workflows/` — baseline CI, dependency review, CodeQL and OpenSSF Scorecard.
 - `.github/ISSUE_TEMPLATE/` — consistent bug and feature reports.
 
