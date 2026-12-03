@@ -48,7 +48,7 @@ Implement the interface in `templates/commerce/adapters/payment-provider.ts`. Pr
 
 ## P5 contract and validation
 
-The baseline contract is `ops/p5/commerce-contract.json`. Its defaults intentionally disable live payments and keep all financial capabilities NOT_CONFIGURED / NOT_IMPLEMENTED.
+The baseline contract is `ops/p5/commerce-contract.json`. Its defaults intentionally disable live payments and keep all financial capabilities NOT_CONFIGURED / NOT_IMPLEMENTED. Use the evidence templates in `ops/p5/evidence/` for sandbox payment scenarios, webhook security and settlement reconciliation; blank templates are not passed evidence.
 
 Run:
 
