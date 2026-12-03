@@ -380,6 +380,44 @@ BEGIN
      ) THEN
     RAISE EXCEPTION 'Failed workspace creation left partial organization or membership data';
   END IF;
+
+  -- Authorized owners may choose scopes at key creation; scope changes are forbidden afterward.
+  INSERT INTO public.api_keys (
+    org_id, user_id, name, key_hash, key_prefix, scopes
+  )
+  VALUES (
+    v_created_org_id,
+    auth.uid(),
+    'Scoped API key regression',
+    repeat('c', 64),
+    'sk_test_scope...',
+    ARRAY['identity:read', 'billing:read']::TEXT[]
+  );
+
+  SELECT count(*) INTO v_count
+    FROM public.api_keys
+   WHERE org_id = v_created_org_id
+     AND user_id = auth.uid()
+     AND scopes = ARRAY['identity:read', 'billing:read']::TEXT[];
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'API key scope selection was not persisted';
+  END IF;
+
+  v_forbidden := FALSE;
+  BEGIN
+    UPDATE public.api_keys
+       SET scopes = ARRAY['api_keys:manage']::TEXT[]
+     WHERE org_id = v_created_org_id
+       AND user_id = auth.uid()
+       AND name = 'Scoped API key regression';
+    RAISE EXCEPTION 'Authenticated owner unexpectedly changed API key scopes';
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_forbidden := TRUE;
+  END;
+  IF NOT v_forbidden THEN
+    RAISE EXCEPTION 'API key scope mutation was not rejected';
+  END IF;
 END;
 $assertions$;
 
