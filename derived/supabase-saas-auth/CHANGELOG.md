@@ -15,6 +15,11 @@ Format: [version] — date — description
 - Move email template imports to the unified `react-email` package and update Next.js server externalization.
 
 ### Invitation and ownership invariants
+### Supabase schema compatibility
+- Move tenant RLS helper functions from the protected `auth` schema to the non-exposed `private` schema.
+- Update all affected policies and restrict helper execution to the roles that evaluate those policies.
+- Add migration 024 so existing databases can move to the private helper schema without relying on privileges to alter Supabase-managed schemas.
+
 - Keep pending invitations unconsumed when the accepting user is already a member of the target organization.
 - Handle a concurrent duplicate membership insert without consuming the invitation.
 - Serialize owner demotions and removals through a write to the parent organization row, with an explicit path for organization-delete cascades.
