@@ -25,3 +25,15 @@ export function hashApiKey(apiKey: string): string {
 
   return createHash('sha256').update(apiKey, 'utf8').digest('hex')
 }
+
+/** Reject revoked or expired credentials before authorizing an API request. */
+export function isApiKeyRecordActive(
+  record: { revoked_at: string | null; expires_at: string | null },
+  now = Date.now()
+): boolean {
+  if (record.revoked_at !== null) return false
+  if (record.expires_at === null) return true
+
+  const expiry = new Date(record.expires_at).getTime()
+  return Number.isFinite(expiry) && expiry > now
+}
