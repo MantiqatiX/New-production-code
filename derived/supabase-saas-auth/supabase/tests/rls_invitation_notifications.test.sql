@@ -26,6 +26,12 @@ INSERT INTO auth.users (
     'authenticated', 'authenticated', 'tenant-b@example.test', '',
     now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb,
     now(), now()
+  ),
+  (
+    '30000000-0000-4000-8000-000000000003',
+    'authenticated', 'authenticated', 'unrelated@example.test', '',
+    now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb,
+    now(), now()
   );
 
 INSERT INTO public.organizations (id, name, slug) VALUES
