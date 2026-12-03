@@ -41,6 +41,12 @@ That's **4 weeks before you write a single line of your actual product**. This k
 
 ---
 
+## Dependency baseline
+
+- React Email 6.11.18 uses the unified `react-email` package for components and preview tooling.
+- Supabase CLI 3.5.0 is used for local database lifecycle and schema type generation.
+- CI runs on Node.js 24.
+
 ## Tech stack
 
 ```
