@@ -128,9 +128,7 @@ export async function POST(request: Request) {
       item: {
         _id: item._id,
         paid: item.paid,
-        submitter: item.submitter
-          ? { _id: item.submitter._id, _ref: item.submitter._ref }
-          : null,
+        submitter: item.submitter ? { _id: item.submitter._id } : null,
       },
       user: {
         _id: user._id,
