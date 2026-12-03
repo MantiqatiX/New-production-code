@@ -16,6 +16,7 @@ interface ApiKey {
 
 export default function ApiKeysPage() {
   const { membership, isAdmin, loading: orgLoading } = useOrg()
+  const orgId = membership?.org_id
   const [keys, setKeys] = useState<ApiKey[]>([])
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
@@ -27,7 +28,8 @@ export default function ApiKeysPage() {
   const [error, setError] = useState<string | null>(null)
 
   const fetchKeys = useCallback(async () => {
-    if (!membership?.org_id) {
+    await Promise.resolve()
+    if (!orgId) {
       setKeys([])
       setLoading(false)
       return
@@ -35,7 +37,7 @@ export default function ApiKeysPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`/api/api-keys?org_id=${membership.org_id}`)
+      const res = await fetch(`/api/api-keys?org_id=${orgId}`)
       const data = await res.json().catch(() => null) as { keys?: ApiKey[]; error?: string } | null
       if (!res.ok) {
         setError(data?.error ?? 'Unable to load API keys.')
@@ -48,9 +50,9 @@ export default function ApiKeysPage() {
     } finally {
       setLoading(false)
     }
-  }, [membership?.org_id])
+  }, [orgId])
 
-  useEffect(() => { fetchKeys() }, [fetchKeys])
+  useEffect(() => { void fetchKeys() }, [fetchKeys])
 
   async function createKey() {
     if (!newKeyName.trim() || !membership?.org_id) return
