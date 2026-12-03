@@ -3,6 +3,15 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
+const INVITATION_ERROR_MESSAGES: Record<string, string> = {
+  already_member: 'You are already a member of this organization. The invitation remains pending; ask an administrator to review your role.',
+  invitation_email_mismatch: 'This invitation was sent to a different email address. Sign in with the invited email account.',
+  invitation_already_used: 'This invitation has already been accepted.',
+  invitation_expired: 'This invitation has expired. Ask an administrator to send a new invitation.',
+  invalid_invitation: 'This invitation link is invalid or no longer available.',
+  account_email_unavailable: 'Your account email could not be verified. Please sign in again.',
+}
+
 export function AcceptInviteButton({ token }: { token: string }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -22,7 +31,12 @@ export function AcceptInviteButton({ token }: { token: string }) {
 
       const data = await res.json().catch(() => null) as { error?: string; success?: boolean } | null
       if (!res.ok || !data?.success) {
-        setError(data?.error ?? 'Failed to accept invitation')
+        const errorCode = data?.error
+        setError(
+          errorCode
+            ? INVITATION_ERROR_MESSAGES[errorCode] ?? 'Failed to accept invitation. Please try again.'
+            : 'Failed to accept invitation. Please try again.'
+        )
         return
       }
 

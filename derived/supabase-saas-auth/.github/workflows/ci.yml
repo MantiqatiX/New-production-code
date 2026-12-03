@@ -25,15 +25,24 @@ jobs:
       NEXT_PUBLIC_APP_URL: https://example.test
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Start local Supabase
+        run: npm run db:start:minimal
+
+      - name: Rebuild local database from migrations
+        run: npm run db:reset
+
+      - name: Generate database types from local schema
+        run: npm run db:types
 
       - name: Lint
         run: npm run lint
@@ -44,12 +53,6 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Start local Supabase
-        run: npm run db:start
-
-      - name: Rebuild local database from migrations
-        run: npm run db:reset
-
       - name: Run SQL privilege regression checks
         shell: bash
         run: |
@@ -57,6 +60,8 @@ jobs:
           DB_CONTAINER="$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}' | head -n 1)"
           test -n "$DB_CONTAINER"
           docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/security_privilege_checks.sql
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/functional_rls_checks.sql
+          bash supabase/checks/concurrent_owner_removal.sh "$DB_CONTAINER"
 
       - name: Stop local Supabase
         if: always()

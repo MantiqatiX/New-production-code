@@ -10,7 +10,7 @@ import {
   Preview,
   Section,
   Text,
-} from '@react-email/components'
+} from 'react-email'
 
 interface WelcomeEmailProps {
   firstName: string
@@ -21,13 +21,13 @@ export function WelcomeEmail({ firstName, appUrl }: WelcomeEmailProps) {
   return (
     <Html>
       <Head />
-      <Preview>Welcome to the app, {firstName}! Here's how to get started.</Preview>
+      <Preview>Welcome to the app, {firstName}! Here&apos;s how to get started.</Preview>
       <Body style={main}>
         <Container style={container}>
           <Heading style={h1}>Welcome, {firstName} 👋</Heading>
 
           <Text style={text}>
-            Your account is ready. Here's what you can do next:
+            Your account is ready. Here&apos;s what you can do next:
           </Text>
 
           <Section style={checklist}>

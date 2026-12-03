@@ -8,32 +8,32 @@ CREATE POLICY "org_members: owners and admins add members"
   ON public.organization_members
   FOR INSERT
   WITH CHECK (
-    auth.user_org_role(org_id) IN ('owner', 'admin')
-    AND (role <> 'owner' OR auth.user_org_role(org_id) = 'owner')
+    private.user_org_role(org_id) IN ('owner', 'admin')
+    AND (role <> 'owner' OR private.user_org_role(org_id) = 'owner')
   );
 
 CREATE POLICY "org_members: owners and admins update member roles"
   ON public.organization_members
   FOR UPDATE
   USING (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role <> 'owner'
     )
   )
   WITH CHECK (
     role <> 'owner'
-    OR auth.user_org_role(org_id) = 'owner'
+    OR private.user_org_role(org_id) = 'owner'
   );
 
 CREATE POLICY "org_members: owners and admins remove non-owner members"
   ON public.organization_members
   FOR DELETE
   USING (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role <> 'owner'
     )
   );

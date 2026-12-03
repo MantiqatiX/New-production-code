@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useOrg } from '@/hooks/use-org'
+import { useUser } from '@/hooks/use-user'
 import { formatDate } from '@/lib/utils'
 import { Key, Plus, Trash2, Copy, Check, AlertTriangle } from 'lucide-react'
 
 interface ApiKey {
   id: string
+  user_id: string
   name: string
   key_prefix: string
   last_used_at: string | null
@@ -16,6 +18,7 @@ interface ApiKey {
 
 export default function ApiKeysPage() {
   const { membership, isAdmin, loading: orgLoading } = useOrg()
+  const { user } = useUser()
   const [keys, setKeys] = useState<ApiKey[]>([])
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
@@ -157,7 +160,7 @@ export default function ApiKeysPage() {
             <div>
               <p className="text-sm font-semibold text-green-800">Save your key now</p>
               <p className="text-xs text-green-700 mt-0.5">
-                This is the only time you'll see the full key. It cannot be recovered.
+                This is the only time you&apos;ll see the full key. It cannot be recovered.
               </p>
             </div>
           </div>
@@ -179,7 +182,7 @@ export default function ApiKeysPage() {
             onClick={() => setRevealedKey(null)}
             className="mt-3 text-xs text-green-700 hover:text-green-900 underline"
           >
-            I've saved it, dismiss
+            I&apos;ve saved it, dismiss
           </button>
         </div>
       )}
@@ -213,7 +216,7 @@ export default function ApiKeysPage() {
             </button>
           </div>
           <p className="mt-2 text-xs text-gray-400">
-            Give your key a descriptive name so you know where it's used.
+            Give your key a descriptive name so you know where it&apos;s used.
           </p>
         </div>
       )}
@@ -240,7 +243,7 @@ export default function ApiKeysPage() {
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Key</th>
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Last used</th>
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Created</th>
-                {isAdmin && <th className="px-4 py-3" />}
+                <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -265,8 +268,8 @@ export default function ApiKeysPage() {
                   <td className="px-4 py-3 text-sm text-gray-500">
                     {formatDate(key.created_at)}
                   </td>
-                  {isAdmin && (
-                    <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right">
+                    {(membership?.role === 'owner' || key.user_id === user?.id) && (
                       <button
                         onClick={() => revokeKey(key.id)}
                         disabled={revoking === key.id}
@@ -275,8 +278,8 @@ export default function ApiKeysPage() {
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
-                    </td>
-                  )}
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -288,7 +291,7 @@ export default function ApiKeysPage() {
       <div className="mt-4 flex items-start gap-2">
         <AlertTriangle className="h-4 w-4 text-yellow-500 shrink-0 mt-0.5" />
         <p className="text-xs text-gray-500">
-          API keys grant full access to your organization's data. Never commit them to source control or share them publicly. Revoke immediately if compromised.
+          API keys grant full access to your organization&apos;s data. Never commit them to source control or share them publicly. Revoke immediately if compromised.
         </p>
       </div>
     </div>

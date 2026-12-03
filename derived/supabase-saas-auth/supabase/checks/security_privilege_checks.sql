@@ -1,4 +1,4 @@
--- Run manually in the Supabase SQL Editor after applying migrations 001 and 003-019.
+-- Run after replaying the complete timestamped migration chain through migration 024.
 -- Raises an exception if a sensitive privilege regresses.
 
 DO $$
@@ -27,6 +27,31 @@ BEGIN
       RAISE EXCEPTION 'Row Level Security is not enabled on public.%', v_table_name;
     END IF;
   END LOOP;
+
+  IF to_regprocedure('private.user_org_ids()') IS NULL
+     OR to_regprocedure('private.user_org_role(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'Private tenant RLS helper functions are missing';
+  END IF;
+
+  IF NOT has_schema_privilege('authenticated', 'private', 'USAGE')
+     OR NOT has_function_privilege('authenticated', 'private.user_org_ids()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.user_org_role(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated role cannot execute the private tenant RLS helpers';
+  END IF;
+
+  IF has_schema_privilege('authenticated', 'private', 'CREATE')
+     OR has_schema_privilege('anon', 'private', 'CREATE') THEN
+    RAISE EXCEPTION 'browser-facing roles can create objects in the private helper schema';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM pg_policy p
+     WHERE pg_get_expr(p.polqual, p.polrelid) LIKE '%auth.user_org_%'
+        OR pg_get_expr(p.polwithcheck, p.polrelid) LIKE '%auth.user_org_%'
+  ) THEN
+    RAISE EXCEPTION 'An RLS policy still references a helper function in the protected auth schema';
+  END IF;
 
   IF has_column_privilege('authenticated', 'public.invitations', 'token', 'SELECT') THEN
     RAISE EXCEPTION 'authenticated role can read public.invitations.token';
@@ -66,6 +91,18 @@ BEGIN
 
   IF NOT has_column_privilege('authenticated', 'public.api_keys', 'revoked_at', 'UPDATE') THEN
     RAISE EXCEPTION 'authenticated role cannot revoke an API key';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'SELECT')
+     OR has_column_privilege('anon', 'public.api_keys', 'key_hash', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.api_keys', 'SELECT')
+     OR has_table_privilege('anon', 'public.api_keys', 'SELECT') THEN
+    RAISE EXCEPTION 'browser-facing roles can read stored API key digests';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'key_prefix', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.api_keys', 'name', 'SELECT') THEN
+    RAISE EXCEPTION 'authenticated role lost safe API key metadata read access';
   END IF;
 
   IF has_table_privilege('authenticated', 'public.api_keys', 'DELETE') THEN
@@ -162,6 +199,20 @@ BEGIN
        AND NOT tgisinternal
   ) THEN
     RAISE EXCEPTION 'organization membership onboarding completion trigger is missing';
+  END IF;
+
+  IF position(
+       'already_member'
+       IN pg_get_functiondef('public.accept_invitation(text)'::regprocedure)
+     ) = 0 THEN
+    RAISE EXCEPTION 'accept_invitation does not protect pending invitations for existing members';
+  END IF;
+
+  IF position(
+       'UPDATE public.organizations'
+       IN pg_get_functiondef('public.guard_organization_membership_mutation()'::regprocedure)
+     ) = 0 THEN
+    RAISE EXCEPTION 'owner removal guard does not serialize through the organization row';
   END IF;
 
   -- Trigger functions are implementation details, not callable RPC endpoints.

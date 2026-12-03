@@ -6,7 +6,7 @@ import { sendWelcomeEmail } from '@/lib/email'
 const AuthWebhookSchema = z.object({
   record: z.object({
     email: z.string().email(),
-    raw_user_meta_data: z.record(z.unknown()).nullable().optional(),
+    raw_user_meta_data: z.record(z.string(), z.unknown()).nullable().optional(),
   }),
 })
 

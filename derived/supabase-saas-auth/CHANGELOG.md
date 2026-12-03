@@ -8,6 +8,28 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### Dependency security
+- Upgrade `@supabase/ssr` to 0.12.7 and `@supabase/supabase-js` to 2.120.0 to align with the generated PostgREST v12 database type definitions.
+- Pin the Supabase CLI to 3.5.0, Zod to 4.6.7, and PostCSS to 8.5.23 to address dependency audit findings.
+- Upgrade the Supabase CLI dependency to 3.5.0.
+- Upgrade React Email to 6.11.18 and remove the deprecated standalone component package.
+- Move email template imports to the unified `react-email` package and update Next.js server externalization.
+
+### Invitation and ownership invariants
+### Supabase schema compatibility
+- Move tenant RLS helper functions from the protected `auth` schema to the non-exposed `private` schema.
+- Update all affected policies and restrict helper execution to the roles that evaluate those policies.
+- Add migration 024 so existing databases can move to the private helper schema without relying on privileges to alter Supabase-managed schemas.
+
+- Keep pending invitations unconsumed when the accepting user is already a member of the target organization.
+- Handle a concurrent duplicate membership insert without consuming the invitation.
+- Serialize owner demotions and removals through a write to the parent organization row, with an explicit path for organization-delete cascades.
+- Extend local functional and privilege regression checks for both invariants.
+
+### Dependency security and tooling
+- Pinned Next.js and eslint-config-next to 15.5.29, the patched Next.js 15 maintenance release available at this audit date.
+- Replaced the deprecated `next lint` script with the ESLint CLI.
+
 ### Security and reliability hardening
 - Added atomic organization onboarding, invite-acceptance onboarding completion, and server-side onboarding completion on organization membership.
 - Hardened organization role changes and last-owner protection.

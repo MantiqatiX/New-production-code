@@ -41,6 +41,13 @@ That's **4 weeks before you write a single line of your actual product**. This k
 
 ---
 
+## Dependency baseline
+
+- React Email 6.11.18 uses the unified `react-email` package for components and preview tooling.
+- Supabase CLI 3.5.0 is used for local database lifecycle and schema type generation.
+- The application uses `@supabase/ssr` 0.12.7 and `@supabase/supabase-js` 2.120.0.
+- CI runs on Node.js 24.
+
 ## Tech stack
 
 ```
@@ -84,6 +91,8 @@ From this package directory, start the local Supabase stack and rebuild its data
 ```bash
 npm run db:start
 npm run db:reset
+
+`npm run db:start` starts the full local Supabase stack for application development. CI uses `npm run db:start:minimal`, which starts only PostgreSQL because the migration, schema-generation, and RLS regression jobs do not need Studio, Auth API, REST, Storage, or Realtime services.
 ```
 
 `db reset` is destructive to the **local development database**: it recreates that local database and replays every migration. Do not add `--linked` to this command for a real or shared database.
@@ -110,10 +119,18 @@ The migration chain is:
 18. `20261203001800_notification_write_guards.sql`
 19. `20261203001900_membership_completes_onboarding.sql`
 20. `20261203002000_trigger_function_execute_guards.sql`
+21. `20261203002100_api_key_hash_server_only.sql`
+22. `20261203002200_invitation_existing_member_guard.sql`
+23. `20261203002300_owner_removal_serialization.sql`
+24. `20261203002400_private_tenant_rls_helpers.sql`
 
-Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs. Migration 020 revokes direct execution of trigger-only functions from browser-facing roles; existing triggers continue to work because PostgreSQL checks a trigger function's EXECUTE privilege when the trigger is created, not for each row operation.
+Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs. Migration 020 revokes direct execution of trigger-only functions from browser-facing roles; existing triggers continue to work because PostgreSQL checks a trigger function's EXECUTE privilege when the trigger is created, not for each row operation. Migration 021 removes browser SELECT access to `api_keys.key_hash` while preserving access to safe metadata such as the name, prefix, expiry, and last-used fields. Migration 022 returns `already_member` without consuming a pending invitation when the accepting user is already a member of that organization; it also handles a concurrent duplicate membership insert. Migration 023 serializes owner demotion/removal through a write to the parent organization row, so concurrent owner removals cannot both pass against the same stale owner set; organization deletion cascades remain allowed. Migration 024 relocates tenant helper functions from the Supabase-managed `auth` schema to the internal `private` schema, updates all affected RLS policies including audit-log access, and grants only the schema usage/function execution needed by the roles evaluating those policies.
 
-After `db reset`, run `supabase/checks/security_privilege_checks.sql` against that local database (for example, with `psql` using the local database connection string) or against an isolated test project. Do not treat a successful static review as a substitute for executing this check.
+After `db reset`, run both `supabase/checks/security_privilege_checks.sql` and `supabase/checks/functional_rls_checks.sql` against that local database (for example, with `psql` using the local database connection string) or against an isolated test project. The functional script seeds temporary users and tenant data inside a transaction and ends with `ROLLBACK`. Do not treat a successful static review as a substitute for executing these checks. The CI workflow also runs `bash supabase/checks/concurrent_owner_removal.sh <db-container>` to race two owner removals under both READ COMMITTED and REPEATABLE READ, asserting that at least one owner remains.
+
+See `PRODUCTION_READINESS.md` for the hierarchical release gates and the evidence still required before production certification.
+
+The `private` schema contains internal RLS helper functions and must remain excluded from `[api].schemas` in `supabase/config.toml`. The committed configuration exposes only `public` and `graphql_public`. This setting applies to the local CLI stack only; before using a remote Supabase project, verify in Project Settings → API that `private` is also excluded from the remote Exposed schemas list.
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google

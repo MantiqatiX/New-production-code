@@ -2,6 +2,14 @@ name: Dependency review
 
 on:
   pull_request:
+  push:
+    branches:
+      - main
+      - "fix/**"
+      - "feat/**"
+    paths:
+      - "derived/supabase-saas-auth/package.json"
+      - ".github/workflows/dependency-review.yml"
 
 permissions:
   contents: read
@@ -17,7 +25,27 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
-      - name: Dependency review
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Dependency review (GitHub dependency graph)
+        if: github.event_name == 'pull_request'
+        id: dependency-review
         uses: actions/dependency-review-action@v5
+        continue-on-error: true
         with:
           fail-on-severity: high
+
+      - name: Prepare npm lockfile for package audit
+        working-directory: derived/supabase-saas-auth
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Audit installed package dependency graph
+        working-directory: derived/supabase-saas-auth
+        run: npm audit --audit-level=high
+
+      - name: Report dependency graph availability
+        if: github.event_name == 'pull_request' && steps.dependency-review.outcome == 'failure'
+        run: echo "::warning::GitHub Dependency Review API was unavailable. npm audit still ran; enable the repository dependency graph to restore full PR diff review."

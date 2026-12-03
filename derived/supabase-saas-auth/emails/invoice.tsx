@@ -1,7 +1,7 @@
 import {
   Body, Button, Container, Head, Heading,
   Hr, Html, Preview, Row, Column, Section, Text,
-} from '@react-email/components'
+} from 'react-email'
 
 interface InvoiceEmailProps {
   customerName: string
@@ -32,7 +32,7 @@ export function InvoiceEmail({
 
           <Text style={text}>Hi {customerName},</Text>
           <Text style={text}>
-            Thanks for your payment. Here's your receipt for the {planName} plan.
+            Thanks for your payment. Here&apos;s your receipt for the {planName} plan.
           </Text>
 
           {/* Invoice summary */}
@@ -64,7 +64,7 @@ export function InvoiceEmail({
 
           <Hr style={hr} />
           <Text style={footer}>
-            Questions about this charge? Reply to this email and we'll help you out.
+            Questions about this charge? Reply to this email and we&apos;ll help you out.
           </Text>
           <Text style={footer}>{appUrl}</Text>
         </Container>

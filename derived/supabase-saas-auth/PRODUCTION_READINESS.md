@@ -1,0 +1,136 @@
+# Supabase SaaS Auth — Hierarchical Production Readiness
+
+This document tracks the standalone package at `derived/supabase-saas-auth/`.
+It is intentionally independent of MantiqatiX. This is an evidence-based work log, not a production certification.
+
+## Level 0 — Independent package
+
+- [x] Package is isolated under `derived/supabase-saas-auth/`.
+- [x] No application-level merge into MantiqatiX.
+- [x] Upstream/vendor source snapshots remain untouched by this hardening work.
+- [ ] Verify extraction into a clean, separate repository.
+- [ ] Commit and verify a reproducible package lockfile.
+- [ ] Verify clean install and startup from a fresh clone.
+
+## Level 1 — Core domains
+
+### 1. Database and tenant security
+
+#### 1.1 Schema and migration chain
+- [x] Initial schema and migrations 003–019 statically reviewed.
+- [x] Migration 020 removes direct EXECUTE grants from trigger-only functions.
+- [x] Migration 021 prevents browser reads of stored API-key digests.
+- [x] Migration 022 preserves pending invitations when an existing member tries to accept.
+- [x] Migration 023 serializes owner demotion/removal through the parent organization row.
+- [x] Migration 024 moves tenant RLS helpers into the non-exposed `private` schema and updates the policies that call them.
+- [x] Supabase CLI timestamp naming is used for the complete migration chain.
+- [x] A successful CI run replayed migrations 001–021 before migrations 022–024 were added.
+- [ ] Replay all 24 migrations on the latest branch head.
+- [ ] Verify organization deletion cascades with the owner guard enabled.
+- [ ] Validate legacy invitation role constraints after reviewing existing data.
+
+#### 1.2 RLS and privilege regression
+- [x] RLS is enabled on core tenant tables in the migration design.
+- [x] Column-level protections reviewed for profiles, invitations, API keys, notifications, organizations, and webhooks.
+- [x] Privilege regression script checks RLS, sensitive columns, RPC grants, and trigger-only functions.
+- [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, existing-member invitation handling, membership identity, and last-owner protection.
+- [x] Two-session owner-removal harness added for READ COMMITTED and REPEATABLE READ.
+- [ ] Re-run privilege and functional SQL checks against the latest 23-migration chain.
+- [x] Add a two-session owner-removal harness for READ COMMITTED and REPEATABLE READ.
+- [ ] Execute the two-session harness successfully on the latest branch head.
+
+### 2. Authentication and identity
+
+#### 2.1 Sign-in and session lifecycle
+- [ ] Audit signup, email confirmation, password reset, OAuth callback, logout, and session refresh end-to-end.
+- [ ] Verify redirect allowlists and production callback URLs.
+- [ ] Test account deletion and session revocation policy.
+
+#### 2.2 Profiles and onboarding
+- [x] Profile writes are narrowed to display name and avatar.
+- [x] Onboarding completion is server-controlled after membership creation.
+- [ ] Test signup profile trigger, missing-profile recovery, and onboarding rollback behavior.
+
+#### 2.3 Team invitations
+- [x] Invitation bearer-token retrieval is server-side only.
+- [x] Invitation role allowlist and narrow write grants.
+- [x] Existing members cannot consume pending invitations.
+- [ ] Execute latest invitation acceptance tests and parallel acceptance tests.
+- [ ] Test invitation expiry, email mismatch, token reuse, email delivery retries, and concurrent reissue.
+
+### 3. Billing and subscriptions
+
+#### 3.1 Checkout and billing portal
+- [x] Owner/admin authorization reviewed.
+- [x] Price IDs are allowlisted from server environment.
+- [x] Existing manageable subscriptions are directed to the billing portal.
+- [ ] Add checkout reservation/concurrency control.
+- [ ] Test repeated and concurrent checkout creation.
+- [ ] Test monthly/annual plan selection and customer reuse.
+
+#### 3.2 Stripe webhooks
+- [x] Signature verification reviewed.
+- [x] Subscription/customer tenant association checks reviewed.
+- [x] Subscription updates retrieve current Stripe state before persistence.
+- [ ] Add explicit webhook event processing/idempotency records and retry semantics.
+- [ ] Test duplicate, delayed, and out-of-order events in Stripe test mode.
+- [ ] Verify plan downgrade and grace-period policy for past-due subscriptions.
+
+### 4. API and application security
+
+#### 4.1 API routes
+- [x] Invitation, profile, notification, API-key, checkout, portal, auth-trigger, and Stripe webhook routes inspected statically.
+- [ ] Complete route-by-route authorization and malformed-input tests.
+- [ ] Add rate limits to sensitive public endpoints.
+- [ ] Verify consistent no-store/cache headers for sensitive responses.
+
+#### 4.2 API keys and outbound webhooks
+- [x] API keys are hashed and revealed once.
+- [x] Browser roles cannot read stored API-key digests.
+- [x] API-key revocation UI is aligned with owner/creator authorization.
+- [x] Browser access to webhook signing secrets is restricted.
+- [ ] Verify API-key authentication middleware before advertising API keys as usable credentials.
+- [ ] Implement outbound webhook delivery, retries, signing, and management UI before claiming webhook delivery is complete.
+
+### 5. Build, CI, and release engineering
+
+- [x] Parent-repository workflow exists for the nested package.
+- [x] Local Supabase migration replay is part of CI.
+- [x] Database types are generated from the migrated local schema before TypeScript checks.
+- [x] CI runs rollback-only functional RLS and privilege checks.
+- [x] Node.js 24 is configured for the package workflows.
+- [ ] Confirm latest integrated PR head has green lint, typecheck, and production build.
+- [ ] Commit and verify a lockfile, then replace `npm install` with `npm ci`.
+- [ ] Resolve GitHub Dependency Review API access; npm audit fallback is configured.
+- [ ] Verify clean deployment configuration in a separate repository.
+- [ ] Verify the remote Supabase Project Settings → API Exposed schemas excludes `private`; local `config.toml` does not change remote dashboard settings.
+- [ ] Resolve all dependency, secret, and CodeQL findings.
+
+## Level 2 — Release gates
+
+| Gate | State | Evidence required |
+|---|---|---|
+| Schema/migrations | In progress | All 24 migrations replay cleanly on latest head |
+| RLS/privileges | In progress | Privilege and functional SQL suites pass on latest head |
+| Owner concurrency | In progress | Two-session tests pass at READ COMMITTED and REPEATABLE READ |
+| Authentication | Pending | End-to-end auth lifecycle tests pass |
+| Invitations | In progress | Existing-member, expiry, mismatch, reuse, and parallel acceptance tests pass |
+| Billing | In progress | Stripe test-mode scenarios pass |
+| API security | In progress | Route-level authorization and abuse tests pass |
+| CI/build | Pending | Latest commit has green lint, typecheck, and production build |
+| Independent reuse | Pending | Clean extraction, lockfile install, configuration, and startup pass |
+| Production certification | **Blocked** | Every required gate above passes |
+
+## Current change stack
+
+- PR #4: baseline Supabase SaaS Auth hardening.
+- PR #5: trigger-only function execution guards.
+- PR #6: timestamped Supabase CLI migration chain and local configuration.
+- PR #7: initial JSX lint corrections.
+- PR #8: API-key tenant RLS migration correction.
+- PR #11: integrated schema generation, local database checks, and application quality gates.
+- PR #12: API-key revocation UI authorization alignment.
+- PR #13: isolated Next.js 16 / React 19 framework upgrade.
+- PR #14: invitation consistency and owner-removal serialization; its logic has been carried into timestamped migrations 022–023 on PR #11's branch.
+
+All listed changes are draft/unmerged work. No live Supabase database or production deployment has been modified.
