@@ -144,3 +144,11 @@ Priority: **P1 / reuse**
 - The same function's explicit execute grant remains limited to `authenticated`; its fixed empty search path is retained.
 - Extended `p1_security.test.sql` to fail when the user-row lock or membership guard is absent.
 - **Verification limit:** the new SQL assertion verifies the lock is present in the deployed function definition. A true two-session race test is still required before claiming concurrent runtime behavior is fully verified.
+
+## P1.1 database-enforced Stripe binding — 2026-12-04
+
+- Added migration `014_immutable_stripe_subscription_binding.sql`. Once a subscription has a non-null Stripe subscription ID, updates cannot change its organization, Stripe subscription ID, or Stripe customer ID.
+- The guard runs on the database write path, so it also rejects a conflicting `INSERT ... ON CONFLICT DO UPDATE` from two concurrent webhook deliveries; application-side lookup/validation alone cannot provide this guarantee.
+- Added regression assertions that a bound subscription rejects organization, customer and subscription-ID reassignment while still accepting legitimate lifecycle status updates.
+- The focused Node.js tenant-reference unit suite was independently executed in the local validation container on Node.js 22.16.0: **5/5 passed**.
+- **Still awaiting evidence:** migration replay, full SQL/RLS tests, the two-session PostgreSQL concurrency harness, TypeScript/build, Dependency Review and CodeQL must all finish successfully on the latest PR head. No live Stripe/Supabase credentials or production data were used.
