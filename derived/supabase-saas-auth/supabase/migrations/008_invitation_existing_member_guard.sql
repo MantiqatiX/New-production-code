@@ -12,6 +12,7 @@ AS $$
 DECLARE
   _user_id UUID := auth.uid();
   _email TEXT;
+  _email_confirmed_at TIMESTAMPTZ;
   _invite public.invitations%ROWTYPE;
   _inserted_user_id UUID;
 BEGIN
@@ -25,13 +26,17 @@ BEGIN
 
   -- Read the canonical account email from auth.users, not user-editable
   -- user_metadata. Confirmation requirements are enforced separately.
-  SELECT lower(btrim(u.email))
-    INTO _email
+  SELECT lower(btrim(u.email)), u.email_confirmed_at
+    INTO _email, _email_confirmed_at
     FROM auth.users AS u
    WHERE u.id = _user_id;
 
   IF _email IS NULL OR _email = '' THEN
     RETURN jsonb_build_object('error', 'invitation_email_unavailable');
+  END IF;
+
+  IF _email_confirmed_at IS NULL THEN
+    RETURN jsonb_build_object('error', 'email_not_verified');
   END IF;
 
   SELECT i.*
