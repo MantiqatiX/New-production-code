@@ -42,6 +42,20 @@ Alternative terminal or exception states include `CANCELLED`, `PAYMENT_FAILED`, 
 
 Payment provider states must be mapped to internal states through a reviewed adapter. A browser redirect or client callback is not proof of payment. Confirm payment using a verified server-to-server provider response or authenticated webhook, then apply the result idempotently.
 
+## Executable domain boundary helpers
+
+`templates/commerce/domain.mjs` provides pure, deterministic reference functions for the order state machine, inventory reservation arithmetic, balanced double-entry journal validation, reversal-line generation, versioned commission calculation and wallet available-balance derivation.
+
+`templates/commerce/validation.mjs` validates server-side payment/refund inputs and normalized provider responses, including safe integer minor units, an explicit supported-currency allowlist, allowed HTTPS origins, idempotency-key shape and refund ceilings.
+
+Run the executable contract tests:
+
+```bash
+node --test templates/commerce/tests/*.test.mjs
+```
+
+These functions are not a persistence layer. They do not perform atomic order/inventory/accounting transactions, enforce tenant RLS or actor authorization, provide unique idempotency constraints, persist posted ledgers, coordinate concurrent reservations or reconcile provider settlements. Those must be implemented and integration-tested against the downstream database and provider before any financial capability is marked VERIFIED.
+
 ## Provider adapter contract
 
 Implement the interface in `templates/commerce/adapters/payment-provider.ts`. Provider-specific credentials belong only in the server-side secret manager and must be scoped per environment. The example deliberately contains no Paymob endpoint, credentials, signing algorithm or live integration. A Paymob adapter must be implemented and verified against the provider's current official documentation before use.
