@@ -1,17 +1,24 @@
 # React + Vite Template
 
-## Suitable for
+## Included runnable starter
 
-Client-side React applications and single-page applications.
+This folder contains a minimal React application with:
+- Vite development server and production build;
+- accessible page structure and keyboard-visible focus;
+- responsive styling and a browser-safe example UI;
+- a public environment-variable example.
 
-## Baseline
+## Run locally
 
-- Use a supported Node.js LTS version and commit the package lockfile.
-- Add lint, type-check, unit test and production build scripts.
-- Keep private service credentials on a server, never in Vite variables.
-- Treat all browser state as untrusted; enforce permissions in APIs.
-- Configure SPA fallback and cache behavior at the hosting provider.
+```bash
+npm install
+npm run dev
+npm run build
+npm run preview
+```
 
-## Environment
+## Environment and security
 
-See [the example file](.env.example) for safe placeholder conventions. Vite variables prefixed with `VITE_` are exposed to the browser and must not contain secrets.
+See [the example file](.env.example). Vite variables prefixed with `VITE_` are embedded in browser assets and are public. Never put private service credentials, signing keys or database passwords in them.
+
+Before production, add linting, component/unit tests, error reporting, route handling, accessibility checks and deployment-specific SPA fallback/cache configuration. Enforce authorization in trusted backend services; client-side route guards are not security controls.
