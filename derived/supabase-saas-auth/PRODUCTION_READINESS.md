@@ -199,7 +199,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 | Authentication | Pending | End-to-end auth lifecycle tests pass |
 | Invitations | In progress | Existing-member, expiry, mismatch, successful acceptance, and reuse passed in CI run 327; parallel acceptance and delivery retry scenarios remain |
 | Billing | In progress | Local event idempotency/lease fencing and past-due entitlement unit tests pass; Stripe test-mode checkout, renewal, failure, cancellation, delayed/out-of-order delivery and checkout concurrency remain |
-| API security | In progress | API-key Bearer verification, expiry/revocation checks, protected reference endpoint, exact-path proxy policy, and related tests pass CI; per-key scopes, rate limiting, broader route authorization, and abuse tests remain |
+| API security | In progress | Bearer verification, expiry/revocation, exact-path proxy policy and existing CI tests passed on baseline; database-backed 120/minute per-key limiting has been added but is not yet CI-verified; per-key scopes and broader route authorization/abuse tests remain |
 | CI/build | **Passed through run 354** | 26 migrations, SQL security suites, lint, TypeScript, unit tests, production build, and extracted-package checks passed on commit adc54f3 |
 | Independent reuse | **Passed in CI (temporary extraction)** | Clean-directory extraction, `npm ci`, all 26 local migrations, SQL checks, unit tests, lint, typecheck, and build passed in CI run 354; remote project setup remains pending |
 | Production certification | **Blocked** | Every required gate above passes |
@@ -244,7 +244,9 @@ All listed changes are draft/unmerged work. No live Supabase database or product
    - Required tests: simultaneous requests for one organization/plan, retry after timeout, expired attempt recovery, and prevention of duplicate active subscriptions.
 
 4. **API abuse controls and authorization**
-   - Pending: per-key scopes, distributed rate limits for authentication and sensitive routes, and route-by-route authorization/malformed-input/abuse tests before exposing resources beyond `GET /api/v1/whoami`.
+   - Implemented on this branch: a Postgres-backed fixed-window limit of 120 requests/minute per API key, applied inside `authenticateApiKey()` and shared across application instances; a 429 response includes `Retry-After`.
+   - Added privilege and functional SQL assertions, result-parser unit tests, and a two-session concurrent-consumption harness. CI verification is pending for these commits.
+   - Still pending: per-key scopes, authorization/malformed-input/abuse tests for future routes, and separate IP/edge limits for session-authenticated sensitive endpoints before exposing resources beyond `GET /api/v1/whoami`.
    - The reference endpoint is not evidence that future API routes are protected automatically; every route must explicitly authenticate the key and authorize its resource.
 
 5. **Outbound webhook delivery**
@@ -255,7 +257,7 @@ All listed changes are draft/unmerged work. No live Supabase database or product
 
 ### Execution order
 - Checkout concurrency protection is implemented; verify the complete CI run before marking it passed.
-- Next implement and test distributed API rate limits and per-key scopes, then run isolated remote Supabase Auth and Stripe test-mode acceptance tests when the project credentials and test environment are available.
+- Verify the new per-key rate limiter in CI, then implement per-key scopes and IP/edge limits for session-authenticated sensitive endpoints. Run isolated remote Supabase Auth and Stripe test-mode acceptance tests when the project credentials and test environment are available.
 - Finish outbound webhook delivery and production/legal release checks before changing the production-certification state.
 - Keep this PR Draft; do not merge or deploy based only on local CI success.
 
@@ -267,3 +269,11 @@ All listed changes are draft/unmerged work. No live Supabase database or product
 - Repeated requests return the same active Checkout URL; simultaneous requests receive HTTP 409 while the first request is creating the Session; requests for a different plan cannot overwrite an active attempt.
 - If a request crashes after Stripe created a Session, the lease can be reclaimed after three minutes without changing the idempotency key.
 - Unit tests, rollback-only SQL functional checks, SQL privilege assertions, and a two-session concurrency harness have been added. The current branch has no reported status checks for these newer commits yet; validation remains pending.
+
+
+### P0 implementation progress — distributed API-key rate limiting
+- Added migration `20261203002800_api_key_rate_limiting.sql` with a server-only rate counter and atomic `consume_api_key_rate_limit` RPC.
+- `authenticateApiKey()` now enforces 120 requests per 60-second window per key, fails closed if the limiter is unavailable, and returns HTTP 429 with `Retry-After` when exhausted.
+- `GET /api/v1/whoami` returns safe `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers.
+- Added database privilege/window-reset checks, parser unit tests, and a concurrent two-session CI harness. No CI result for these newer commits is recorded yet.
+- Still pending: per-key scope selection/enforcement, route-by-route abuse tests for future API resources, and IP/edge limiting for session-authenticated sensitive endpoints.
