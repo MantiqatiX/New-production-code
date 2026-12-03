@@ -26,7 +26,12 @@ const PLANS = [
 
 const MANAGEABLE_STATUSES = ['trialing', 'active', 'past_due', 'incomplete']
 
-export default async function BillingPage() {
+type BillingPageProps = {
+  searchParams: Promise<{ success?: string }>
+}
+
+export default async function BillingPage({ searchParams }: BillingPageProps) {
+  const { success } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -61,6 +66,12 @@ export default async function BillingPage() {
         <h1 className="text-2xl font-semibold text-gray-900">Billing</h1>
         <p className="mt-1 text-sm text-gray-500">Manage your subscription and billing.</p>
       </div>
+
+      {success === '1' && (
+        <div role="status" className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+          Checkout completed. Stripe is confirming your subscription. Refresh this page if the plan has not updated yet.
+        </div>
+      )}
 
       {subscription && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 mb-8 flex items-center justify-between">
