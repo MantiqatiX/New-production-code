@@ -68,6 +68,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          set +e
           pnpm install --frozen-lockfile
           INSTALL_EXIT=$?
           if [ "$INSTALL_EXIT" -ne 0 ]; then
@@ -133,6 +134,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          set +e
           corepack enable
           corepack prepare pnpm@9.15.0 --activate
           pnpm --version
