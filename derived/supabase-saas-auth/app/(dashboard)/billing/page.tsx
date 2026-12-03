@@ -24,6 +24,8 @@ const PLANS = [
   },
 ]
 
+const MANAGEABLE_STATUSES = ['trialing', 'active', 'past_due', 'incomplete']
+
 export default async function BillingPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -37,11 +39,16 @@ export default async function BillingPage() {
 
   const { data: subscription } = await supabase
     .from('subscriptions')
-    .select('plan, status, current_period_end, cancel_at_period_end, stripe_customer_id')
+    .select('plan, status, current_period_end, cancel_at_period_end, stripe_customer_id, created_at')
     .eq('org_id', orgMember?.org_id ?? '')
-    .single()
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
   const org = orgMember?.organizations as { id: string; name: string; plan: string } | null
+  const hasManageableSubscription = Boolean(
+    subscription && MANAGEABLE_STATUSES.includes(subscription.status)
+  )
 
   return (
     <div className="p-8 max-w-4xl">
@@ -50,7 +57,6 @@ export default async function BillingPage() {
         <p className="mt-1 text-sm text-gray-500">Manage your subscription and billing.</p>
       </div>
 
-      {/* Current plan banner */}
       {subscription && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 mb-8 flex items-center justify-between">
           <div>
@@ -58,28 +64,31 @@ export default async function BillingPage() {
               Current plan: <span className="capitalize">{subscription.plan}</span>
             </p>
             <p className="text-xs text-blue-700 mt-0.5">
-              {subscription.cancel_at_period_end
-                ? `Cancels on ${new Date(subscription.current_period_end!).toLocaleDateString()}`
-                : `Renews on ${new Date(subscription.current_period_end!).toLocaleDateString()}`}
+              {subscription.current_period_end
+                ? subscription.cancel_at_period_end
+                  ? \`Cancels on \${new Date(subscription.current_period_end).toLocaleDateString()}\`
+                  : \`Renews on \${new Date(subscription.current_period_end).toLocaleDateString()}\`
+                : 'Billing period information is not available.'}
             </p>
           </div>
-          <BillingClient
-            orgId={org?.id ?? ''}
-            mode="portal"
-            label="Manage subscription"
-            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
-          />
+          {subscription.stripe_customer_id && (
+            <BillingClient
+              orgId={org?.id ?? ''}
+              mode="portal"
+              label="Manage subscription"
+              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+            />
+          )}
         </div>
       )}
 
-      {/* Pricing plans */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         {PLANS.map((plan) => (
           <div
             key={plan.name}
-            className={`bg-white rounded-xl border p-6 ${
+            className={\`bg-white rounded-xl border p-6 \${
               plan.highlighted ? 'border-blue-300 ring-1 ring-blue-300' : 'border-gray-200'
-            }`}
+            }\`}
           >
             {plan.highlighted && (
               <span className="inline-block px-2 py-0.5 bg-blue-600 text-white text-xs font-medium rounded-full mb-3">
@@ -106,15 +115,25 @@ export default async function BillingPage() {
               orgId={org?.id ?? ''}
               mode="checkout"
               priceId={plan.monthlyPriceId}
-              label={subscription?.plan === plan.name.toLowerCase() ? 'Current plan' : `Upgrade to ${plan.name}`}
-              disabled={subscription?.plan === plan.name.toLowerCase()}
-              className={`w-full py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                subscription?.plan === plan.name.toLowerCase()
+              label={
+                hasManageableSubscription
+                  ? 'Manage current subscription above'
+                  : subscription?.plan === plan.name.toLowerCase()
+                    ? 'Current plan'
+                    : \`Upgrade to \${plan.name}\`
+              }
+              disabled={
+                hasManageableSubscription ||
+                subscription?.plan === plan.name.toLowerCase() ||
+                !org?.id
+              }
+              className={\`w-full py-2.5 text-sm font-medium rounded-lg transition-colors \${
+                hasManageableSubscription || subscription?.plan === plan.name.toLowerCase()
                   ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
                   : plan.highlighted
-                  ? 'bg-blue-600 text-white hover:bg-blue-700'
-                  : 'bg-gray-900 text-white hover:bg-gray-800'
-              }`}
+                    ? 'bg-blue-600 text-white hover:bg-blue-700'
+                    : 'bg-gray-900 text-white hover:bg-gray-800'
+              }\`}
             />
           </div>
         ))}
