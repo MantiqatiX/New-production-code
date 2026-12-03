@@ -18,7 +18,8 @@ BEGIN
     'webhooks',
     'audit_logs',
     'stripe_webhook_events',
-    'checkout_attempts'
+    'checkout_attempts',
+    'api_key_rate_limits'
   ]
   LOOP
     SELECT relrowsecurity
@@ -235,6 +236,32 @@ BEGIN
        AND indexname = 'idx_checkout_attempts_one_active_per_org'
   ) THEN
     RAISE EXCEPTION 'Organization-scoped active checkout index is missing';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.api_key_rate_limits', 'SELECT')
+     OR has_table_privilege('anon', 'public.api_key_rate_limits', 'INSERT')
+     OR has_table_privilege('anon', 'public.api_key_rate_limits', 'UPDATE')
+     OR has_table_privilege('anon', 'public.api_key_rate_limits', 'DELETE')
+     OR has_table_privilege('authenticated', 'public.api_key_rate_limits', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.api_key_rate_limits', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.api_key_rate_limits', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.api_key_rate_limits', 'DELETE') THEN
+    RAISE EXCEPTION 'Browser-facing roles can access API key rate-limit counters';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.api_key_rate_limits', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.api_key_rate_limits', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.api_key_rate_limits', 'UPDATE') THEN
+    RAISE EXCEPTION 'service_role lost access to API key rate-limit counters';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.consume_api_key_rate_limit(uuid,integer,integer)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.consume_api_key_rate_limit(uuid,integer,integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Browser-facing roles can execute the API key rate-limit RPC';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'public.consume_api_key_rate_limit(uuid,integer,integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role cannot execute the API key rate-limit RPC';
   END IF;
 
   IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
