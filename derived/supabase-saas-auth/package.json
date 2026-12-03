@@ -52,6 +52,9 @@
   },
   "overrides": {
     "sharp": "0.35.6",
-    "tar": "8.0.2"
+    "tar": "8.0.2",
+    "next": {
+      "postcss": "$postcss"
+    }
   }
 }
