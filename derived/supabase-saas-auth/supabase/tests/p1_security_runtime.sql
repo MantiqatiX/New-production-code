@@ -292,7 +292,7 @@ BEGIN
      WHERE id = '30000000-0000-4000-8000-000000000001';
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS error_code = RETURNED_SQLSTATE, error_message = MESSAGE_TEXT;
-    IF error_code = 'P0001' AND error_message = 'API keys may only be revoked once' THEN
+    IF error_code = '42501' AND error_message = 'API keys may only be revoked' THEN
       blocked := TRUE;
     ELSE
       RAISE;
