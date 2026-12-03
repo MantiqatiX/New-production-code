@@ -164,6 +164,37 @@ jobs:
 
           curl --fail --silent http://127.0.0.1:38125/api/v1/status
 
+      - name: Scan image for fixed HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, signed release
+        with:
+          scan-type: image
+          scan-ref: p3-node-api-starter:${{ github.sha }}
+          version: v0.76.2
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+
+      - name: Generate CycloneDX SBOM for the tested image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, signed release
+        with:
+          scan-type: image
+          scan-ref: p3-node-api-starter:${{ github.sha }}
+          version: v0.76.2
+          format: cyclonedx
+          output: node-api.sbom.cdx.json
+          list-all-pkgs: true
+          exit-code: "0"
+
+      - name: Upload image SBOM
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: node-api-image-sbom
+          path: node-api.sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 30
+
   supabase-rls:
     name: Test generic Supabase profile RLS on disposable PostgreSQL
     runs-on: ubuntu-latest
