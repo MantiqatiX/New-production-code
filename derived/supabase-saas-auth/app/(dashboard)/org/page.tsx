@@ -38,7 +38,7 @@ async function updateOrg(formData: FormData) {
 
   const { error: updateError } = await supabase
     .from('organizations')
-    .update({ name, updated_at: new Date().toISOString() })
+    .update({ name })
     .eq('id', orgId)
 
   if (updateError) {
