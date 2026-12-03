@@ -39,6 +39,44 @@ BEGIN
   IF NOT has_column_privilege('authenticated', 'public.invitations', 'id', 'SELECT') THEN
     RAISE EXCEPTION 'authenticated role lost SELECT access to public.invitations.id';
   END IF;
+  
+  IF has_column_privilege('authenticated', 'public.invitations', 'token', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.invitations', 'accepted_at', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role can mutate protected invitation fields';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.invitations', 'role', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role cannot update a pending invitation role';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.invitations', 'token', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.invitations', 'accepted_at', 'INSERT') THEN
+    RAISE EXCEPTION 'authenticated role can set database-controlled invitation fields';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.invitations', 'org_id', 'INSERT') THEN
+    RAISE EXCEPTION 'authenticated role cannot create an invitation for an authorized organization';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.api_keys', 'org_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.api_keys', 'user_id', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role can rewrite protected API key fields';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'revoked_at', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role cannot revoke an API key';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.profiles', 'onboarding_completed', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.profiles', 'email', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.profiles', 'id', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role can mutate protected profile fields';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role cannot update its profile display name';
+  END IF;
 
   IF has_column_privilege('authenticated', 'public.webhooks', 'secret', 'SELECT') THEN
     RAISE EXCEPTION 'authenticated role can read public.webhooks.secret';
