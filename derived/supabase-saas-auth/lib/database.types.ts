@@ -15,6 +15,7 @@ type OrgRelationship = {
 }
 
 export type Database = {
+  __InternalSupabase: { PostgrestVersion: '12' }
   public: {
     Tables: {
       profiles: {
