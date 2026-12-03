@@ -9,33 +9,60 @@ export type ServerActionResponse = {
   message?: string;
 };
 
+type OneTimeVerificationToken = {
+  _id: string;
+  _rev: string;
+  identifier: string;
+  expires: string;
+  consumedAt?: string | null;
+};
+
 export async function newVerification(
   token: string,
 ): Promise<ServerActionResponse> {
-  const existingToken = await getVerificationTokenByToken(token);
-  if (!existingToken) {
-    return { status: "error", message: "Token does not exist!" };
+  if (typeof token !== "string" || token.length < 1 || token.length > 256) {
+    return { status: "error", message: "Invalid or expired verification link" };
   }
 
-  const hasExpired = new Date(existingToken.expires) < new Date();
-  if (hasExpired) {
-    return { status: "error", message: "Token has expired!" };
+  try {
+    const tokenResult = await getVerificationTokenByToken(token);
+    if (!tokenResult) {
+      return { status: "error", message: "Invalid or expired verification link" };
+    }
+
+    const verificationToken = tokenResult as OneTimeVerificationToken;
+    if (
+      verificationToken.consumedAt ||
+      new Date(verificationToken.expires).getTime() <= Date.now()
+    ) {
+      return { status: "error", message: "Invalid or expired verification link" };
+    }
+
+    const user = await getUserByEmail(verificationToken.identifier);
+    if (!user) {
+      return { status: "error", message: "Invalid or expired verification link" };
+    }
+
+    const consumedAt = new Date().toISOString();
+    await sanityClient
+      .transaction()
+      .patch(verificationToken._id, (patch) =>
+        patch.ifRevisionId(verificationToken._rev).set({ consumedAt }),
+      )
+      .patch(user._id, (patch) =>
+        patch.ifRevisionId(user._rev).set({
+          emailVerified: consumedAt,
+          email: verificationToken.identifier,
+        }),
+      )
+      .commit();
+
+    return { status: "success", message: "Email verified" };
+  } catch (error) {
+    console.error("Email verification transaction failed:", error);
+    return {
+      status: "error",
+      message: "The verification link may already have been used; request a new one",
+    };
   }
-
-  const existingUser = await getUserByEmail(existingToken.identifier);
-  if (!existingUser) {
-    return { status: "error", message: "Email does not exist!" };
-  }
-
-  await sanityClient
-    .patch(existingUser._id)
-    .set({
-      emailVerified: new Date().toISOString(),
-      email: existingToken.identifier,
-    })
-    .commit();
-  console.log("Email verified:", existingUser.email);
-
-  await sanityClient.delete(existingToken._id);
-  return { status: "success", message: "Email verified!" };
 }
