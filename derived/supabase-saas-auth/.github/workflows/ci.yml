@@ -61,6 +61,7 @@ jobs:
           test -n "$DB_CONTAINER"
           docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/security_privilege_checks.sql
           docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/functional_rls_checks.sql
+          bash supabase/checks/concurrent_owner_removal.sh "$DB_CONTAINER"
 
       - name: Stop local Supabase
         if: always()
