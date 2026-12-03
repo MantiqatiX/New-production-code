@@ -2,14 +2,14 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   experimental: {
-    // Required for React Email in App Router
-    serverComponentsExternalPackages: ['@react-email/components', 'react-email'],
+    // Keep the email renderer on the server, outside browser bundles.
+    serverComponentsExternalPackages: ['react-email'],
   },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },
       { protocol: 'https', hostname: 'eu.ui-avatars.com' },
-      { protocol: 'https', hostname: 'lh3.googleusercontent.com' }, // Google OAuth avatars
+      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
     ],
   },
 }
