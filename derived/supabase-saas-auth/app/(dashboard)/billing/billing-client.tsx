@@ -13,28 +13,59 @@ interface BillingClientProps {
 
 export function BillingClient({ orgId, mode, priceId, label, disabled, className }: BillingClientProps) {
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function handleClick() {
-    if (disabled) return
+    if (disabled || loading) return
+
     setLoading(true)
+    setError(null)
 
-    const endpoint = mode === 'checkout' ? '/api/billing/create-checkout' : '/api/billing/create-portal'
-    const body = mode === 'checkout' ? { priceId, orgId } : { orgId }
+    try {
+      const endpoint = mode === 'checkout' ? '/api/billing/create-checkout' : '/api/billing/create-portal'
+      const body = mode === 'checkout' ? { priceId, orgId } : { orgId }
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
 
-    const { url } = await res.json()
-    if (url) window.location.href = url
-    setLoading(false)
+      const payload = await response.json().catch(() => null) as
+        | { url?: unknown; error?: string }
+        | null
+
+      if (!response.ok) {
+        setError(payload?.error ?? 'Unable to start the billing process.')
+        return
+      }
+
+      if (typeof payload?.url !== 'string') {
+        setError('The billing service returned an invalid destination.')
+        return
+      }
+
+      const destination = new URL(payload.url)
+      if (destination.protocol !== 'https:') {
+        setError('The billing service returned an unsafe destination.')
+        return
+      }
+
+      window.location.assign(destination.toString())
+    } catch (requestError) {
+      console.error('Billing request failed:', requestError)
+      setError('Could not contact the billing service. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
-    <button onClick={handleClick} disabled={disabled || loading} className={className}>
-      {loading ? 'Loading...' : label}
-    </button>
+    <div>
+      <button onClick={handleClick} disabled={disabled || loading} className={className}>
+        {loading ? 'Loading...' : label}
+      </button>
+      {error && <p role="alert" className="mt-2 text-xs text-red-600">{error}</p>}
+    </div>
   )
 }
