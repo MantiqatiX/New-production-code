@@ -7,5 +7,5 @@ DROP POLICY IF EXISTS "organizations: owners and admins update" ON public.organi
 CREATE POLICY "organizations: owners and admins update"
   ON public.organizations
   FOR UPDATE
-  USING (auth.user_org_role(id) IN ('owner', 'admin'))
-  WITH CHECK (auth.user_org_role(id) IN ('owner', 'admin'));
+  USING (app_private.user_org_role(id) IN ('owner', 'admin'))
+  WITH CHECK (app_private.user_org_role(id) IN ('owner', 'admin'));
