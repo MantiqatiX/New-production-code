@@ -1,4 +1,4 @@
--- Run against the derived starter DB after migrations 001-008.
+-- Run against the derived starter DB after migrations 001-009.
 -- psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/006_security_contract.sql
 
 DO $$
