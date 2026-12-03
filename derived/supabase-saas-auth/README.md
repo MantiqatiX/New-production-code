@@ -2,7 +2,7 @@
 
 > A Next.js + Supabase starter with authentication, organizations, roles, billing, transactional emails, and a dashboard. This is a reusable starting point, not a production-certified deployment. Configure and test it in an isolated environment before launch.
 
-[![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![Supabase](https://img.shields.io/badge/Supabase-ready-3ECF8E?logo=supabase)](https://supabase.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript)](https://www.typescriptlang.org)
 [![Stripe](https://img.shields.io/badge/Stripe-billing-635BFF?logo=stripe)](https://stripe.com)
@@ -88,9 +88,9 @@ From this package directory, start the local Supabase stack and rebuild its data
 ```bash
 npm run db:start
 npm run db:reset
+```
 
 `npm run db:start` starts the full local Supabase stack for application development. CI uses `npm run db:start:minimal`, which starts only PostgreSQL because the migration, schema-generation, and RLS regression jobs do not need Studio, Auth API, REST, Storage, or Realtime services.
-```
 
 `db reset` is destructive to the **local development database**: it recreates that local database and replays every migration. Do not add `--linked` to this command for a real or shared database.
 
@@ -123,11 +123,11 @@ The migration chain is:
 
 Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs. Migration 020 revokes direct execution of trigger-only functions from browser-facing roles; existing triggers continue to work because PostgreSQL checks a trigger function's EXECUTE privilege when the trigger is created, not for each row operation. Migration 021 removes browser SELECT access to `api_keys.key_hash` while preserving access to safe metadata such as the name, prefix, expiry, and last-used fields. Migration 022 returns `already_member` without consuming a pending invitation when the accepting user is already a member of that organization; it also handles a concurrent duplicate membership insert. Migration 023 serializes owner demotion/removal through a write to the parent organization row, so concurrent owner removals cannot both pass against the same stale owner set; organization deletion cascades remain allowed. Migration 024 relocates tenant helper functions from the Supabase-managed `auth` schema to the internal `private` schema, updates all affected RLS policies including audit-log access, and grants only the schema usage/function execution needed by the roles evaluating those policies.
 
-After `db reset`, run `supabase/checks/security_privilege_checks.sql` against that local database (for example, with `psql` using the local database connection string) or against an isolated test project. Do not treat a successful static review as a substitute for executing this check.
+After `db reset`, the local regression suite consists of `security_privilege_checks.sql`, `functional_rls_checks.sql`, and `concurrent_owner_removal.sh`. The repository CI workflow runs all three against a disposable local Supabase database. Run them locally before proposing migration/security changes; do not treat a successful static review as a substitute for execution.
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
-2. Authentication → URL Configuration → add `http://localhost:3000/auth/callback`
+2. Authentication → URL Configuration → add `http://localhost:3000/auth/callback` to Redirect URLs for local development, and add the exact production callback URL (for example, `https://yourdomain.com/auth/callback`) when deploying. OAuth and password-recovery links return through `/auth/callback` so the server can exchange the PKCE code before redirecting to the requested page.
 3. Set `SUPABASE_AUTH_WEBHOOK_SECRET` in your app environment and configure the same random secret as the Authorization Bearer value for the Supabase `auth.users` INSERT webhook targeting `/api/auth/trigger`. Do not reuse the service-role key.
 
 ### 5. Start dev server
@@ -271,7 +271,7 @@ Do not expose these as completed product features until the corresponding servic
 5. The webhook validates the organization UUID, configured price, customer ownership, and existing subscription-to-tenant association before persistence
 6. It recalculates `organizations.plan` from current active/trialing subscriptions; the plan column is not writable by authenticated tenant users
 7. Existing active/trialing/past-due/incomplete subscriptions are managed through the Billing Portal rather than creating a second Checkout subscription
-8. RLS helper `auth.user_org_ids()` gates tenant data access
+8. The internal `private.user_org_ids()` RLS helper gates tenant data access; keep the `private` schema out of Data API exposed schemas.
 
 ---
 
@@ -282,14 +282,19 @@ The hardest part of multi-tenant SaaS on Supabase is avoiding infinite recursion
 ```sql
 -- Instead of joining organization_members inside each policy (causes recursion),
 -- a SECURITY DEFINER function caches the lookup:
-CREATE FUNCTION auth.user_org_role(org_id UUID)
-RETURNS TEXT AS $$
-  SELECT role FROM organization_members
-  WHERE user_id = auth.uid() AND org_id = $1
-$$ LANGUAGE sql STABLE SECURITY DEFINER;
+CREATE OR REPLACE FUNCTION private.user_org_role(check_org_id UUID)
+RETURNS TEXT
+LANGUAGE SQL STABLE SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT role
+  FROM public.organization_members
+  WHERE user_id = (SELECT auth.uid())
+    AND org_id = check_org_id
+$;
 ```
 
-Every table policy calls `auth.user_org_role()` instead of querying `organization_members` directly. See `supabase/migrations/20261203000100_initial_schema.sql` for the full implementation.
+Every tenant policy calls a narrowly scoped helper in the internal, non-exposed `private` schema instead of recursively querying `organization_members`. The helpers use an empty `search_path` and schema-qualified object names. See migrations `20261203000100_initial_schema.sql` and `20261203002400_private_tenant_rls_helpers.sql` for the implementation.
 
 ---
 
