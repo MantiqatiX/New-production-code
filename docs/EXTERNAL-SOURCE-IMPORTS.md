@@ -1,32 +1,53 @@
-# External GitHub Source Imports
+# External GitHub Source Snapshots
 
-These are independent public repositories owned by third parties. They are not repositories from the MantiqatiX GitHub account. They are attached as Git submodules at immutable commit SHAs so the complete upstream source trees, assets, and licenses remain intact.
+The directories under `external-vendor/` are complete, independent working-tree copies of public third-party repositories. The files are committed directly into this repository at fixed upstream revisions.
 
-## Selected upstream sources
+**They are not Git submodules.** No submodule pointers or nested upstream `.git` directories are used. A normal clone of this repository contains the actual source files.
 
-| Source | Pinned commit | License | Verified role |
-|---|---|---|---|
-| https://github.com/mercurjs/mercur | 4d643f4c278fb1f0e9828168a41eb0aa4a5c3987 | MIT | Complete multi-vendor marketplace engine, admin/vendor dashboards, seller onboarding, catalogs, commissions and payout integrations. |
-| https://github.com/MkThingsHQ/mkdirs | 5ba423d494f82135b4177252b238e0a1f148618c | Apache-2.0 | Complete directory application: listings, categories, collections, search, submissions, authentication, CMS/blog, payments and deployment assets. |
-| https://github.com/Edraid/nextjs-supabase-saas-starter | f92b8a894d237bc16d839f13b342e89b9a4a6dc7 | MIT | Smaller reference implementation for Supabase authentication, Google OAuth, multi-tenant roles/RLS, invitations, audit log, dashboard and billing. Treat as a pattern source, not as the platform foundation. |
+## Verified upstream sources
 
-## Integration policy
+| Folder | Upstream repository | Pinned commit | Source files | License declared by upstream |
+|---|---|---|---:|---|
+| `external-vendor/mercur/` | [mercurjs/mercur](https://github.com/mercurjs/mercur) | `4d643f4c278fb1f0e9828168a41eb0aa4a5c3987` | 7,313 | MIT for the open-source core |
+| `external-vendor/mkdirs/` | [MkThingsHQ/mkdirs](https://github.com/MkThingsHQ/mkdirs) | `5ba423d494f82135b4177252b238e0a1f148618c` | 422 | Apache-2.0 |
+| `external-vendor/supabase-saas-auth/` | [Edraid/nextjs-supabase-saas-starter](https://github.com/Edraid/nextjs-supabase-saas-starter) | `f92b8a894d237bc16d839f13b342e89b9a4a6dc7` | 67 | MIT |
 
-1. Preserve each upstream source intact and pinned; do not merge its runtime or environment configuration blindly into MantiqatiX.
-2. Review each upstream license and preserve its notices when vendoring any code.
-3. Never import upstream secrets, environment values, demo credentials, production databases, or user data.
-4. Map capabilities to MantiqatiX requirements before selecting code: Arabic/RTL, Egypt governorate/markaz/village hierarchy, activities then specialties, public catalog, merchants, customers, super-admin, commissions, orders, wallet and payment provider.
-5. Run dependency, build, unit, integration, authorization and RLS checks before adopting code into the production application.
-6. Keep the upstream submodules separate from the production app until a reviewed integration is complete.
+Every folder has a `.SOURCE-COMMIT` file identifying the exact upstream revision. Original source files, license notices, README files, assets, tests, configuration, and lockfiles are retained. Only upstream Git metadata is omitted; the destination repository owns the commits that contain these snapshots.
 
-## Checkout
+## Integrity verification
 
-Clone this repository with submodules enabled:
+The vendor workflow is [`.github/workflows/vendor-external-sources.yml`](../.github/workflows/vendor-external-sources.yml). It checks out the pinned upstream commits, copies their working trees, force-adds the snapshot paths (including paths that destination ignore rules might otherwise hide), and compares the staged Git tree against the upstream Git tree.
 
-    git clone --recurse-submodules https://github.com/MantiqatiX/New-production-code.git
+The independent audit of the committed `main` tree confirmed:
 
-For an existing clone:
+- 7,802 upstream file entries across the three sources.
+- 0 missing source paths.
+- 0 file-mode, object-type, or blob-SHA mismatches.
+- 0 unexpected files inside source folders, excluding each `.SOURCE-COMMIT` marker.
 
-    git submodule update --init --recursive
+The audit compares Git object IDs and modes; it is stronger than checking file counts alone.
 
-Important: a submodule makes the complete external repository available at a pinned revision; it is not yet a vendored copy merged into the production application. Integration and adaptation are separate steps.
+## Clone
+
+Use a normal clone:
+
+```bash
+git clone https://github.com/MantiqatiX/New-production-code.git
+```
+
+No `--recurse-submodules` flag or submodule initialization is needed. The actual source files are already committed under `external-vendor/`.
+
+## Preservation and reuse rules
+
+1. Keep each upstream project in its own directory.
+2. Do not merge dependencies, environment files, databases, runtime configuration, or code between projects.
+3. Do not edit the snapshot in place. Put any experiments, patches, compatibility layers, or derived implementations in a separate location and record their upstream origin.
+4. Preserve each upstream license and notice when reusing code. Check the license and any trademark or enterprise restrictions before redistribution.
+5. Never copy upstream demo credentials, secrets, production data, or private user data.
+6. Updating a source means choosing a new upstream commit deliberately, updating the pinned SHA in the vendor workflow, rerunning the import, and verifying the complete tree again.
+
+## Scope
+
+This repository is an independent source and template library. These snapshots are not automatically integrated into MantiqatiX or into one another. No build, deployment, or runtime certification is implied by a successful snapshot-integrity check.
+
+For the architectural inventory and preliminary review findings, see [External Source Catalog](EXTERNAL-SOURCE-CATALOG.md).
