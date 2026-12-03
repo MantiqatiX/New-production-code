@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 import { createHash, randomBytes } from 'crypto'
 
@@ -76,8 +76,9 @@ export async function POST(request: Request) {
     ? new Date(Date.now() + expires_in_days * 86_400_000).toISOString()
     : null
 
-  const admin = createAdminClient()
-  const { data, error } = await admin
+  // Use the authenticated client so the database RLS policy is enforced
+  // at insert time, even if membership changes after the role lookup.
+  const { data, error } = await supabase
     .from('api_keys')
     .insert({ org_id, user_id: user.id, name, key_hash: keyHash, key_prefix: keyPrefix, expires_at: expiresAt })
     .select('id, name, key_prefix, expires_at, created_at')
