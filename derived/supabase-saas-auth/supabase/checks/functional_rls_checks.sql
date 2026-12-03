@@ -403,6 +403,41 @@ BEGIN
 END;
 $api_key_usage_assertions$;
 
+DO $api_key_rate_limit_assertions$
+DECLARE
+  v_key_id UUID := '40000000-0000-0000-0000-000000000001';
+  v_result JSONB;
+BEGIN
+  v_result := public.consume_api_key_rate_limit(v_key_id, 2, 60);
+  IF v_result ->> 'allowed' IS DISTINCT FROM 'true'
+     OR (v_result ->> 'remaining')::INTEGER <> 1 THEN
+    RAISE EXCEPTION 'First API key request was not allowed with one remaining: %', v_result;
+  END IF;
+
+  v_result := public.consume_api_key_rate_limit(v_key_id, 2, 60);
+  IF v_result ->> 'allowed' IS DISTINCT FROM 'true'
+     OR (v_result ->> 'remaining')::INTEGER <> 0 THEN
+    RAISE EXCEPTION 'Second API key request was not allowed at the configured limit: %', v_result;
+  END IF;
+
+  v_result := public.consume_api_key_rate_limit(v_key_id, 2, 60);
+  IF v_result ->> 'allowed' IS DISTINCT FROM 'false'
+     OR (v_result ->> 'retry_after_seconds')::INTEGER < 1 THEN
+    RAISE EXCEPTION 'API key request above the configured limit was not blocked: %', v_result;
+  END IF;
+
+  UPDATE public.api_key_rate_limits
+     SET window_started_at = now() - interval '61 seconds'
+   WHERE api_key_id = v_key_id;
+
+  v_result := public.consume_api_key_rate_limit(v_key_id, 2, 60);
+  IF v_result ->> 'allowed' IS DISTINCT FROM 'true'
+     OR (v_result ->> 'remaining')::INTEGER <> 1 THEN
+    RAISE EXCEPTION 'Expired API key rate-limit window did not reset: %', v_result;
+  END IF;
+END;
+$api_key_rate_limit_assertions$;
+
 DO $stripe_event_assertions$
 DECLARE
   v_claim_status TEXT;
