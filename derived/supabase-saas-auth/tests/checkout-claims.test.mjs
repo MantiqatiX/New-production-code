@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isStripeCheckoutUrl, parseCheckoutClaim } from '../lib/billing/checkout-claims.ts'
+import { isSafeCheckoutReturnUrl, isStripeCheckoutUrl, parseCheckoutClaim } from '../lib/billing/checkout-claims.ts'
 
 const attemptId = '30000000-0000-4000-8000-000000000001'
 const leaseToken = '30000000-0000-4000-8000-000000000002'
@@ -13,12 +13,18 @@ test('accepts a valid claimed attempt and normalizes its fields', () => {
       attempt_id: attemptId,
       lease_token: leaseToken,
       idempotency_key: idempotencyKey,
+      stripe_customer_id: null,
+      success_url: 'https://app.example.test/billing?success=1',
+      cancel_url: 'https://app.example.test/billing',
     }),
     {
       status: 'claimed',
       attemptId,
       leaseToken,
       idempotencyKey,
+      stripeCustomerId: null,
+      successUrl: 'https://app.example.test/billing?success=1',
+      cancelUrl: 'https://app.example.test/billing',
     }
   )
 })
@@ -41,6 +47,9 @@ test('rejects malformed lease IDs and unexpected idempotency keys', () => {
     attempt_id: attemptId,
     lease_token: leaseToken,
     idempotency_key: 'attacker-controlled-key',
+    stripe_customer_id: null,
+    success_url: 'https://app.example.test/billing?success=1',
+    cancel_url: 'https://app.example.test/billing',
   }), null)
 })
 
@@ -80,4 +89,12 @@ test('fails closed for null, arrays, primitives, and incomplete claim payloads',
   for (const value of [null, [], 'claimed', 42, {}, { status: 'claimed' }]) {
     assert.equal(parseCheckoutClaim(value), null)
   }
+})
+
+test('accepts only HTTPS return URLs or localhost development URLs', () => {
+  assert.equal(isSafeCheckoutReturnUrl('https://app.example.test/billing'), true)
+  assert.equal(isSafeCheckoutReturnUrl('http://localhost:3000/billing'), true)
+  assert.equal(isSafeCheckoutReturnUrl('http://127.0.0.1:3000/billing'), true)
+  assert.equal(isSafeCheckoutReturnUrl('http://app.example.test/billing'), false)
+  assert.equal(isSafeCheckoutReturnUrl('https://user:pass@app.example.test/billing'), false)
 })
