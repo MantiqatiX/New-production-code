@@ -3,7 +3,7 @@
 import { unstable_update } from "@/auth";
 import { getUserById } from "@/data/user";
 import { currentUser } from "@/lib/auth";
-import type { SettingsSchema } from "@/lib/schemas";
+import { SettingsSchema } from "@/lib/schemas";
 import { sanityClient } from "@/sanity/lib/client";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
@@ -19,8 +19,13 @@ export async function settings(
 ): Promise<ServerActionResponse> {
   try {
     const user = await currentUser();
-    if (!user) {
+    if (!user?.id) {
       return { status: "error", message: "Unauthorized" };
+    }
+
+    const parsed = SettingsSchema.safeParse(values);
+    if (!parsed.success) {
+      return { status: "error", message: "Invalid account information" };
     }
 
     const dbUser = await getUserById(user.id);
@@ -28,37 +33,53 @@ export async function settings(
       return { status: "error", message: "User not found" };
     }
 
-    // console.log('settings, values:', values);
-    if (user.isOAuth) {
-      values.password = undefined;
-      values.newPassword = undefined;
+    const input = parsed.data;
+    const update: {
+      name: string;
+      link?: string;
+      password?: string;
+    } = {
+      name: input.name,
+    };
+
+    if (input.link !== undefined) {
+      update.link = input.link;
     }
 
-    // password change needs verification
-    if (values.password && values.newPassword && dbUser.password) {
-      const passwordsMatch = await bcrypt.compare(
-        values.password,
-        dbUser.password,
-      );
+    // Never spread untrusted form values into the Sanity user document.
+    // The password field in this form is the current password, not the value
+    // that should be persisted.
+    const passwordChangeRequested =
+      Boolean(input.password) || Boolean(input.newPassword);
 
-      if (!passwordsMatch) {
-        return { status: "error", message: "Incorrect password!" };
+    if (passwordChangeRequested) {
+      if (user.isOAuth || !dbUser.password) {
+        return {
+          status: "error",
+          message: "Password changes are unavailable for this account; use password reset",
+        };
+      }
+      if (!input.password || !input.newPassword) {
+        return { status: "error", message: "Both current and new passwords are required" };
       }
 
-      const hashedPassword = await bcrypt.hash(values.newPassword, 10);
-      values.password = hashedPassword;
-      values.newPassword = undefined;
+      const currentPasswordMatches = await bcrypt.compare(
+        input.password,
+        dbUser.password,
+      );
+      if (!currentPasswordMatches) {
+        return { status: "error", message: "Incorrect current password" };
+      }
+
+      update.password = await bcrypt.hash(input.newPassword, 12);
     }
 
     const updatedUser = await sanityClient
       .patch(dbUser._id)
-      .set({
-        ...values,
-      })
+      .ifRevisionId(dbUser._rev)
+      .set(update)
       .commit();
-    console.log("settings, updatedUser:", updatedUser);
 
-    // unstable update in Beta version
     unstable_update({
       user: {
         name: updatedUser.name,
@@ -67,12 +88,12 @@ export async function settings(
     });
 
     revalidatePath("/settings");
-    return { status: "success", message: "Account information updated!" };
+    return { status: "success", message: "Account information updated" };
   } catch (error) {
-    console.log("settings, error", error);
+    console.error("Account settings update failed:", error);
     return {
       status: "error",
-      message: "Failed to update account information!",
+      message: "Failed to update account information; refresh and try again",
     };
   }
 }
