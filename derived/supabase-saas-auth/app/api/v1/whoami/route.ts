@@ -18,5 +18,11 @@ export async function GET(request: Request) {
       name: principal.name,
       prefix: principal.prefix,
     },
+    rateLimit: principal.rateLimit,
+  }, {
+    headers: {
+      'X-RateLimit-Limit': String(principal.rateLimit.limit),
+      'X-RateLimit-Remaining': String(principal.rateLimit.remaining),
+    },
   })
 }
