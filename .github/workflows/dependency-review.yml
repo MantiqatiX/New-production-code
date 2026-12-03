@@ -58,15 +58,18 @@ jobs:
           fi
 
           for dir in "${!dependency_dirs[@]}"; do
-            test -f "$dir/package.json" || {
-              echo "Dependency files changed in $dir but package.json is missing." >&2
-              exit 1
-            }
-
             if [[ -f "$dir/package-lock.json" || -f "$dir/npm-shrinkwrap.json" ]]; then
+              test -f "$dir/package.json" || {
+                echo "An npm lockfile changed in $dir but package.json is missing." >&2
+                exit 1
+              }
               echo "Running npm audit in $dir"
               (cd "$dir" && npm audit --audit-level=high)
             elif [[ -f "$dir/pnpm-lock.yaml" ]]; then
+              test -f "$dir/package.json" || {
+                echo "A pnpm lockfile changed in $dir but package.json is missing." >&2
+                exit 1
+              }
               echo "Running pnpm audit in $dir"
               (cd "$dir" && corepack pnpm audit --audit-level high)
             elif [[ -f "$dir/yarn.lock" ]]; then
