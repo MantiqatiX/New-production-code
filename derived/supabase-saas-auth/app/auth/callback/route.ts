@@ -9,7 +9,15 @@ export async function GET(request: NextRequest) {
 
   // Only allow same-origin return paths. This blocks protocol-relative URLs,
   // backslash-based URL normalization and external redirect targets.
-  const candidate = requestedNext.startsWith('/') && !requestedNext.startsWith('//') && !requestedNext.includes('\\')
+  const isAuthRoute = ['/login', '/signup', '/auth/callback'].some((route) =>
+    requestedNext === route ||
+    requestedNext.startsWith(route + '/') ||
+    requestedNext.startsWith(route + '?')
+  )
+  const candidate = requestedNext.startsWith('/') &&
+    !requestedNext.startsWith('//') &&
+    !requestedNext.includes('\\') &&
+    !isAuthRoute
     ? new URL(requestedNext, requestUrl.origin)
     : new URL('/dashboard', requestUrl.origin)
   const safeTarget = candidate.origin === requestUrl.origin
