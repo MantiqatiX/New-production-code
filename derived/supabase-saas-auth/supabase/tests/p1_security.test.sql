@@ -433,4 +433,48 @@ $p1test$;
 RESET ROLE;
 
 
+
+-- Webhook registrations include signing secrets and must be inaccessible to
+-- browser roles; only the trusted server role may manage them.
+DO $p1test$
+BEGIN
+  IF has_table_privilege('anon', 'public.webhooks', 'SELECT')
+     OR has_table_privilege('anon', 'public.webhooks', 'INSERT')
+     OR has_table_privilege('anon', 'public.webhooks', 'UPDATE')
+     OR has_table_privilege('anon', 'public.webhooks', 'DELETE')
+     OR has_table_privilege('authenticated', 'public.webhooks', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.webhooks', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.webhooks', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.webhooks', 'DELETE') THEN
+    RAISE EXCEPTION 'Browser roles retain access to webhook registrations or signing secrets';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.webhooks', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.webhooks', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.webhooks', 'UPDATE')
+     OR NOT has_table_privilege('service_role', 'public.webhooks', 'DELETE') THEN
+    RAISE EXCEPTION 'Service role cannot fully manage webhook registrations';
+  END IF;
+
+  IF NOT (
+    SELECT c.relrowsecurity
+      FROM pg_class AS c
+      JOIN pg_namespace AS n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relname = 'webhooks'
+  ) THEN
+    RAISE EXCEPTION 'Webhook registrations must retain row-level security';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+     WHERE schemaname = 'public'
+       AND tablename = 'webhooks'
+       AND policyname = 'Admins manage webhooks'
+  ) THEN
+    RAISE EXCEPTION 'Browser-facing webhook management policy still exists';
+  END IF;
+END;
+$p1test$;
+
+
 ROLLBACK;
