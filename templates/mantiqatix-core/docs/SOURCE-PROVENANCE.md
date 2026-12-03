@@ -31,3 +31,15 @@ Imported on 2026-12-03 from repositories owned by the connected GitHub account. 
 - README, package metadata, tests and integration notes are new destination files.
 
 The primary source's disabled LoginModal was not copied as a functional login UI. This import does not claim the complete frontend, full backend, database, or all source repository files have been copied.
+
+## Additional copied UI references
+
+| Source repository/path | Source blob SHA | Destination |
+|---|---|---|
+| Manty: `apps/catalog-frontend/src/context/AppContext.tsx` | `15f5dc525d6745683fca8a40e3184270a247851a` | `reference-only/Manty/apps/catalog-frontend/src/context/AppContext.tsx` |
+| Manty: `apps/catalog-frontend/src/components/auth/LoginModal.tsx` | `f3daa9360c87b082994bc4780d553b36be50268a` | `reference-only/Manty/apps/catalog-frontend/src/components/auth/LoginModal.tsx` |
+| mantiqatiX: `src/components/admin/AdminDashboard.tsx` | `a284ce138385476a7f6648aec1cac794f7302b0e` | `reference-only/mantiqatiX/src/components/admin/AdminDashboard.tsx` |
+| mantiqatiX: `src/components/admin/UnifiedEnterpriseDashboard.tsx` | `256bbfc7fdcf9f616cbc56dcc770dfe7bb1196ca` | `reference-only/mantiqatiX/src/components/admin/UnifiedEnterpriseDashboard.tsx` |
+| mantiqatiX: `src/components/merchant/MerchantDashboard.tsx` | `275eb99bfc66fe8dda4029aed2c8c4db201308ea` | `reference-only/mantiqatiX/src/components/merchant/MerchantDashboard.tsx` |
+
+The UI files are reference-only and are not a complete dependency closure. The currently disabled primary-repository login modal was intentionally excluded.
