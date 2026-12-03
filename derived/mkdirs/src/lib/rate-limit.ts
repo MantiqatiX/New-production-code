@@ -113,13 +113,21 @@ export async function enforceRateLimit(
     ?.trim()
     .toLowerCase();
 
-  if (
-    configuredHeader &&
-    /^[a-z0-9-]{1,64}$/.test(configuredHeader) &&
-    options.headers
-  ) {
+  if (process.env.NODE_ENV === "production" && !configuredHeader) {
+    throw new Error("A trusted client-IP header must be configured for production rate limiting");
+  }
+
+  if (configuredHeader) {
+    if (!/^[a-z0-9-]{1,64}$/.test(configuredHeader) || !options.headers) {
+      throw new Error("Trusted client-IP header is invalid or unavailable");
+    }
+
     const ip = options.headers.get(configuredHeader)?.trim();
-    if (ip && ip.length <= 128 && !ip.includes(",")) {
+    if (!ip || ip.length > 128 || ip.includes(",")) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error("Trusted proxy did not provide a single-valued client IP");
+      }
+    } else {
       buckets.push({
         scope: `${options.scope}-ip`,
         subject: `ip:${ip}`,
