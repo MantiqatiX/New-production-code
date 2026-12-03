@@ -136,7 +136,7 @@ VALUES (
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
-DO $
+DO $$
 DECLARE blocked BOOLEAN := FALSE;
 BEGIN
   BEGIN
@@ -154,7 +154,7 @@ BEGIN
     RAISE EXCEPTION 'Admin was allowed to issue an admin invitation';
   END IF;
 END;
-$;
+$$;
 
 -- Admins can still invite ordinary members.
 INSERT INTO public.invitations (org_id, email, role, invited_by)
@@ -167,7 +167,7 @@ VALUES (
 
 -- Ordinary members cannot create invitations.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
-DO $
+DO $$
 DECLARE blocked BOOLEAN := FALSE;
 BEGIN
   BEGIN
@@ -185,7 +185,7 @@ BEGIN
     RAISE EXCEPTION 'Ordinary member was allowed to create an invitation';
   END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- Owners retain permission to issue admin invitations.
