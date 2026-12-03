@@ -23,7 +23,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          token: \${{ secrets.GITHUB_TOKEN }}
+          token: ${{ github.token }}
 
       - name: Install and prepare Git LFS
         run: |
