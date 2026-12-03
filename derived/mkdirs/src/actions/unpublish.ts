@@ -10,37 +10,35 @@ export type ServerActionResponse = {
 };
 
 export async function unpublish(itemId: string): Promise<ServerActionResponse> {
-  console.log("unpublish, itemId:", itemId);
   try {
     const user = await currentUser();
-    if (!user) {
+    if (!user?.id) {
       return { status: "error", message: "Unauthorized" };
     }
-    // console.log("publish, user:", user);
+    if (typeof itemId !== "string" || itemId.length < 1 || itemId.length > 128) {
+      return { status: "error", message: "Invalid item ID" };
+    }
 
     const item = await getItemById(itemId);
     if (!item) {
-      return { status: "error", message: "Item not found!" };
+      return { status: "error", message: "Item not found" };
     }
-    if (item.submitter._ref !== user.id) {
-      return { status: "error", message: "You are not allowed to do this!" };
+    if (item.submitter?._ref !== user.id) {
+      return { status: "error", message: "You are not allowed to unpublish this item" };
+    }
+    if (!item.publishDate) {
+      return { status: "success", message: "Item is already unpublished" };
     }
 
-    const result = await sanityClient
+    await sanityClient
       .patch(itemId)
-      .set({
-        publishDate: null,
-      })
+      .ifRevisionId(item._rev)
+      .set({ publishDate: null })
       .commit();
-    // console.log('unpublish, result:', result);
 
-    if (!result) {
-      return { status: "error", message: "Failed to unpublish item!" };
-    }
-
-    return { status: "success", message: "Item unpublished!" };
+    return { status: "success", message: "Item unpublished" };
   } catch (error) {
-    console.log("unpublish, error", error);
-    return { status: "error", message: "Failed to unpublish item!" };
+    console.error("Unpublish action failed:", error);
+    return { status: "error", message: "Unable to unpublish item; refresh and try again" };
   }
 }
