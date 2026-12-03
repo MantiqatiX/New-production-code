@@ -19,16 +19,16 @@ import {
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard',          icon: LayoutDashboard },
-  { name: 'Team',      href: '/dashboard/team',      icon: Users },
-  { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart2 },
-  { name: 'Billing',   href: '/dashboard/billing',   icon: CreditCard },
+  { name: 'Team',      href: '/team',      icon: Users },
+  { name: 'Analytics', href: '/analytics', icon: BarChart2 },
+  { name: 'Billing',   href: '/billing',   icon: CreditCard },
   { name: 'API Keys',  href: '/api-keys',             icon: Key },
 ]
 
 const secondaryNavigation = [
   { name: 'Organization', href: '/org',               icon: Building2 },
   { name: 'Audit Log',    href: '/audit-log',          icon: Shield },
-  { name: 'Settings',     href: '/dashboard/settings', icon: Settings },
+  { name: 'Settings',     href: '/settings', icon: Settings },
 ]
 
 interface SidebarProps {
