@@ -29,7 +29,7 @@ CREATE OR REPLACE FUNCTION public.accept_invitation(invite_token TEXT)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   _invite public.invitations%ROWTYPE;
@@ -152,7 +152,7 @@ CREATE TRIGGER on_member_joined
 CREATE OR REPLACE FUNCTION public.guard_api_key_updates()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SET search_path = public
+SET search_path = ''
 AS $$
 BEGIN
   IF auth.role() = 'service_role' THEN
