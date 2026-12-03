@@ -91,7 +91,7 @@ const typeConfig: Record<ToastType, { icon: React.ReactNode; bg: string; border:
 // --- Individual Toast ---
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
   const cfg = typeConfig[toast.type]
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const handleMouseEnter = () => { if (timerRef.current) clearTimeout(timerRef.current) }
   const handleMouseLeave = () => {
