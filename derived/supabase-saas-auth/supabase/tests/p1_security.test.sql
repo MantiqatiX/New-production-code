@@ -51,6 +51,14 @@ VALUES (
   '{"safe":true}'
 );
 
+INSERT INTO public.webhooks (org_id, url, secret, events)
+VALUES (
+  '20000000-0000-4000-8000-000000000001',
+  'https://p1-webhook.example.test/events',
+  'p1-disposable-webhook-secret',
+  ARRAY['member.joined']
+);
+
 -- A verified invited user accepts the invitation exactly once.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
@@ -355,6 +363,81 @@ END;
 $p1test$;
 RESET ROLE;
 
+-- Credential verifiers and webhook signing secrets are server-only.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+DO $p1test$
+DECLARE
+  v_blocked BOOLEAN := FALSE;
+  v_text TEXT;
+BEGIN
+  IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated users can read API-key verifier hashes';
+  END IF;
+  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'key_prefix', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated users cannot read safe API-key metadata';
+  END IF;
+
+  SELECT key_prefix INTO v_text
+    FROM public.api_keys
+   WHERE id = '30000000-0000-4000-8000-000000000001';
+  IF v_text <> 'sk_test_' THEN
+    RAISE EXCEPTION 'Safe API-key prefix was not readable';
+  END IF;
+
+  BEGIN
+    SELECT key_hash INTO v_text
+      FROM public.api_keys
+     WHERE id = '30000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: client read API-key verifier';
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'API-key verifier read denial did not execute';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.webhooks', 'secret', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated users can read webhook signing secrets';
+  END IF;
+  IF NOT has_column_privilege('authenticated', 'public.webhooks', 'url', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated admins cannot read safe webhook metadata';
+  END IF;
+
+  SELECT url INTO v_text
+    FROM public.webhooks
+   WHERE org_id = '20000000-0000-4000-8000-000000000001';
+  IF v_text <> 'https://p1-webhook.example.test/events' THEN
+    RAISE EXCEPTION 'Safe webhook URL metadata was not readable';
+  END IF;
+
+  v_blocked := FALSE;
+  BEGIN
+    SELECT secret INTO v_text
+      FROM public.webhooks
+     WHERE org_id = '20000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: client read webhook secret';
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Webhook secret read denial did not execute';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.webhooks', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.webhooks', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.webhooks', 'DELETE') THEN
+    RAISE EXCEPTION 'Authenticated users retain direct webhook management privileges';
+  END IF;
+  IF has_column_privilege('anon', 'public.webhooks', 'secret', 'SELECT')
+     OR has_table_privilege('anon', 'public.webhooks', 'SELECT') THEN
+    RAISE EXCEPTION 'Anonymous users can access webhook metadata or secrets';
+  END IF;
+END;
+$p1test$;
+RESET ROLE;
+
 -- Trusted function privileges and direct notification deletion are restricted.
 DO $p1test$
 BEGIN
@@ -373,6 +456,27 @@ BEGIN
   END IF;
 END;
 $p1test$;
+
+-- Trusted service code retains full access to credential material.
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+DO $p1test$
+DECLARE
+  v_secret TEXT;
+BEGIN
+  SELECT secret INTO v_secret
+    FROM public.webhooks
+   WHERE org_id = '20000000-0000-4000-8000-000000000001';
+  IF v_secret <> 'p1-disposable-webhook-secret' THEN
+    RAISE EXCEPTION 'Trusted service role cannot read webhook signing secret';
+  END IF;
+
+  IF NOT has_column_privilege('service_role', 'public.api_keys', 'key_hash', 'SELECT') THEN
+    RAISE EXCEPTION 'Trusted service role cannot read API-key verifier';
+  END IF;
+END;
+$p1test$;
+RESET ROLE;
 
 
 -- Owner demotion/removal must serialize on the organization row before
