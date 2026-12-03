@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   normalizeAccountEmail,
   userDocumentIdForEmail,
+  accountDocumentIdForProvider,
 } from "../src/lib/identity-security";
 
 test("normalizes account email by trimming and lowercasing", () => {
@@ -21,4 +22,18 @@ test("rejects malformed or overlong email identifiers", () => {
   assert.throws(() => normalizeAccountEmail(""));
   assert.throws(() => normalizeAccountEmail("not-an-email"));
   assert.throws(() => normalizeAccountEmail(`${"a".repeat(250)}@example.com`));
+});
+
+test("uses stable opaque IDs for OAuth provider account links", () => {
+  const first = accountDocumentIdForProvider("Google", "provider-account-123");
+  const second = accountDocumentIdForProvider("google", "provider-account-123");
+  assert.equal(first, second);
+  assert.match(first, /^account\.[a-f0-9]{64}$/);
+  assert.ok(!first.includes("provider-account-123"));
+});
+
+test("rejects invalid OAuth account identifiers", () => {
+  assert.throws(() => accountDocumentIdForProvider("", "id"));
+  assert.throws(() => accountDocumentIdForProvider("google", ""));
+  assert.throws(() => accountDocumentIdForProvider("x".repeat(65), "id"));
 });
