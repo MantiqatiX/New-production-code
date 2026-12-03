@@ -75,7 +75,7 @@ ALTER TABLE api_keys ENABLE ROW LEVEL SECURITY;
 -- Members can view their org's API keys
 CREATE POLICY "Members view org api keys"
   ON api_keys FOR SELECT
-  USING (org_id = ANY(app_private.user_org_ids()));
+  USING (org_id IN (SELECT app_private.user_org_ids()));
 
 -- Only owners/admins can create keys
 CREATE POLICY "Owners and admins create api keys"
