@@ -45,6 +45,25 @@ Priority: **P1 / application security**
 5. Resolve static-analysis diagnostics only in the derived copy; do not run mutating lint commands against the preserved vendor source.
 6. Add tests for auth, listing ownership, GROQ parameterization, payment state transitions, webhook replay, and publish status.
 
+**Implementation evidence recorded (2026-12-03)**
+
+- The independent working copy exists at `derived/mkdirs/`; upstream source remains at `external-vendor/mkdirs/` and its blob hashes have not been modified by this remediation.
+- `src/lib/groq/item-query-builder.mjs` is used by `src/data/item.ts#getItems()`. Search text, collection/category slugs, tags and featured filters are sent as GROQ parameters; sort identifiers are allow-listed and page offsets/page sizes are bounded.
+- `src/lib/payment-security.ts` resolves only the server-side `STRIPE_PRO_PRICE_ID` / `STRIPE_SPONSOR_PRICE_ID` allow-list and validates completed/paid Checkout sessions, ownership, customer binding, configured price, a single line item, quantity, currency and totals.
+- `src/actions/create-checkout-session.ts` verifies that the signed-in user owns the item and creates Checkout with a deterministic idempotency key.
+- `src/app/api/webhook/route.ts` verifies the raw-body Stripe signature, retrieves the real Stripe line items, validates server-side plan/customer/owner bindings, and uses deterministic order IDs plus Sanity transactions/revision checks for retry and concurrency handling.
+- `tests/payment-security.test.ts` and `src/lib/groq/item-query-builder.test.mjs` are wired into `pnpm test`. The PR workflow now includes a dedicated `mkdirs-derived` job that installs from the pinned pnpm lock, runs these tests, checks the changed security files with Biome, and performs a production build from an isolated temporary copy.
+- **Remaining verification:** current-head GitHub Actions must pass. No live Sanity project, Stripe test-mode account, webhook delivery/replay, transaction race, email provider, or deployed environment has been exercised. Webhook retry/concurrency behavior remains code-reviewed, not externally certified.
+
+**Exit evidence:** frozen dependency install, read-only lint, production build using controlled non-production Sanity configuration or deterministic fixtures, and passing security/regression tests.
+
+1. Replace interpolated GROQ values with parameterized query values.
+2. Derive Stripe plan and Price ID from a server-side allow-list.
+3. Verify paid status, actual line items, amount/currency, listing ownership, and expected metadata before granting paid listing state.
+4. Make webhook order creation idempotent under duplicate and concurrent delivery; handle asynchronous payment events and partial downstream failures.
+5. Resolve static-analysis diagnostics only in the derived copy; do not run mutating lint commands against the preserved vendor source.
+6. Add tests for auth, listing ownership, GROQ parameterization, payment state transitions, webhook replay, and publish status.
+
 **Exit evidence:** frozen dependency install, read-only lint, production build using a controlled non-production Sanity project or deterministic fixtures, and passing security/regression tests.
 
 ### P1.3 — Mercur derived deployment validation
@@ -89,7 +108,7 @@ Priority: **P1 / reuse**
 | Work package | Status | Evidence |
 |---|---|---|
 | P1.1 Supabase derived implementation | In progress | Migrations 001–014 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, protect notifications, serialize workspace creation and last-owner changes, restrict organization plan writes, and isolate API-key verifiers and webhook secrets from browser roles. Migration 014 enforces immutable Stripe subscription tenant/customer bindings at the database write boundary, including `ON CONFLICT DO UPDATE` webhook upserts. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests, including a real concurrent workspace-bootstrap race test; latest result is pending. |
-| P1.2 Mkdirs derived implementation | Not started in this phase | Known blockers catalogued; remediation not yet verified |
+| P1.2 Mkdirs derived implementation | In progress | Derived copy has parameterized, bounded GROQ item-list construction wired into `getItems()`, server allow-listed Stripe Price IDs, checkout owner/customer/amount/line-item validation, and deterministic webhook order IDs with atomic Sanity fulfillment. New PR CI job runs GROQ and payment-security tests, targeted Biome checks, and a production build; current-head CI and live/test-mode integration evidence are still pending. |
 | P1.3 Mercur isolated validation | Not started in this phase | Upstream CI evidence only; destination runtime validation pending |
 | P1.4 Generic capability packs | Not started in this phase | Existing guides are not complete runnable modules |
 
