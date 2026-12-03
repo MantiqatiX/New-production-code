@@ -17,8 +17,9 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] No application-level merge into MantiqatiX.
 - [x] Upstream/vendor source snapshots remain untouched by this hardening work.
 - [ ] Verify extraction into a clean, separate repository.
-- [ ] Commit and verify a reproducible package lockfile.
-- [ ] Verify clean install and startup from a fresh clone.
+- [x] Commit a reproducible package lockfile (`package-lock.json`).
+- [x] Verify clean dependency installation with `npm ci` in CI.
+- [ ] Verify full application startup from a fresh independent clone.
 
 ## Level 1 — Core domains
 
@@ -33,7 +34,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Migration 024 moves tenant RLS helpers into the non-exposed `private` schema and updates the policies that call them.
 - [x] Supabase CLI timestamp naming is used for the complete migration chain.
 - [x] A successful CI run replayed migrations 001–021 before migrations 022–024 were added.
-- [ ] Replay all 24 migrations on the latest branch head.
+- [ ] Replay all 24 migrations on the latest branch head and retain the successful CI run as release evidence.
 - [ ] Verify organization deletion cascades with the owner guard enabled.
 - [ ] Validate legacy invitation role constraints after reviewing existing data.
 
@@ -43,7 +44,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Privilege regression script checks RLS, sensitive columns, RPC grants, and trigger-only functions.
 - [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, existing-member invitation handling, membership identity, and last-owner protection.
 - [x] Two-session owner-removal harness added for READ COMMITTED and REPEATABLE READ.
-- [ ] Re-run privilege and functional SQL checks against the latest 23-migration chain.
+- [ ] Re-run privilege and functional SQL checks against the latest 24-migration chain.
 - [x] Add a two-session owner-removal harness for READ COMMITTED and REPEATABLE READ.
 - [ ] Execute the two-session harness successfully on the latest branch head.
 
