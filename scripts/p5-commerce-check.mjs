@@ -15,6 +15,15 @@ export function validateP5CommerceContract(contract) {
   const requireStatus = (object, key, allowed, path = key) => {
     if (!allowed.includes(object?.[key])) errors.push(`${path}.${key} has an unsupported status.`);
   };
+  const requireVerificationEvidence = (object, path, { implementation = true } = {}) => {
+    if (implementation && !hasText(object?.implementation_ref)) errors.push(`${path}.implementation_ref is required for a verified capability.`);
+    if (!hasText(object?.evidence_ref)) errors.push(`${path}.evidence_ref is required for a verified capability.`);
+    if (!hasText(object?.reviewer)) errors.push(`${path}.reviewer is required for a verified capability.`);
+    const timestamp = object?.verified_at_utc;
+    if (typeof timestamp !== "string" || !timestamp.endsWith("Z") || Number.isNaN(Date.parse(timestamp))) {
+      errors.push(`${path}.verified_at_utc must be a valid UTC timestamp.`);
+    }
+  };
 
   if (!isObject(contract)) return ["Contract must be a JSON object."];
   if (contract.schema_version !== 1) errors.push("schema_version must be 1.");
@@ -46,6 +55,10 @@ export function validateP5CommerceContract(contract) {
       continue;
     }
     requireStatus(section, "status", allowed, name);
+    if (section.status === "IMPLEMENTED_PENDING_VERIFICATION" && !hasText(section.implementation_ref)) {
+      errors.push(`${name}.implementation_ref is required when implementation is pending verification.`);
+    }
+    if (section.status === "VERIFIED") requireVerificationEvidence(section, name);
   }
 
   requireTrue(contract.orders, "guarded_state_transitions", "orders");
@@ -74,6 +87,7 @@ export function validateP5CommerceContract(contract) {
     if (payments.raw_card_data_storage_allowed !== false) errors.push("Raw card data storage must be prohibited.");
     if (payments.status === "NOT_CONFIGURED" && payments.provider !== null) errors.push("An unconfigured payment provider must be null.");
     if (!hasText(payments.adapter_ref)) errors.push("Payment adapter reference is required.");
+    if (payments.status === "VERIFIED") requireVerificationEvidence(payments, "payments");
   }
 
   const webhooks = contract.webhooks;
@@ -84,7 +98,16 @@ export function validateP5CommerceContract(contract) {
     for (const key of ["signature_verification_required", "raw_body_verification_required", "replay_protection_required", "durable_inbox_required", "idempotent_processing_required", "dead_letter_path_required"]) {
       requireTrue(webhooks, key, "webhooks");
     }
+    if (webhooks.status === "SANDBOX_PENDING" || webhooks.status === "VERIFIED") {
+      if (!hasText(webhooks.provider) || !hasText(webhooks.sandbox_evidence_ref)) {
+        errors.push("Configured webhooks require provider and sandbox evidence references.");
+      }
+    }
+    if (webhooks.status === "VERIFIED") requireVerificationEvidence(webhooks, "webhooks");
   }
+
+  requireTrue(contract.settlements, "provider_reconciliation_required", "settlements");
+  requireTrue(contract.settlements, "unresolved_differences_must_block_close", "settlements");
 
   const security = contract.security;
   if (!isObject(security)) {
