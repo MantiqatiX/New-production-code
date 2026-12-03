@@ -104,6 +104,7 @@ REVOKE ALL ON FUNCTION public.notify_new_member() FROM PUBLIC, anon, authenticat
 CREATE OR REPLACE FUNCTION public.guard_organization_member_changes()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY INVOKER
 SET search_path = ''
 AS $$
 DECLARE
@@ -196,7 +197,9 @@ BEGIN
     RETURN OLD;
   END IF;
 END;
-$$;
+$;
+
+REVOKE ALL ON FUNCTION public.guard_organization_member_changes() FROM PUBLIC, anon, authenticated;
 
 -- Replace the single guard trigger installed by migration 006. Do not leave
 -- two triggers invoking the same guard function for every membership write.
@@ -226,6 +229,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.guard_invitation_changes()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY INVOKER
 SET search_path = ''
 AS $$
 DECLARE
@@ -266,7 +270,9 @@ BEGIN
     RETURN OLD;
   END IF;
 END;
-$$;
+$;
+
+REVOKE ALL ON FUNCTION public.guard_invitation_changes() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS trg_guard_invitation_changes ON public.invitations;
 CREATE TRIGGER trg_guard_invitation_changes
