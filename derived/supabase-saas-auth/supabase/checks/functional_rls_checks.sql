@@ -492,7 +492,7 @@ DECLARE
   v_reclaimed_key TEXT;
 BEGIN
   v_first := public.claim_checkout_attempt(
-    v_org_id, 'starter', 'price_checkout_starter_test', v_first_lease
+    v_org_id, 'starter', 'price_checkout_starter_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', v_first_lease
   );
   IF v_first ->> 'status' IS DISTINCT FROM 'claimed' THEN
     RAISE EXCEPTION 'Initial checkout request was not claimed: %', v_first;
@@ -502,7 +502,7 @@ BEGIN
   v_idempotency_key := v_first ->> 'idempotency_key';
 
   v_in_progress := public.claim_checkout_attempt(
-    v_org_id, 'starter', 'price_checkout_starter_test', gen_random_uuid()
+    v_org_id, 'starter', 'price_checkout_starter_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', gen_random_uuid()
   );
   IF v_in_progress ->> 'status' IS DISTINCT FROM 'in_progress' THEN
     RAISE EXCEPTION 'Concurrent checkout request was not rejected: %', v_in_progress;
@@ -513,7 +513,7 @@ BEGIN
    WHERE id = v_attempt_id;
 
   v_reclaimed := public.claim_checkout_attempt(
-    v_org_id, 'starter', 'price_checkout_starter_test', v_reclaimed_lease
+    v_org_id, 'starter', 'price_checkout_starter_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', v_reclaimed_lease
   );
   IF v_reclaimed ->> 'status' IS DISTINCT FROM 'claimed' THEN
     RAISE EXCEPTION 'Expired checkout lease was not reclaimed: %', v_reclaimed;
@@ -548,7 +548,7 @@ BEGIN
   END IF;
 
   v_ready := public.claim_checkout_attempt(
-    v_org_id, 'starter', 'price_checkout_starter_test', gen_random_uuid()
+    v_org_id, 'starter', 'price_checkout_starter_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', gen_random_uuid()
   );
   IF v_ready ->> 'status' IS DISTINCT FROM 'ready'
      OR v_ready ->> 'checkout_url' IS DISTINCT FROM
@@ -557,7 +557,7 @@ BEGIN
   END IF;
 
   v_conflict := public.claim_checkout_attempt(
-    v_org_id, 'pro', 'price_checkout_pro_test', gen_random_uuid()
+    v_org_id, 'pro', 'price_checkout_pro_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', gen_random_uuid()
   );
   IF v_conflict ->> 'status' IS DISTINCT FROM 'conflict' THEN
     RAISE EXCEPTION 'A different plan bypassed the active checkout attempt: %', v_conflict;
@@ -568,7 +568,7 @@ BEGIN
    WHERE id = v_attempt_id;
 
   v_new_after_expiry := public.claim_checkout_attempt(
-    v_org_id, 'starter', 'price_checkout_starter_test', gen_random_uuid()
+    v_org_id, 'starter', 'price_checkout_starter_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', gen_random_uuid()
   );
   IF v_new_after_expiry ->> 'status' IS DISTINCT FROM 'claimed' THEN
     RAISE EXCEPTION 'An expired Checkout Session did not allow a new attempt: %', v_new_after_expiry;
