@@ -22,8 +22,10 @@ export default async function DashboardLayout({
       .eq('user_id', user.id)
       .order('joined_at', { ascending: true })
       .limit(1)
-      .single(),
+      .maybeSingle(),
   ])
+
+  if (!orgMember) redirect('/onboarding')
 
   const orgName = (orgMember?.organizations as { name: string } | null)?.name
 
