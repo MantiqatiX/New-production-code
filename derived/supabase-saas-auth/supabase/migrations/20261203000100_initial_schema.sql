@@ -102,17 +102,43 @@ CREATE TRIGGER tr_subscriptions_updated_at BEFORE UPDATE ON subscriptions FOR EA
 
 -- ============================================================
 -- HELPER FUNCTIONS
--- ============================================================
+-- Keep application helpers in a private, non-Data-API schema. Supabase owns
+-- the auth schema and does not permit application migrations to create objects
+-- there. SECURITY DEFINER functions use an empty search_path and qualified names.
 
-CREATE OR REPLACE FUNCTION auth.user_org_ids()
-RETURNS SETOF UUID LANGUAGE SQL SECURITY DEFINER STABLE AS $$
-  SELECT org_id FROM organization_members WHERE user_id = auth.uid()
-$$;
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC;
+GRANT USAGE ON SCHEMA private TO anon, authenticated;
 
-CREATE OR REPLACE FUNCTION auth.user_org_role(check_org_id UUID)
-RETURNS TEXT LANGUAGE SQL SECURITY DEFINER STABLE AS $$
-  SELECT role FROM organization_members WHERE org_id = check_org_id AND user_id = auth.uid()
-$$;
+CREATE OR REPLACE FUNCTION private.user_org_ids()
+RETURNS SETOF UUID
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT org_id
+  FROM public.organization_members
+  WHERE user_id = (SELECT auth.uid())
+$;
+
+CREATE OR REPLACE FUNCTION private.user_org_role(check_org_id UUID)
+RETURNS TEXT
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT role
+  FROM public.organization_members
+  WHERE org_id = check_org_id
+    AND user_id = (SELECT auth.uid())
+$;
+
+REVOKE ALL ON FUNCTION private.user_org_ids() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.user_org_role(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.user_org_ids() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.user_org_role(UUID) TO anon, authenticated;
 
 -- ============================================================
 -- ROW LEVEL SECURITY
@@ -130,23 +156,23 @@ CREATE POLICY "profiles: own" ON profiles FOR ALL USING (auth.uid() = id) WITH C
 
 -- Organizations
 CREATE POLICY "organizations: members read" ON organizations FOR SELECT
-  USING (id IN (SELECT auth.user_org_ids()));
+  USING (id IN (SELECT private.user_org_ids()));
 CREATE POLICY "organizations: owners update" ON organizations FOR UPDATE
-  USING (auth.user_org_role(id) = 'owner');
+  USING (private.user_org_role(id) = 'owner');
 
 -- Organization members
 CREATE POLICY "org_members: see same org" ON organization_members FOR SELECT
-  USING (org_id IN (SELECT auth.user_org_ids()));
+  USING (org_id IN (SELECT private.user_org_ids()));
 CREATE POLICY "org_members: owners manage" ON organization_members FOR ALL
-  USING (auth.user_org_role(org_id) IN ('owner', 'admin'));
+  USING (private.user_org_role(org_id) IN ('owner', 'admin'));
 
 -- Invitations
 CREATE POLICY "invitations: admins manage" ON invitations FOR ALL
-  USING (auth.user_org_role(org_id) IN ('owner', 'admin'));
+  USING (private.user_org_role(org_id) IN ('owner', 'admin'));
 
 -- Subscriptions
 CREATE POLICY "subscriptions: org members read" ON subscriptions FOR SELECT
-  USING (org_id IN (SELECT auth.user_org_ids()));
+  USING (org_id IN (SELECT private.user_org_ids()));
 
 -- Notifications
 CREATE POLICY "notifications: own" ON notifications FOR ALL
