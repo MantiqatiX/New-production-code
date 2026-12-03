@@ -1,6 +1,6 @@
 -- Supabase integration tests for tenant isolation, notification acknowledgements,
 -- and invitation acceptance consistency.
--- Run after applying migrations 001 and 003-021 to a disposable local Supabase DB:
+-- Run after applying migrations 001 and 003-022 to a disposable local Supabase DB:
 --   supabase test db
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
@@ -110,16 +110,16 @@ SELECT extensions.ok(
 );
 
 SELECT extensions.lives_ok(
-  $DELETE FROM public.organization_members
+  $pgtest$DELETE FROM public.organization_members
       WHERE org_id = '10000000-0000-4000-8000-000000000010'
-        AND user_id = '20000000-0000-4000-8000-000000000002'$,
+        AND user_id = '20000000-0000-4000-8000-000000000002'$pgtest$,
   'an owner can be removed while another owner remains'
 );
 
 SELECT extensions.throws_ok(
-  $DELETE FROM public.organization_members
+  $pgtest$DELETE FROM public.organization_members
       WHERE org_id = '10000000-0000-4000-8000-000000000010'
-        AND user_id = '10000000-0000-4000-8000-000000000001'$,
+        AND user_id = '10000000-0000-4000-8000-000000000001'$pgtest$,
   '23514',
   'An organization must retain at least one owner',
   'the final organization owner cannot be removed'
