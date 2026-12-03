@@ -141,6 +141,8 @@ jobs:
           src/actions/publish.ts
           src/actions/register.ts
           src/actions/reset.ts
+          src/actions/new-password.ts
+          src/actions/new-verification.ts
           src/app/api/draft/route.tsx
           src/app/api/send-email/route.ts
           src/app/api/upload-image/route.ts
