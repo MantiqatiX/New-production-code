@@ -126,6 +126,8 @@ Migration 012 adds its invitation role constraint as `NOT VALID` so existing row
 After `db reset`, run both `supabase/checks/security_privilege_checks.sql` and `supabase/checks/functional_rls_checks.sql` against that local database (for example, with `psql` using the local database connection string) or against an isolated test project. The functional script seeds temporary users and tenant data inside a transaction and ends with `ROLLBACK`. Do not treat a successful static review as a substitute for executing these checks. The CI workflow also runs `bash supabase/checks/concurrent_owner_removal.sh <db-container>` to race two owner removals under both READ COMMITTED and REPEATABLE READ, asserting that at least one owner remains.
 
 See `PRODUCTION_READINESS.md` for the hierarchical release gates and the evidence still required before production certification.
+
+The `private` schema contains internal RLS helper functions and must remain excluded from `[api].schemas` in `supabase/config.toml`. The committed configuration exposes only `public` and `graphql_public`.
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
