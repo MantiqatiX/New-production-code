@@ -1,9 +1,7 @@
-import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createAdminClient } from '@/lib/supabase/server'
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
+import { z } from 'zod'
 
 const priceEntries: Array<[string | undefined, string]> = [
   [process.env.STRIPE_PRICE_STARTER_MONTHLY, 'starter'],
@@ -28,21 +26,24 @@ const STATUS_TO_DATABASE: Record<string, 'trialing' | 'active' | 'past_due' | 'c
   incomplete_expired: 'canceled',
 }
 
+const OrganizationIdSchema = z.string().uuid()
+
 export async function POST(request: Request) {
   const body = await request.text()
-  const headersList = await headers()
-  const signature = headersList.get('stripe-signature')
+  const signature = request.headers.get('stripe-signature')
 
   if (!signature) {
     return NextResponse.json({ error: 'Missing signature' }, { status: 400 })
   }
 
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
-  if (!webhookSecret) {
-    console.error('Stripe webhook secret is not configured')
+  const stripeSecretKey = process.env.STRIPE_SECRET_KEY
+  if (!webhookSecret || !stripeSecretKey) {
+    console.error('Stripe webhook configuration is incomplete')
     return NextResponse.json({ error: 'Webhook is not configured' }, { status: 503 })
   }
 
+  const stripe = new Stripe(stripeSecretKey)
   let event: Stripe.Event
   try {
     event = stripe.webhooks.constructEvent(body, signature, webhookSecret)
@@ -65,8 +66,14 @@ export async function POST(request: Request) {
           const subscriptionId =
             typeof session.subscription === 'string' ? session.subscription : session.subscription.id
           const subscription = await stripe.subscriptions.retrieve(subscriptionId)
-          const orgId = session.client_reference_id ?? subscription.metadata.org_id
-          await upsertSubscription(supabase, subscription, orgId)
+          const metadataOrgId = subscription.metadata.org_id
+          const referenceOrgId = session.client_reference_id
+
+          if (referenceOrgId && metadataOrgId && referenceOrgId !== metadataOrgId) {
+            throw new Error('Checkout organization reference does not match subscription metadata')
+          }
+
+          await upsertSubscription(supabase, subscription, referenceOrgId ?? metadataOrgId)
         }
         break
       }
@@ -83,7 +90,10 @@ export async function POST(request: Request) {
       }
 
       case 'customer.subscription.updated': {
-        const subscription = event.data.object as Stripe.Subscription
+        // Retrieve the current Stripe object instead of trusting a potentially stale,
+        // out-of-order event snapshot.
+        const eventSubscription = event.data.object as Stripe.Subscription
+        const subscription = await stripe.subscriptions.retrieve(eventSubscription.id)
         await upsertSubscription(supabase, subscription, subscription.metadata.org_id)
         break
       }
@@ -104,7 +114,7 @@ export async function POST(request: Request) {
         break
     }
   } catch (error) {
-    console.error(`Error processing Stripe event ${event.type}:`, error)
+    console.error(\`Error processing Stripe event \${event.type}:\`, error)
     return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
   }
 
@@ -116,6 +126,15 @@ async function upsertSubscription(
   subscription: Stripe.Subscription,
   orgId?: string | null
 ) {
+  const parsedOrgId = OrganizationIdSchema.safeParse(orgId)
+  if (!parsedOrgId.success) {
+    throw new Error('Stripe subscription has missing or invalid organization metadata')
+  }
+
+  if (subscription.items.data.length !== 1) {
+    throw new Error('Stripe subscription must contain exactly one plan item')
+  }
+
   const priceId = subscription.items.data[0]?.price.id
   const plan = priceId ? PRICE_TO_PLAN.get(priceId) : undefined
   const status = STATUS_TO_DATABASE[subscription.status]
@@ -124,21 +143,46 @@ async function upsertSubscription(
     throw new Error('Stripe subscription has an unrecognized price ID')
   }
   if (!status) {
-    throw new Error(`Stripe subscription has an unsupported status: ${subscription.status}`)
-  }
-  if (!orgId) {
-    throw new Error('Stripe subscription is missing organization metadata')
+    throw new Error(\`Stripe subscription has an unsupported status: \${subscription.status}\`)
   }
 
   const customerId =
     typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
+
+  // Do not let a Stripe subscription or customer silently move between tenants.
+  const { data: existing, error: existingError } = await supabase
+    .from('subscriptions')
+    .select('org_id, stripe_customer_id')
+    .eq('stripe_subscription_id', subscription.id)
+    .maybeSingle()
+
+  if (existingError) throw existingError
+  if (existing && existing.org_id !== parsedOrgId.data) {
+    throw new Error('Stripe subscription is already associated with another organization')
+  }
+  if (existing?.stripe_customer_id && existing.stripe_customer_id !== customerId) {
+    throw new Error('Stripe subscription customer does not match the stored customer')
+  }
+
+  const { data: customerSubscription, error: customerError } = await supabase
+    .from('subscriptions')
+    .select('org_id')
+    .eq('stripe_customer_id', customerId)
+    .neq('stripe_subscription_id', subscription.id)
+    .limit(1)
+    .maybeSingle()
+
+  if (customerError) throw customerError
+  if (customerSubscription && customerSubscription.org_id !== parsedOrgId.data) {
+    throw new Error('Stripe customer is already associated with another organization')
+  }
 
   const { error } = await supabase
     .from('subscriptions')
     .upsert({
       stripe_subscription_id: subscription.id,
       stripe_customer_id: customerId,
-      org_id: orgId,
+      org_id: parsedOrgId.data,
       plan,
       status,
       current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
