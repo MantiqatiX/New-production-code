@@ -110,7 +110,25 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add external-vendor
+          # Force-add vendor snapshots so upstream files hidden by destination .gitignore rules are committed.
+          git add -f external-vendor
+
+          # Verify the actual Git index tree against each pinned upstream Git tree (paths, modes, and blob SHAs).
+          index_tree="$(git write-tree)"
+          for name in mkdirs supabase-saas-auth mercur; do
+            sha="$(cat "external-vendor/$name/.SOURCE-COMMIT")"
+            source_dir="/tmp/external-source-clones/$name"
+            git -C "$source_dir" ls-tree -r "$sha" | LC_ALL=C sort > "/tmp/$name.expected-index-tree"
+            git ls-tree -r "$index_tree" -- "external-vendor/$name" \
+              | sed "s#\texternal-vendor/$name/#\t#" \
+              | LC_ALL=C sort > "/tmp/$name.actual-index-tree"
+            if ! diff -u "/tmp/$name.expected-index-tree" "/tmp/$name.actual-index-tree"; then
+              echo "Committed Git index does not exactly match upstream for $name"
+              exit 1
+            fi
+            echo "Git index tree matches upstream for $name"
+          done
+
           if git diff --cached --quiet; then
             echo "No source snapshot changes."
             exit 0
