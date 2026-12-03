@@ -41,11 +41,9 @@ export function useSubscription(orgId: string | null): SubscriptionState {
     async function loadSubscription() {
       const { data, error } = await supabase
         .from('subscriptions')
-        .select('plan, status, current_period_end, cancel_at_period_end')
+        .select('plan, status, current_period_end, cancel_at_period_end, created_at')
         .eq('org_id', orgId)
         .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
 
       if (cancelled) return
 
@@ -55,11 +53,12 @@ export function useSubscription(orgId: string | null): SubscriptionState {
         return
       }
 
-      const active = isSubscriptionActive(data)
+      const subscription = data?.find((item) => isSubscriptionActive(item)) ?? data?.[0] ?? null
+      const active = isSubscriptionActive(subscription)
       setState({
-        subscription: data,
-        isPro: active && ['pro', 'enterprise'].includes(data?.plan ?? ''),
-        isEnterprise: active && data?.plan === 'enterprise',
+        subscription,
+        isPro: active && ['pro', 'enterprise'].includes(subscription?.plan ?? ''),
+        isEnterprise: active && subscription?.plan === 'enterprise',
         loading: false,
       })
     }
