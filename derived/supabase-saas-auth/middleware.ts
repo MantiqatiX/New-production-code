@@ -42,10 +42,21 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // Redirect authenticated users away from auth pages
+  // Redirect authenticated users away from auth pages while preserving
+  // a safe local return path such as an invitation acceptance URL.
   if (user && (pathname === '/login' || pathname === '/signup')) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/dashboard'
+    const requested = request.nextUrl.searchParams.get('redirectTo')
+    const safePath = requested &&
+      requested.startsWith('/') &&
+      !requested.startsWith('//') &&
+      !requested.includes('\\')
+      ? new URL(requested, request.nextUrl.origin)
+      : new URL('/dashboard', request.nextUrl.origin)
+
+    const url = safePath.origin === request.nextUrl.origin
+      ? safePath
+      : new URL('/dashboard', request.nextUrl.origin)
+
     return NextResponse.redirect(url)
   }
 
