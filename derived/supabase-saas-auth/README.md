@@ -192,9 +192,9 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 
 ### API-key protected reference endpoint
 
-`GET /api/v1/whoami` accepts a generated key in the `Authorization: Bearer sk_...` header. The server hashes the raw credential and looks up only its SHA-256 digest through a server-only service-role client; the digest is never returned. Revoked and expired keys are rejected, and accepted use updates `last_used_at`. Credentials in query strings and cookies are not accepted. The endpoint returns only the organization ID and safe key metadata.
+`GET /api/v1/whoami` accepts a generated key in the `Authorization: Bearer sk_...` header. The server hashes the raw credential and looks up only its SHA-256 digest through a server-only service-role client; the digest is never returned. Revoked and expired keys are rejected, and accepted use updates `last_used_at`. Credentials in query strings and cookies are not accepted. Keys carry immutable scopes selected at creation (`identity:read`, `team:read`, `billing:read`, `api_keys:manage`); the `whoami` endpoint requires `identity:read`. A database-backed shared fixed-window limiter allows 120 requests per minute per key by default and returns HTTP 429 with `Retry-After` when exceeded. The endpoint returns only the organization ID and safe key metadata.
 
-For new endpoints, call `authenticateApiKey(request)` before doing any work and then enforce the permissions required by that endpoint. The helper authenticates a key and supplies its organization/user identity; it does not automatically authorize access to every resource.
+For new endpoints, call `authenticateApiKey(request)` before doing any work, then require the exact scope with `hasApiKeyScope(principal.scopes, 'required:scope')` and enforce tenant/resource authorization. The helper authenticates a key and supplies its organization/user identity and scopes; it does not automatically authorize access to every resource. Only `identity:read` is currently consumed by a shipped reference endpoint; the other scope values define future capabilities and do not imply those endpoints exist.
 
 ### App Router URL map
 
