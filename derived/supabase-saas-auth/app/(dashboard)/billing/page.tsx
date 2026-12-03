@@ -33,15 +33,23 @@ export default async function BillingPage() {
     .from('organization_members')
     .select('org_id, role, organizations(id, name, plan)')
     .eq('user_id', user.id)
-    .single()
+    .order('joined_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+
+  if (!orgMember?.org_id) redirect('/onboarding')
 
   const { data: subscription } = await supabase
     .from('subscriptions')
     .select('plan, status, current_period_end, cancel_at_period_end, stripe_customer_id')
-    .eq('org_id', orgMember?.org_id ?? '')
-    .single()
+    .eq('org_id', orgMember.org_id)
+    .in('status', ['trialing', 'active', 'past_due', 'incomplete', 'unpaid', 'paused'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
-  const org = orgMember?.organizations as { id: string; name: string; plan: string } | null
+  const org = orgMember.organizations as { id: string; name: string; plan: string } | null
+  const canManageBilling = ['owner', 'admin'].includes(orgMember.role)
 
   return (
     <div className="p-8 max-w-4xl">
@@ -58,17 +66,23 @@ export default async function BillingPage() {
               Current plan: <span className="capitalize">{subscription.plan}</span>
             </p>
             <p className="text-xs text-blue-700 mt-0.5">
-              {subscription.cancel_at_period_end
-                ? `Cancels on ${new Date(subscription.current_period_end!).toLocaleDateString()}`
-                : `Renews on ${new Date(subscription.current_period_end!).toLocaleDateString()}`}
+              {subscription.current_period_end
+                ? subscription.cancel_at_period_end
+                  ? `Cancels on ${new Date(subscription.current_period_end).toLocaleDateString()}`
+                  : `Renews on ${new Date(subscription.current_period_end).toLocaleDateString()}`
+                : 'Billing period end not available'}
             </p>
           </div>
-          <BillingClient
-            orgId={org?.id ?? ''}
-            mode="portal"
-            label="Manage subscription"
-            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
-          />
+          {canManageBilling ? (
+            <BillingClient
+              orgId={org?.id ?? ''}
+              mode="portal"
+              label="Manage subscription"
+              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+            />
+          ) : (
+            <span className="text-xs text-gray-500">Ask a workspace owner or admin to manage billing.</span>
+          )}
         </div>
       )}
 
@@ -106,8 +120,16 @@ export default async function BillingPage() {
               orgId={org?.id ?? ''}
               mode="checkout"
               priceId={plan.monthlyPriceId}
-              label={subscription?.plan === plan.name.toLowerCase() ? 'Current plan' : `Upgrade to ${plan.name}`}
-              disabled={subscription?.plan === plan.name.toLowerCase()}
+              label={
+                !canManageBilling
+                  ? 'Admin access required'
+                  : subscription?.plan === plan.name.toLowerCase()
+                  ? 'Current plan'
+                  : subscription
+                  ? 'Change in billing portal'
+                  : `Subscribe to ${plan.name}`
+              }
+              disabled={!canManageBilling || Boolean(subscription)}
               className={`w-full py-2.5 text-sm font-medium rounded-lg transition-colors ${
                 subscription?.plan === plan.name.toLowerCase()
                   ? 'bg-gray-100 text-gray-400 cursor-not-allowed'

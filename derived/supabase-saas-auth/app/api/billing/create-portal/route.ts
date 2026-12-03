@@ -58,6 +58,9 @@ export async function POST(request: Request) {
     .from('subscriptions')
     .select('stripe_customer_id')
     .eq('org_id', orgId)
+    .in('status', ['trialing', 'active', 'past_due', 'incomplete', 'unpaid', 'paused'])
+    .order('created_at', { ascending: false })
+    .limit(1)
     .maybeSingle()
 
   if (subscriptionError) {

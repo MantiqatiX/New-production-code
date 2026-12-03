@@ -75,14 +75,36 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const { data: subscription, error: subscriptionError } = await supabase
+  const { data: openSubscription, error: activeSubscriptionError } = await supabase
+    .from('subscriptions')
+    .select('stripe_subscription_id')
+    .eq('org_id', orgId)
+    .in('status', ['trialing', 'active', 'past_due', 'incomplete', 'unpaid', 'paused'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (activeSubscriptionError) {
+    return NextResponse.json({ error: 'Unable to load billing account' }, { status: 500 })
+  }
+  if (openSubscription) {
+    return NextResponse.json(
+      { error: 'An existing subscription is present. Use the billing portal to change or manage it.' },
+      { status: 409 }
+    )
+  }
+
+  // Reuse the latest Stripe customer even when the previous subscription ended.
+  const { data: customerRecord, error: customerError } = await supabase
     .from('subscriptions')
     .select('stripe_customer_id')
     .eq('org_id', orgId)
+    .order('created_at', { ascending: false })
+    .limit(1)
     .maybeSingle()
 
-  if (subscriptionError) {
-    return NextResponse.json({ error: 'Unable to load billing account' }, { status: 500 })
+  if (customerError) {
+    return NextResponse.json({ error: 'Unable to load billing customer' }, { status: 500 })
   }
 
   try {
@@ -90,8 +112,8 @@ export async function POST(request: Request) {
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       payment_method_types: ['card'],
-      customer: subscription?.stripe_customer_id ?? undefined,
-      customer_email: subscription?.stripe_customer_id ? undefined : user.email ?? undefined,
+      customer: customerRecord?.stripe_customer_id ?? undefined,
+      customer_email: customerRecord?.stripe_customer_id ? undefined : user.email ?? undefined,
       line_items: [{ price: priceId, quantity: 1 }],
       client_reference_id: orgId,
       success_url: `${appUrl}/dashboard/billing?success=1`,

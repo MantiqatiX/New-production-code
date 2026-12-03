@@ -37,8 +37,15 @@ export function useSubscription(orgId: string | null): SubscriptionState {
       .from('subscriptions')
       .select('plan, status, current_period_end, cancel_at_period_end')
       .eq('org_id', orgId)
-      .single()
-      .then(({ data }) => {
+      .in('status', ['trialing', 'active', 'past_due', 'incomplete', 'unpaid', 'paused'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) {
+          console.error('Unable to load subscription:', error.message)
+        }
+
         const active = isSubscriptionActive(data)
         setState({
           subscription: data,
