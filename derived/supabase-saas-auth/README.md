@@ -65,6 +65,7 @@ The source package lives at `derived/supabase-saas-auth/` in this repository. Yo
 git clone https://github.com/MantiqatiX/New-production-code.git
 cd New-production-code/derived/supabase-saas-auth
 npm install
+npm run db:start
 ```
 
 To create a completely independent repository, copy the contents of this folder into the root of your new repository before installing dependencies. Keep the included `LICENSE` and upstream attribution.
@@ -76,6 +77,8 @@ cp .env.example .env.local
 ```
 
 ### 3. Run database migrations
+
+For local development and database tests, this package includes `supabase/config.toml` targeting an isolated PostgreSQL 17 stack. Start it with `npm run db:start`, open the local Studio at `http://127.0.0.1:54323`, and use its SQL Editor to apply the migration files below in order. Do not paste these migrations into a hosted project when you intend to run local tests.
 
 The SQL files in this starter are a numbered sequence. For this copy, apply them in order through the Supabase SQL Editor unless you have converted the filenames to the timestamp format required by your Supabase CLI workflow.
 
@@ -107,7 +110,7 @@ Run these files in order:
 
 Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs. Migration 020 revokes direct execution of trigger-only functions from browser-facing roles; installed triggers continue to run normally. Migration 021 returns `already_member` without consuming a pending invitation when the user already belongs to the target organization, including a concurrent duplicate-membership attempt. Migration 022 serializes owner demotions/deletions through an organization-row write so concurrent transactions cannot both validate against an outdated owner set; cascading organization deletion is allowed.
 
-After applying the migrations, run `supabase/checks/security_privilege_checks.sql` in the Supabase SQL Editor. It raises an exception if browser roles regain access to invitation/webhook secrets or the organization plan column. For disposable local integration tests, run `supabase test db`; the initial pgTAP suite is in `supabase/tests/rls_invitation_notifications.test.sql` and covers tenant isolation, notification acknowledgement synchronization, duplicate invitation acceptance, and trigger-function execution privileges. The two-session owner-removal concurrency procedure is documented in `supabase/checks/owner_concurrency_two_session_test.md` and must be run separately under READ COMMITTED and REPEATABLE READ.
+After applying the migrations to the local stack, run `supabase/checks/security_privilege_checks.sql` in the local Studio SQL Editor. It raises an exception if browser roles regain access to invitation/webhook secrets or the organization plan column. Run `npm run db:test` to execute the pgTAP suite. The owner concurrency procedure remains a separate two-session manual test. Run `npm run db:stop` when finished. For a hosted project, explicitly link the intended project and review each command target before using any remote CLI command. It raises an exception if browser roles regain access to invitation/webhook secrets or the organization plan column. For disposable local integration tests, run `supabase test db`; the initial pgTAP suite is in `supabase/tests/rls_invitation_notifications.test.sql` and covers tenant isolation, notification acknowledgement synchronization, duplicate invitation acceptance, and trigger-function execution privileges. The two-session owner-removal concurrency procedure is documented in `supabase/checks/owner_concurrency_two_session_test.md` and must be run separately under READ COMMITTED and REPEATABLE READ.
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
