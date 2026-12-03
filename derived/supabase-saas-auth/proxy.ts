@@ -12,6 +12,8 @@ const PUBLIC_ROUTES = [
   '/invite',
   '/pricing',
   '/api/webhooks',
+  // This machine endpoint authenticates its own Authorization Bearer API key.
+  '/api/v1/whoami',
   '/api/auth/trigger',
 ]
 
