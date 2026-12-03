@@ -9,6 +9,7 @@ It is intentionally independent of MantiqatiX and is not a production certificat
 - [x] No application-level merge into MantiqatiX.
 - [x] Upstream/vendor source snapshots are not modified by the hardening work.
 - [ ] Verify extraction into a clean, separate repository.
+- [x] Add an isolated local Supabase configuration using PostgreSQL 17 and local SMTP.
 - [ ] Commit and verify a reproducible package lockfile; the package currently has no committed lockfile.
 
 ## Level 1 — Core domains
@@ -34,14 +35,17 @@ It is intentionally independent of MantiqatiX and is not a production certificat
 
 #### 1.3 Database test coverage
 - [x] Added `supabase/tests/rls_invitation_notifications.test.sql`.
-- [ ] Run `supabase test db` locally.
-- [ ] Add explicit concurrent owner-removal test harness.
+- [x] Add local database lifecycle and pgTAP scripts for Supabase CLI v3.
+- [ ] Run `supabase test db` locally after applying the migration chain to the disposable stack.
+- [x] Document the two-session owner-removal test procedure.
+- [ ] Execute it under READ COMMITTED and REPEATABLE READ.
 - [ ] Add tests for invitation expiry, email mismatch, token reuse, and parallel acceptance.
 
 ### 2. Authentication and identity
 
 #### 2.1 Sign-in and session lifecycle
 - [ ] Audit signup, email confirmation, password reset, OAuth callback, logout, and session refresh end-to-end.
+- [x] Update Supabase CLI type-generation commands for CLI v3.
 - [ ] Verify redirect allowlists and production callback URLs.
 - [ ] Test account deletion and session revocation policy.
 
@@ -94,8 +98,12 @@ Detailed findings and test matrix: [BILLING_AUDIT.md](BILLING_AUDIT.md).
 ### 5. Build, CI, and release engineering
 
 - [x] Parent-repository workflow exists for the nested package.
-- [x] JSX lint errors from unescaped apostrophes and unused imports were corrected on a separate quality branch.
-- [x] Next.js is pinned to 15.5.29 and eslint-config-next to the same release line. This is a security maintenance update; see [SUPPLY_CHAIN_AUDIT.md](SUPPLY_CHAIN_AUDIT.md).
+- [x] JSX lint errors in application and email templates, plus unused imports, were corrected on a separate quality branch.
+- [x] Next.js is pinned to 15.5.29 and eslint-config-next to the same release line.
+- [x] React Email migrated to v6.11.18 and Zod migrated to patched v4.6.7.
+- [x] Supabase CLI upgraded to v3.5.0; local config uses supported PostgreSQL 17.
+- [x] PostCSS, sharp, and tar patched dependency versions configured.
+- [x] Supply-chain findings and limitations documented in [SUPPLY_CHAIN_AUDIT.md](SUPPLY_CHAIN_AUDIT.md).
 - [x] Dependency Review has an npm audit fallback for the case where GitHub's Dependency Graph API is unavailable.
 - [ ] Confirm latest PR head has completed lint, typecheck, production build, and npm audit.
 - [ ] Commit and verify a reproducible package lockfile, then replace `npm install` with `npm ci`.
@@ -116,7 +124,7 @@ Detailed findings and test matrix: [BILLING_AUDIT.md](BILLING_AUDIT.md).
 | Billing | Review in progress | Stripe test-mode scenarios pass |
 | API security | Review in progress | Route-level authorization and abuse tests pass |
 | CI/build | In progress | Latest commit has green lint, typecheck, production build, npm audit, and baseline checks |
-| Supply chain | In progress | Patched framework version, green npm audit, Dependency Graph enabled, and a committed lockfile |
+| Supply chain | In progress | Patched framework/runtime dependencies, green npm audit, Dependency Graph enabled, and a committed lockfile |
 | Independent reuse | Pending | Clean extraction, install, configuration, and startup pass |
 | Production certification | **Blocked** | Every required gate above passes |
 
