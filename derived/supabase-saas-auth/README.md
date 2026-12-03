@@ -82,8 +82,8 @@ The migration files use Supabase CLI timestamp names and are applied in lexical/
 From this package directory, start the local Supabase stack and rebuild its database from the committed migrations:
 
 ```bash
-npx supabase start
-npx supabase db reset
+npm run db:start
+npm run db:reset
 ```
 
 `db reset` is destructive to the **local development database**: it recreates that local database and replays every migration. Do not add `--linked` to this command for a real or shared database.
@@ -168,7 +168,10 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 │   ├── email.ts                 # sendWelcomeEmail, sendInviteEmail, ...
 │   ├── utils.ts                 # cn, formatDate, relativeTime, ...
 │   └── database.types.ts        # TypeScript types (regenerate with npm run db:types)
-├── supabase/migrations/         # ordered schema, policy, and hardening migrations
+├── supabase/
+│   ├── config.toml              # local CLI configuration (no remote credentials)
+│   ├── migrations/              # timestamped schema, policy, and hardening migrations
+│   └── checks/                  # SQL privilege regression checks
 ├── middleware.ts                # session refresh + route protection
 └── .env.example                 # all variables documented
 ```
