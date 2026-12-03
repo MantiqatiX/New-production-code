@@ -114,7 +114,7 @@ export async function POST(request: Request) {
         break
     }
   } catch (error) {
-    console.error(\`Error processing Stripe event \${event.type}:\`, error)
+    console.error('Error processing Stripe event ' + event.type + ':', error)
     return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
   }
 
@@ -143,7 +143,7 @@ async function upsertSubscription(
     throw new Error('Stripe subscription has an unrecognized price ID')
   }
   if (!status) {
-    throw new Error(\`Stripe subscription has an unsupported status: \${subscription.status}\`)
+    throw new Error('Stripe subscription has an unsupported status: ' + subscription.status)
   }
 
   const customerId =
