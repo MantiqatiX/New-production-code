@@ -386,6 +386,7 @@ export type Order = {
   notificationStatus?: "pending" | "sent" | "failed";
   emailSentAt?: string;
   discordSentAt?: string;
+  discordSkippedAt?: string;
 };
 
 export type SanityImageCrop = {
