@@ -279,3 +279,11 @@ All listed changes are draft/unmerged work. No live Supabase database or product
 - `GET /api/v1/whoami` returns safe `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers.
 - Added database privilege/window-reset checks, parser unit tests, and a concurrent two-session CI harness. No CI result for these newer commits is recorded yet.
 - Still pending: per-key scope selection/enforcement, route-by-route abuse tests for future API resources, and IP/edge limiting for session-authenticated sensitive endpoints.
+
+
+### P0 implementation progress — API key scopes
+- Added migration `20261203002900_api_key_scopes.sql` with allowed scope values: `identity:read`, `team:read`, `billing:read`, and `api_keys:manage`. Existing keys receive `identity:read` only.
+- API key creation validates and stores the selected scope set; the dashboard lets owners/admins select scopes and displays the scopes on each key.
+- Scope metadata is immutable after creation. The shared API-key helper fails closed on missing/unknown scope data; `GET /api/v1/whoami` requires `identity:read`.
+- Added SQL privilege and functional checks plus unit tests for explicit allow/deny behavior. CI validation remains pending for all recent P0 commits.
+- The other scope values are reserved for future resources. They do not mean team, billing or API-key management endpoints have been shipped.
