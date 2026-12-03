@@ -30,7 +30,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $p1$
 DECLARE
   _invite public.invitations%ROWTYPE;
   _email TEXT;
@@ -91,7 +91,7 @@ BEGIN
     'already_member', _already_member
   );
 END;
-$$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.accept_invitation(TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.accept_invitation(TEXT) TO authenticated;
@@ -102,7 +102,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $p1$
 DECLARE
   _new_member_name TEXT;
   _org_name TEXT;
@@ -140,7 +140,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$p1$;
 
 DROP TRIGGER IF EXISTS on_member_joined ON public.organization_members;
 CREATE TRIGGER on_member_joined
@@ -154,7 +154,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
-AS $$
+AS $p1$
 BEGIN
   IF auth.role() = 'service_role' THEN
     RETURN NEW;
@@ -179,7 +179,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.guard_api_key_updates() FROM PUBLIC, anon, authenticated;
 
