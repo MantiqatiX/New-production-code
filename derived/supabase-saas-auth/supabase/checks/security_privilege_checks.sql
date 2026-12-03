@@ -163,5 +163,23 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'organization membership onboarding completion trigger is missing';
   END IF;
+
+  -- Trigger functions are implementation details, not callable RPC endpoints.
+  IF has_function_privilege('anon', 'public.set_updated_at()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.set_updated_at()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.handle_new_user()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.handle_new_user()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.notify_new_member()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.notify_new_member()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.sync_notification_compat_fields()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.sync_notification_compat_fields()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.prevent_api_key_mutation_except_revocation()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.prevent_api_key_mutation_except_revocation()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.guard_organization_membership_mutation()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.guard_organization_membership_mutation()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.complete_profile_on_organization_membership()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.complete_profile_on_organization_membership()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'An untrusted role can directly execute a trigger-only function';
+  END IF;
 END;
 $$;
