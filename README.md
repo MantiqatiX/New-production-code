@@ -40,4 +40,4 @@ The dependency-review and Scorecard workflows have GitHub plan and visibility re
 
 ## License
 
-Original materials in this repository are released under the MIT License. See [LICENSE](LICENSE).
+Original materials in this repository are released under the MIT License. See [LICENSE](LICENSE). Third-party snapshots under `external-vendor/` remain governed by their own upstream licenses and notices; the root MIT license does not replace or expand those terms. See [the external-source catalog](docs/EXTERNAL-SOURCE-CATALOG.md) and [import rules](docs/EXTERNAL-SOURCE-IMPORTS.md).
