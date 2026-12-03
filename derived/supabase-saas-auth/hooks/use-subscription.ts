@@ -8,7 +8,7 @@ interface Subscription {
   plan: string
   status: string
   current_period_end: string | null
-  cancel_at_period_end: boolean
+  cancel_at_period_end: boolean | null
 }
 
 interface SubscriptionState {

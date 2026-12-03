@@ -87,7 +87,7 @@ export default async function TeamPage() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900">{inv.email}</p>
                     <p className="text-xs text-gray-400">
-                      Expires {new Date(inv.expires_at).toLocaleDateString()}
+                      Expires {inv.expires_at ? new Date(inv.expires_at).toLocaleDateString() : 'Unknown'}
                     </p>
                   </div>
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">
