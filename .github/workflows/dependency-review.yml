@@ -40,7 +40,7 @@ jobs:
 
           for path in "${changed_files[@]}"; do
             case "${path##*/}" in
-              package.json|package-lock.json|npm-shrinkwrap.json|pnpm-lock.yaml|yarn.lock)
+              package.json|package-lock.json|npm-shrinkwrap.json|pnpm-lock.yaml|yarn.lock|requirements.txt|requirements.lock|pyproject.toml|poetry.lock|Pipfile.lock)
                 dependency_dirs["$(dirname "$path")"]=1
                 ;;
             esac
@@ -72,6 +72,17 @@ jobs:
             elif [[ -f "$dir/yarn.lock" ]]; then
               echo "Yarn lockfile changed in $dir; add a supported Yarn audit invocation before merging." >&2
               exit 1
+            elif [[ -f "$dir/requirements.lock" ]]; then
+              python -m pip install --disable-pip-version-check "pip-audit==2.10.1" "pip-tools==7.7.0"
+              if [[ -f "$dir/requirements.txt" ]]; then
+                pip-compile --check --generate-hashes --output-file="$dir/requirements.lock" "$dir/requirements.txt"
+              fi
+              echo "Running hash-verified pip-audit in $dir"
+              pip-audit --require-hashes -r "$dir/requirements.lock"
+            elif [[ -f "$dir/requirements.txt" ]]; then
+              python -m pip install --disable-pip-version-check "pip-audit==2.10.1"
+              echo "Running pip-audit for requirements in $dir"
+              pip-audit -r "$dir/requirements.txt"
             else
               echo "Dependency manifest changed in $dir without a supported lockfile." >&2
               exit 1
