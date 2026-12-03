@@ -25,6 +25,13 @@ const verificationToken = {
       validation: (rule) => rule.required(),
       readOnly: true,
     }),
+    defineField({
+      name: "consumedAt",
+      title: "Consumed At",
+      type: "datetime",
+      readOnly: true,
+      hidden: true,
+    }),
   ],
   preview: {
     select: {
