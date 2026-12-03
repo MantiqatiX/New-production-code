@@ -18,17 +18,17 @@ END;
 $$;
 
 -- Lock the search path for SECURITY DEFINER helpers and auth trigger.
-ALTER FUNCTION auth.user_org_ids() SET search_path = public;
-ALTER FUNCTION auth.user_org_role(UUID) SET search_path = public;
-ALTER FUNCTION public.handle_new_user() SET search_path = public;
+ALTER FUNCTION private.user_org_ids() SET search_path = public;
+ALTER FUNCTION private.user_org_role(UUID) SET search_path = public;
+ALTER FUNCTION public.handle_new_user() SET search_path = '';
 
 -- Match the application permission check: owners and admins may edit general
 -- organization details.
 DROP POLICY IF EXISTS "organizations: owners update" ON public.organizations;
 CREATE POLICY "organizations: owners and admins update"
   ON public.organizations FOR UPDATE
-  USING (auth.user_org_role(id) IN ('owner', 'admin'))
-  WITH CHECK (auth.user_org_role(id) IN ('owner', 'admin'));
+  USING (private.user_org_role(id) IN ('owner', 'admin'))
+  WITH CHECK (private.user_org_role(id) IN ('owner', 'admin'));
 
 -- Replace broad FOR ALL membership permissions with narrowly scoped access.
 DROP POLICY IF EXISTS "org_members: see same org" ON public.organization_members;
@@ -36,14 +36,14 @@ DROP POLICY IF EXISTS "org_members: owners manage" ON public.organization_member
 
 CREATE POLICY "org_members: same org read"
   ON public.organization_members FOR SELECT
-  USING (org_id IN (SELECT auth.user_org_ids()));
+  USING (org_id IN (SELECT private.user_org_ids()));
 
 CREATE POLICY "org_members: owner or admin insert"
   ON public.organization_members FOR INSERT
   WITH CHECK (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role IN ('member', 'viewer')
     )
   );
@@ -51,16 +51,16 @@ CREATE POLICY "org_members: owner or admin insert"
 CREATE POLICY "org_members: owner or admin update"
   ON public.organization_members FOR UPDATE
   USING (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role IN ('member', 'viewer')
     )
   )
   WITH CHECK (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role IN ('member', 'viewer')
     )
   );
@@ -68,9 +68,9 @@ CREATE POLICY "org_members: owner or admin update"
 CREATE POLICY "org_members: owner or admin delete"
   ON public.organization_members FOR DELETE
   USING (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role IN ('member', 'viewer')
     )
   );
@@ -79,7 +79,7 @@ CREATE OR REPLACE FUNCTION public.guard_organization_member_changes()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   _org_id UUID;
@@ -97,7 +97,7 @@ BEGIN
     _org_id := NEW.org_id;
   END IF;
 
-  _actor_role := auth.user_org_role(_org_id);
+  _actor_role := private.user_org_role(_org_id);
 
   -- Workspace bootstrap: the only member is the owner inserted in the same
   -- transaction as the organization by create_organization_with_owner().
@@ -265,7 +265,7 @@ CREATE POLICY "notifications: mark own read"
 CREATE OR REPLACE FUNCTION public.guard_notification_updates()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SET search_path = public
+SET search_path = ''
 AS $$
 BEGIN
   IF auth.role() = 'service_role' THEN
