@@ -1,16 +1,17 @@
 import { SHOW_QUERY_LOGS } from "@/lib/constants";
-import { type Order, User } from "@/sanity.types";
+import type { Order } from "@/sanity.types";
 import { sanityFetch } from "@/sanity/lib/fetch";
 
 export const getOrderByUserIdAndItemId = async (
   userId: string,
   itemId: string,
 ) => {
+  if (!userId || !itemId) return null;
+
   try {
-    // @sanity-typegen-ignore
-    const orderQry = `*[_type == "order" && user._ref == "${userId}" && item._ref == "${itemId}"][0]`;
     const order = await sanityFetch<Order>({
-      query: orderQry,
+      query: '*[_type == "order" && user._ref == $userId && item._ref == $itemId][0]',
+      params: { userId, itemId },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
