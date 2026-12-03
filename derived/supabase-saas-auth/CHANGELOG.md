@@ -8,6 +8,17 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### P0 checkout concurrency protection
+- Added migration 027 with a service-role-only, RLS-protected Checkout attempt ledger.
+- Checkout attempts are serialized by organization row locks; concurrent requests cannot create parallel active sessions for the same organization.
+- A three-minute processing lease can be reclaimed after a crashed or timed-out request while preserving the original Stripe idempotency key.
+- Completed Checkout URLs are reused until the Stripe Session expires; a different plan cannot replace an active attempt, and an expired Session permits a new attempt.
+- Updated the Checkout route to retain the existing owner/admin authorization, active-subscription Billing Portal guard, and Stripe customer reuse behavior.
+- Added parser tests for untrusted claim payloads, URL validation, and lease metadata.
+- Added SQL functional checks for concurrent claims, stale-lease fencing, same-key recovery, ready-session reuse, plan conflicts, and session expiry.
+- Added a two-session CI harness for concurrent checkout attempts. The new CI run must pass before treating this implementation as validated.
+
+
 ### CI verification
 - CI run 354 passed all 26 migrations, SQL privilege/functional checks, lint, TypeScript, unit tests, production build, and clean package extraction/install checks.
 - The package workflow runs `npm run test:unit`; the parent workflow verified the same test suite in the nested package and the clean extracted copy.
