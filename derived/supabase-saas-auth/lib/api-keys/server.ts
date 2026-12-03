@@ -2,7 +2,7 @@ import 'server-only'
 
 import { noStoreJson } from '@/lib/http'
 import { createAdminClient } from '@/lib/supabase/server'
-import { hashApiKey, isApiKeyRecordActive, parseApiKeyAuthorization, parseApiKeyRateLimitResult } from './core'
+import { hashApiKey, isApiKeyRecordActive, parseApiKeyAuthorization, parseApiKeyRateLimitResult, type ApiKeyScope } from './core'
 
 export interface ApiKeyPrincipal {
   id: string
@@ -10,6 +10,7 @@ export interface ApiKeyPrincipal {
   userId: string
   name: string
   prefix: string
+  scopes: ApiKeyScope[]
   rateLimit: {
     limit: number
     remaining: number
@@ -50,7 +51,7 @@ export async function authenticateApiKey(request: Request): Promise<ApiKeyAuthen
 
   const { data: storedKey, error } = await admin
     .from('api_keys')
-    .select('id, org_id, user_id, name, key_prefix, expires_at, revoked_at')
+    .select('id, org_id, user_id, name, key_prefix, scopes, expires_at, revoked_at')
     .eq('key_hash', keyHash)
     .maybeSingle()
 
@@ -137,6 +138,7 @@ export async function authenticateApiKey(request: Request): Promise<ApiKeyAuthen
       userId: storedKey.user_id,
       name: storedKey.name,
       prefix: storedKey.key_prefix,
+      scopes: storedKey.scopes as ApiKeyScope[],
       rateLimit: {
         limit: rateLimit.limit,
         remaining: rateLimit.remaining,
