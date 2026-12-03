@@ -11,6 +11,7 @@ DECLARE
   v_member UUID := '10000000-0000-0000-0000-000000000002';
   v_other UUID := '20000000-0000-0000-0000-000000000003';
   v_new_user UUID := '10000000-0000-0000-0000-000000000004';
+  v_invited_user UUID := '10000000-0000-0000-0000-000000000005';
   v_org UUID := '30000000-0000-0000-0000-000000000001';
   v_other_org UUID := '30000000-0000-0000-0000-000000000002';
 BEGIN
@@ -26,7 +27,9 @@ BEGIN
     (v_other, 'authenticated', 'authenticated', 'rls-other@example.test', '', now(),
      '{"provider":"email","providers":["email"]}', '{"full_name":"Other Tenant"}', now(), now()),
     (v_new_user, 'authenticated', 'authenticated', 'rls-onboarding@example.test', '', now(),
-     '{"provider":"email","providers":["email"]}', '{"full_name":"Onboarding User"}', now(), now());
+     '{"provider":"email","providers":["email"]}', '{"full_name":"Onboarding User"}', now(), now()),
+    (v_invited_user, 'authenticated', 'authenticated', 'pending-invite@example.test', '', now(),
+     '{"provider":"email","providers":["email"]}', '{"full_name":"Invited User"}', now(), now());
 
   INSERT INTO public.organizations (id, name, slug)
   VALUES
@@ -49,7 +52,10 @@ BEGIN
   VALUES
     (v_org, 'rls-owner@example.test',
      'rls-existing-member-invitation-token-00000000000000000000000000000000',
-     'admin', v_owner, now() + interval '1 day');
+     'admin', v_owner, now() + interval '1 day'),
+    (v_org, 'expired-invite@example.test',
+     'rls-expired-invitation-token-00000000000000000000000000000000',
+     'member', v_owner, now() - interval '1 day');
 
   INSERT INTO public.webhooks (org_id, url, secret, events)
   VALUES
@@ -178,6 +184,20 @@ BEGIN
     IF v_invitation_pending IS DISTINCT FROM TRUE THEN
       RAISE EXCEPTION 'Duplicate acceptance consumed the pending invitation';
     END IF;
+
+    v_invitation_result := public.accept_invitation(
+      'rls-functional-test-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'error' <> 'invitation_email_mismatch' THEN
+      RAISE EXCEPTION 'An invitation addressed to another email must be rejected, got %', v_invitation_result;
+    END IF;
+
+    v_invitation_result := public.accept_invitation(
+      'rls-expired-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'error' <> 'invitation_expired' THEN
+      RAISE EXCEPTION 'An expired invitation must be rejected, got %', v_invitation_result;
+    END IF;
   END;
 
   UPDATE public.notifications
@@ -231,6 +251,56 @@ BEGIN
   IF NOT v_forbidden THEN
     RAISE EXCEPTION 'Last-owner protection did not reject the deletion';
   END IF;
+
+  -- Accept the valid invitation with the matching authenticated email.
+  PERFORM set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"10000000-0000-0000-0000-000000000005","role":"authenticated","aud":"authenticated"}',
+    true
+  );
+
+  DECLARE
+    v_invitation_result JSONB;
+    v_accepted BOOLEAN;
+  BEGIN
+    v_invitation_result := public.accept_invitation(
+      'rls-functional-test-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'org_id' <> '30000000-0000-0000-0000-000000000001' THEN
+      RAISE EXCEPTION 'A valid invitation was not accepted, got %', v_invitation_result;
+    END IF;
+
+    SELECT accepted_at IS NOT NULL
+      INTO v_accepted
+      FROM public.invitations
+     WHERE token = 'rls-functional-test-invitation-token-00000000000000000000000000000000';
+    IF v_accepted IS DISTINCT FROM TRUE THEN
+      RAISE EXCEPTION 'Successful invitation acceptance did not consume the token';
+    END IF;
+
+    SELECT count(*) INTO v_count
+      FROM public.organization_members
+     WHERE org_id = '30000000-0000-0000-0000-000000000001'
+       AND user_id = auth.uid();
+    IF v_count <> 1 THEN
+      RAISE EXCEPTION 'Successful invitation acceptance did not create exactly one membership';
+    END IF;
+
+    SELECT onboarding_completed INTO v_onboarding_completed
+      FROM public.profiles
+     WHERE id = auth.uid();
+    IF v_onboarding_completed IS DISTINCT FROM TRUE THEN
+      RAISE EXCEPTION 'Invitation acceptance did not complete profile onboarding';
+    END IF;
+
+    v_invitation_result := public.accept_invitation(
+      'rls-functional-test-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'error' <> 'invitation_already_used' THEN
+      RAISE EXCEPTION 'A previously accepted token must not be reusable, got %', v_invitation_result;
+    END IF;
+  END;
 
   -- Switch identity before checking the new user's profile. The profiles RLS
   -- policy correctly prevents the original owner from reading another user's row.
