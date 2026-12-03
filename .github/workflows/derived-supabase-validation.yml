@@ -117,6 +117,18 @@ jobs:
           src/lib/identity-security.ts
           src/lib/discord.ts
           src/lib/mail.ts
+          src/auth.config.ts
+          src/auth.ts
+          src/sanity/sanity-adapter.ts
+          src/actions/login.ts
+          src/actions/register.ts
+          src/actions/reset.ts
+          src/data/password-reset-token.ts
+          src/data/verification-token.ts
+          src/sanity/lib/queries.ts
+          src/app/api/send-email/route.ts
+          tests/identity-security.test.ts
+          src/lib/mail.ts
           src/lib/submission.ts
           src/app/api/webhook/route.ts
           src/actions/create-checkout-session.ts
