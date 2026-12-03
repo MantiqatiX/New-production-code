@@ -103,6 +103,12 @@ const order = {
       type: "datetime",
       readOnly: true,
     }),
+    defineField({
+      name: "discordSkippedAt",
+      title: "Discord Notification Skipped At",
+      type: "datetime",
+      readOnly: true,
+    }),
   ],
   preview: {
     select: {
