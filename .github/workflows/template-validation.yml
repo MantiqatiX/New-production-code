@@ -52,6 +52,7 @@ jobs:
         working-directory: templates/react-vite
         run: |
           npm ci --no-audit --no-fund
+          npm audit --audit-level=high
           npm run build
 
       - name: Verify Next.js lockfile
@@ -62,6 +63,7 @@ jobs:
         working-directory: templates/nextjs
         run: |
           npm ci --no-audit --no-fund
+          npm audit --audit-level=high
           npm run build
 
       - name: Verify Node API lockfile
@@ -91,6 +93,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install --require-hashes -r requirements.lock
+          python -m pip install --disable-pip-version-check "pip-audit==2.10.1"
+
+      - name: Audit Python dependencies
+        working-directory: templates/python-api
+        run: pip-audit --require-hashes -r requirements.lock
 
       - name: Run Python tests
         working-directory: templates/python-api
