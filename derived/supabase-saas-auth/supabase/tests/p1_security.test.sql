@@ -2,7 +2,7 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(14);
+SELECT extensions.plan(17);
 
 -- Disposable fixtures. The surrounding transaction rolls all data back.
 INSERT INTO auth.users (
@@ -12,7 +12,8 @@ INSERT INTO auth.users (
   ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'p1-owner@example.test', 'test-only', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
   ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'p1-admin@example.test', 'test-only', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
   ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'p1-invitee@example.test', 'test-only', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
-  ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'p1-other@example.test', 'test-only', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now())
+  ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'p1-other@example.test', 'test-only', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
+  ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'p1-unverified@example.test', 'test-only', NULL, '{"provider":"email","providers":["email"]}', '{}', now(), now())
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.organizations (id, name, slug)
@@ -28,7 +29,8 @@ INSERT INTO public.invitations (org_id, email, token, role, invited_by, expires_
 VALUES
   ('20000000-0000-4000-8000-000000000001', 'p1-invitee@example.test', repeat('a', 64), 'member', '10000000-0000-4000-8000-000000000001', now() + interval '1 day'),
   ('20000000-0000-4000-8000-000000000001', 'someone-else@example.test', repeat('b', 64), 'member', '10000000-0000-4000-8000-000000000001', now() + interval '1 day'),
-  ('20000000-0000-4000-8000-000000000001', 'p1-invitee@example.test', repeat('c', 64), 'viewer', '10000000-0000-4000-8000-000000000001', now() - interval '1 day');
+  ('20000000-0000-4000-8000-000000000001', 'p1-invitee@example.test', repeat('c', 64), 'viewer', '10000000-0000-4000-8000-000000000001', now() - interval '1 day'),
+  ('20000000-0000-4000-8000-000000000001', 'p1-unverified@example.test', repeat('f', 64), 'member', '10000000-0000-4000-8000-000000000001', now() + interval '1 day');
 
 INSERT INTO public.api_keys (id, org_id, user_id, name, key_hash, key_prefix)
 VALUES (
@@ -77,7 +79,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
 SELECT extensions.is(
   public.accept_invitation(repeat('b', 64))->>'error',
-  'email_mismatch',
+  'invitation_email_mismatch',
   'invitation cannot be accepted by a different email'
 );
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
@@ -85,6 +87,12 @@ SELECT extensions.is(
   public.accept_invitation(repeat('c', 64))->>'error',
   'invitation_expired',
   'expired invitation is rejected'
+);
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
+SELECT extensions.is(
+  public.accept_invitation(repeat('f', 64))->>'error',
+  'email_not_verified',
+  'unverified email cannot accept an organization invitation'
 );
 RESET ROLE;
 
@@ -115,8 +123,8 @@ SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003
 SELECT throws_ok(
   $$UPDATE public.api_keys SET key_hash = repeat('f', 64)
     WHERE id = '30000000-0000-4000-8000-000000000001'$$,
-  'P0001',
-  'API key fields are immutable',
+  '42501',
+  'API key records are immutable except for revocation',
   'member cannot change API key hash'
 );
 SELECT lives_ok(
@@ -145,6 +153,38 @@ SELECT throws_ok(
   'last owner cannot remove themselves and orphan the organization'
 );
 RESET ROLE;
+
+-- Notification payload is server-owned; users may only mark their own rows read.
+INSERT INTO public.notifications (user_id, org_id, type, title, body, data)
+VALUES (
+  '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  'p1_test',
+  'Original title',
+  'Original body',
+  '{"safe":true}'
+);
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+SELECT throws_ok(
+  $UPDATE public.notifications SET title = 'Forged title'
+    WHERE user_id = '10000000-0000-4000-8000-000000000001' AND type = 'p1_test'$,
+  '42501',
+  'Notification fields are immutable; only read_at may be set',
+  'user cannot forge notification content'
+);
+SELECT lives_ok(
+  $UPDATE public.notifications SET read_at = now()
+    WHERE user_id = '10000000-0000-4000-8000-000000000001' AND type = 'p1_test'$,
+  'user can mark their own notification as read'
+);
+RESET ROLE;
+
+SELECT extensions.ok(
+  NOT has_table_privilege('authenticated', 'public.notifications', 'DELETE'),
+  'authenticated users cannot delete notification rows directly'
+);
 
 SELECT extensions.ok(
   NOT has_function_privilege('authenticated', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE'),
