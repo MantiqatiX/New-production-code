@@ -1,10 +1,15 @@
 # Static Site Template
 
-## Suitable for
+## Included starter
 
-Marketing sites, documentation, landing pages and static catalogs.
+A minimal responsive page is available in `site/`:
+- semantic HTML with skip navigation and labeled sections;
+- a small stylesheet with responsive layout and visible keyboard focus;
+- a tiny JavaScript file that updates the footer year without injecting HTML.
 
-## Baseline
+Serve the `site/` directory with a local static server during development.
+
+## Production guidance
 
 - Keep source files separate from generated output.
 - Avoid embedding private API keys in browser JavaScript.
@@ -12,7 +17,5 @@ Marketing sites, documentation, landing pages and static catalogs.
 - Configure security headers at the host/CDN.
 - Validate and sanitize any content rendered from external sources.
 - Add accessibility, responsive layout and browser tests appropriate to the site.
-
-## Production checks
 
 Verify canonical URLs, redirects, metadata, sitemap/robots rules, analytics consent where required, asset caching and a rollback path. A static site must not contain server credentials.
