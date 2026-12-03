@@ -29,7 +29,7 @@ Priority: **P1 / security and correctness**
 4. Restrict webhook secret access to server-only code and verify webhook writes fail closed on database errors.
 5. Review every `SECURITY DEFINER` function for fixed `search_path`, least privilege, and explicit authorization.
 6. Generate database types from the reviewed schema; type SSR cookie callbacks; fix Next.js route parameter typing and React Email peer compatibility.
-7. Generate a real lockfile from the selected supported toolchain; use frozen/clean installs in CI.
+7. Commit a real `package-lock.json` for the derived Supabase app and switch CI to `npm ci`. The branch-scoped bootstrap workflow now generates and verifies the lockfile, but the file and clean-install evidence remain pending.
 8. Add tests for invitation lifecycle, tenant isolation, notification lifecycle, API-key ownership/revocation, billing authorization, webhook idempotency, and RLS policies.
 
 **Exit evidence:** clean install, TypeScript, production build, migration application on a disposable Supabase database, passing automated authorization/RLS/webhook tests, and a recorded list of remaining external configuration requirements.
