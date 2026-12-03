@@ -16,7 +16,7 @@ async function updateOrg(formData: FormData) {
   const orgIdValue = formData.get('org_id')
   const orgId = typeof orgIdValue === 'string' ? orgIdValue : ''
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orgId)) {
-    throw new Error('Invalid organization')
+    redirect('/org?status=invalid')
   }
 
   const { data: membership, error: membershipError } = await supabase
@@ -27,13 +27,13 @@ async function updateOrg(formData: FormData) {
     .maybeSingle()
 
   if (membershipError || !membership || !['owner', 'admin'].includes(membership.role)) {
-    throw new Error('Insufficient permissions')
+    redirect('/org?status=forbidden')
   }
 
   const nameValue = formData.get('name')
   const name = typeof nameValue === 'string' ? nameValue.trim() : ''
   if (!name || name.length > 120) {
-    throw new Error('Organization name must contain 1 to 120 characters')
+    redirect('/org?status=invalid')
   }
 
   const { error: updateError } = await supabase
@@ -43,13 +43,19 @@ async function updateOrg(formData: FormData) {
 
   if (updateError) {
     console.error('Organization update failed:', updateError)
-    throw new Error('Organization settings could not be saved')
+    redirect('/org?status=save_error')
   }
 
   revalidatePath('/org')
+  redirect('/org?status=saved')
 }
 
-export default async function OrgPage() {
+type OrgPageProps = {
+  searchParams: Promise<{ status?: string }>
+}
+
+export default async function OrgPage({ searchParams }: OrgPageProps) {
+  const { status } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -82,6 +88,13 @@ export default async function OrgPage() {
     .eq('org_id', org.id)
 
   const isOwnerOrAdmin = ['owner', 'admin'].includes(membership.role)
+  const notices: Record<string, { kind: 'success' | 'error'; text: string }> = {
+    saved: { kind: 'success', text: 'Organization settings saved.' },
+    invalid: { kind: 'error', text: 'Enter a valid organization name and try again.' },
+    forbidden: { kind: 'error', text: 'You do not have permission to update this organization.' },
+    save_error: { kind: 'error', text: 'Organization settings could not be saved.' },
+  }
+  const notice = status ? notices[status] : undefined
 
   return (
     <div className="p-6 max-w-2xl mx-auto">
@@ -92,6 +105,17 @@ export default async function OrgPage() {
           Manage your organization settings and preferences.
         </p>
       </div>
+
+      {notice && (
+        <div
+          role={notice.kind === 'error' ? 'alert' : 'status'}
+          className={notice.kind === 'error'
+            ? 'mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700'
+            : 'mb-6 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700'}
+        >
+          {notice.text}
+        </div>
+      )}
 
       {/* Overview */}
       <div className="grid grid-cols-2 gap-4 mb-6">
