@@ -64,10 +64,18 @@ export async function middleware(request: NextRequest) {
   // a safe local return path such as an invitation acceptance URL.
   if (user && (pathname === '/login' || pathname === '/signup')) {
     const requested = request.nextUrl.searchParams.get('redirectTo')
+    const isAuthRoute = requested
+      ? ['/login', '/signup', '/auth/callback'].some((route) =>
+          requested === route ||
+          requested.startsWith(route + '/') ||
+          requested.startsWith(route + '?')
+        )
+      : false
     const safePath = requested &&
       requested.startsWith('/') &&
       !requested.startsWith('//') &&
-      !requested.includes('\\')
+      !requested.includes('\\') &&
+      !isAuthRoute
       ? new URL(requested, request.nextUrl.origin)
       : new URL('/dashboard', request.nextUrl.origin)
 
