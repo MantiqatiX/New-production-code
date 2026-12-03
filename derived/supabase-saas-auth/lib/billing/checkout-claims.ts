@@ -4,6 +4,9 @@ export type CheckoutClaim =
       attemptId: string
       idempotencyKey: string
       leaseToken: string
+      stripeCustomerId: string | null
+      successUrl: string
+      cancelUrl: string
     }
   | {
       status: 'ready'
@@ -26,6 +29,22 @@ export function isStripeCheckoutUrl(value: unknown): value is string {
   }
 }
 
+export function isSafeCheckoutReturnUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+
+  try {
+    const url = new URL(value)
+    const isLocalDevelopment =
+      url.protocol === 'http:' &&
+      (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
+    return (url.protocol === 'https:' || isLocalDevelopment) &&
+      !url.username &&
+      !url.password
+  } catch {
+    return false
+  }
+}
+
 export function parseCheckoutClaim(value: unknown): CheckoutClaim | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
 
@@ -41,7 +60,11 @@ export function parseCheckoutClaim(value: unknown): CheckoutClaim | null {
       typeof record.lease_token !== 'string' ||
       !UUID_PATTERN.test(record.lease_token) ||
       typeof record.idempotency_key !== 'string' ||
-      !IDEMPOTENCY_PATTERN.test(record.idempotency_key)
+      !IDEMPOTENCY_PATTERN.test(record.idempotency_key) ||
+      !(record.stripe_customer_id === null ||
+        (typeof record.stripe_customer_id === 'string' && /^cus_[a-zA-Z0-9]+$/.test(record.stripe_customer_id))) ||
+      !isSafeCheckoutReturnUrl(record.success_url) ||
+      !isSafeCheckoutReturnUrl(record.cancel_url)
     ) {
       return null
     }
@@ -51,6 +74,9 @@ export function parseCheckoutClaim(value: unknown): CheckoutClaim | null {
       attemptId: record.attempt_id,
       idempotencyKey: record.idempotency_key,
       leaseToken: record.lease_token,
+      stripeCustomerId: record.stripe_customer_id,
+      successUrl: record.success_url,
+      cancelUrl: record.cancel_url,
     }
   }
 
