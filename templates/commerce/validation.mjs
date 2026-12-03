@@ -1,6 +1,7 @@
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isNonEmptyString = (value, max = 200) =>
-  typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  typeof value === "string" && value.trim().length > 0 && value.length <= max &&
+  !/[\\u0000-\\u001f\\u007f]/.test(value);
 const safeInteger = (value) => Number.isSafeInteger(value);
 
 function validateMoney(value, path, errors) {
@@ -63,7 +64,9 @@ export function validatePaymentIntentRequest(request, { allowedReturnOrigins } =
       if (entries.length > 32) errors.push("metadata may contain at most 32 entries.");
       for (const [key, value] of entries) {
         if (!/^[A-Za-z0-9_.-]{1,40}$/.test(key)) errors.push("metadata keys must be 1–40 safe characters.");
-        if (typeof value !== "string" || value.length > 500) errors.push("metadata values must be strings up to 500 characters.");
+        if (typeof value !== "string" || value.length > 500 || /[\\u0000-\\u001f\\u007f]/.test(value)) {
+          errors.push("metadata values must be control-character-free strings up to 500 characters.");
+        }
       }
     }
   }
@@ -111,6 +114,8 @@ export function validateRefundRequest(
 export function validatePaymentIntentResult(request, intent, { allowedCheckoutOrigins } = {}) {
   const errors = [];
   if (!isRecord(request) || !isRecord(intent)) return ["request and intent must be objects."];
+  if (!isNonEmptyString(request.orderId)) errors.push("trusted request orderId is required.");
+  validateMoney(request.amount, "request.amount", errors);
   if (!isNonEmptyString(intent.provider)) errors.push("provider is required.");
   if (!isNonEmptyString(intent.providerPaymentId)) errors.push("providerPaymentId is required.");
   if (intent.orderId !== request.orderId) errors.push("provider order ID does not match the trusted order.");
