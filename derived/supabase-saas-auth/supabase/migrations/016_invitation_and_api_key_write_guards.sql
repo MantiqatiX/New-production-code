@@ -14,7 +14,7 @@ GRANT INSERT (org_id, email, role, invited_by)
 GRANT UPDATE (role, invited_by)
   ON TABLE public.invitations TO authenticated;
 
-REVOKE UPDATE ON TABLE public.api_keys
+REVOKE UPDATE, DELETE ON TABLE public.api_keys
   FROM PUBLIC, anon, authenticated;
 
 -- RLS controls which owned/authorized key can be revoked; column grants ensure
