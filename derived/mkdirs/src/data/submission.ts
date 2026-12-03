@@ -13,14 +13,21 @@ export async function getSubmissions({
   userId?: string;
   currentPage: number;
 }) {
-  const { countQuery, dataQuery } = buildQuery(userId, currentPage);
+  // A missing identity must never widen a personal dashboard query to all users.
+  if (!userId?.trim()) {
+    return { submissions: [], totalCount: 0 };
+  }
+
+  const { countQuery, dataQuery, params } = buildQuery(userId, currentPage);
   const [totalCount, submissions] = await Promise.all([
     sanityFetch<number>({
       query: countQuery,
+      params,
       disableCache: true,
     }),
     sanityFetch<SubmissionListQueryResult>({
       query: dataQuery,
+      params,
       disableCache: true,
     }),
   ]);
@@ -28,22 +35,27 @@ export async function getSubmissions({
 }
 
 /**
- * build count and data query for get submissions from sanity
+ * Build count and data queries using bound values. Page offsets are computed
+ * from validated integers and are never taken from raw GROQ/URL fragments.
  */
 const buildQuery = (userId: string, currentPage = 1) => {
-  const userCondition = `&& submitter._ref == "${userId}"`;
-  const offsetStart = (currentPage - 1) * SUBMISSIONS_PER_PAGE;
+  const safePage = Number.isSafeInteger(currentPage)
+    ? Math.min(Math.max(currentPage, 1), 10_000)
+    : 1;
+  const offsetStart = (safePage - 1) * SUBMISSIONS_PER_PAGE;
   const offsetEnd = offsetStart + SUBMISSIONS_PER_PAGE;
 
-  // @sanity-typegen-ignore
-  const countQuery = `count(*[_type == "item" && defined(slug.current) 
-       ${userCondition} ])`;
-  // @sanity-typegen-ignore
-  const dataQuery = `*[_type == "item" && defined(slug.current) 
-       ${userCondition} ] | order(_createdAt desc) [${offsetStart}...${offsetEnd}] {
-        ${itemSimpleFields}
+  const countQuery = `count(*[_type == "item" && defined(slug.current)
+    && submitter._ref == $userId])`;
+  const dataQuery = `*[_type == "item" && defined(slug.current)
+    && submitter._ref == $userId]
+    | order(_createdAt desc) [${offsetStart}...${offsetEnd}] {
+      ${itemSimpleFields}
     }`;
-  // console.log('buildQuery, countQuery', countQuery);
-  // console.log('buildQuery, dataQuery', dataQuery);
-  return { countQuery, dataQuery };
+
+  return {
+    countQuery,
+    dataQuery,
+    params: { userId },
+  };
 };
