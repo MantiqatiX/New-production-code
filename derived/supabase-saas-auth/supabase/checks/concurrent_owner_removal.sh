@@ -248,3 +248,82 @@ fi
 
 cleanup_checkout
 echo "PASS: concurrent checkout requests serialize and retry reuses one Stripe Session"
+
+# A shared per-key rate-limit row must serialize simultaneous consumers.
+rate_org_id="50000000-0000-0000-0000-000000000004"
+rate_user_id="40000000-0000-0000-0000-000000000004"
+rate_key_id="60000000-0000-0000-0000-000000000001"
+rate_log_a="$(mktemp)"
+rate_log_b="$(mktemp)"
+
+cleanup_rate_limit() {
+  docker exec "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c "DELETE FROM public.organizations WHERE id = '$rate_org_id';" >/dev/null
+  docker exec "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c "DELETE FROM auth.users WHERE id = '$rate_user_id';" >/dev/null
+  rm -f "$rate_log_a" "$rate_log_b"
+}
+
+docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<SQL
+INSERT INTO auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES (
+  '$rate_user_id', 'authenticated', 'authenticated', 'rate-limit-owner@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}', '{}', now(), now()
+);
+INSERT INTO public.organizations (id, name, slug)
+VALUES ('$rate_org_id', 'Rate Limit Test', 'rate-limit-concurrency-p0');
+INSERT INTO public.api_keys (id, org_id, user_id, name, key_hash, key_prefix)
+VALUES (
+  '$rate_key_id', '$rate_org_id', '$rate_user_id',
+  'Concurrent rate limit test', repeat('b', 64), 'sk_test_rate...'
+);
+SQL
+
+run_rate_limit_consumer() {
+  docker exec "$DB_CONTAINER" psql -U postgres -d postgres -q -A -t -v ON_ERROR_STOP=1 \
+    -c "SELECT
+      public.consume_api_key_rate_limit('$rate_key_id', 1, 60) ->> 'allowed'
+      || '|' ||
+      public.consume_api_key_rate_limit('$rate_key_id', 1, 60) ->> 'remaining';"
+}
+
+set +e
+run_rate_limit_consumer >"$rate_log_a" 2>&1 &
+rate_pid_a=$!
+run_rate_limit_consumer >"$rate_log_b" 2>&1 &
+rate_pid_b=$!
+wait "$rate_pid_a"
+rate_status_a=$?
+wait "$rate_pid_b"
+rate_status_b=$?
+set -e
+
+rate_result_a="$(awk 'NF { print; exit }' "$rate_log_a")"
+rate_result_b="$(awk 'NF { print; exit }' "$rate_log_b")"
+allowed_count=0
+blocked_count=0
+for rate_result in "$rate_result_a" "$rate_result_b"; do
+  case "$rate_result" in
+    true\|0) allowed_count=$((allowed_count + 1)) ;;
+    false\|0) blocked_count=$((blocked_count + 1)) ;;
+    *)
+      cat "$rate_log_a" "$rate_log_b" >&2
+      cleanup_rate_limit
+      echo "FAIL: unexpected concurrent rate-limit response: $rate_result" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [[ "$rate_status_a" -ne 0 || "$rate_status_b" -ne 0 \
+   || "$allowed_count" -ne 1 || "$blocked_count" -ne 1 ]]; then
+  cat "$rate_log_a" "$rate_log_b" >&2
+  cleanup_rate_limit
+  echo "FAIL: concurrent rate-limit consumers exceeded the shared window limit" >&2
+  exit 1
+fi
+
+cleanup_rate_limit
+echo "PASS: concurrent API key requests share one atomic rate-limit window"
