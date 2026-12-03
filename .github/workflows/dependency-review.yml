@@ -17,6 +17,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
       - name: Dependency review (GitHub dependency graph)
         id: dependency-review
         uses: actions/dependency-review-action@v5
