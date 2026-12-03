@@ -81,40 +81,28 @@ cp .env.example .env.local
 
 ### 3. Run database migrations
 
-```bash
-# Recommended: apply every versioned migration in order
-npx supabase link --project-ref YOUR_PROJECT_ID
-npx supabase db push
+The SQL files in this starter are a numbered sequence. For this copy, apply them in order through the Supabase SQL Editor unless you have converted the filenames to the timestamp format required by your Supabase CLI workflow.
 
-# Manual alternative: run these SQL files in order in the Supabase SQL Editor
-# 001_initial_schema.sql
-# 003_notifications_triggers.sql
-# 004_audit_log.sql
-# 005_accept_invitation.sql
-# 006_notification_compatibility.sql
-# 007_security_hardening.sql
-# 008_member_profile_relationship.sql
-# 009_atomic_organization_onboarding.sql
-# 010_membership_role_guard.sql
-# 011_organization_settings_admin_access.sql
-# 012_invitation_and_webhook_access.sql
-# 013_organization_plan_write_protection.sql
-# 014_invite_acceptance_completes_onboarding.sql
-# 015_invitation_token_server_only.sql
-#
-# 002_onboarding.sql is documentation only and adds no database objects.
-# Do not skip migrations 005–015: they complete invitation acceptance,
-# notification compatibility, security hardening, team profile joins,
-# atomic first-owner onboarding, organization-role safeguards, organization settings RLS,
-# invitation role constraints, server-only webhook signing-secret access,
-# billing-controlled organization plan protection, onboarding completion
-# for invited users, and server-only reads of invitation bearer tokens.
-# Migration 012 adds its invitation role constraint as NOT VALID so existing rows
-# remain available for review; validate it after checking legacy invitation data.
-# Migration 015 removes browser access to invitations.token. The invitation
-# route retrieves the token server-side only to deliver the email.
-```
+Run these files in order:
 
+1. `001_initial_schema.sql`
+2. `003_notifications_triggers.sql`
+3. `004_audit_log.sql`
+4. `005_accept_invitation.sql`
+5. `006_notification_compatibility.sql`
+6. `007_security_hardening.sql`
+7. `008_member_profile_relationship.sql`
+8. `009_atomic_organization_onboarding.sql`
+9. `010_membership_role_guard.sql`
+10. `011_organization_settings_admin_access.sql`
+11. `012_invitation_and_webhook_access.sql`
+12. `013_organization_plan_write_protection.sql`
+13. `014_invite_acceptance_completes_onboarding.sql`
+14. `015_invitation_token_server_only.sql`
+
+`002_onboarding.sql` is documentation only and adds no database objects. Do not skip migrations 005–015: they complete invitation acceptance, notification compatibility, security hardening, team profile joins, atomic first-owner onboarding, organization-role safeguards, organization settings RLS, invitation role constraints, server-only webhook signing-secret access, billing-controlled organization plan protection, onboarding completion for invited users, and server-only reads of invitation bearer tokens.
+
+Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email.
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
