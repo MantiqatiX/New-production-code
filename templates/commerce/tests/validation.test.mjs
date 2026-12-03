@@ -112,3 +112,27 @@ test("rejects provider amount, order, status and checkout-origin tampering", () 
   assert.ok(errors.some((error) => error.includes("amount/currency")));
   assert.ok(errors.some((error) => error.includes("origin is not allowlisted")));
 });
+
+test("rejects idempotency keys containing whitespace or unsafe characters", () => {
+  const candidate = { ...paymentRequest, idempotencyKey: "payment key contains spaces" };
+  assert.ok(validatePaymentIntentRequest(candidate, { allowedReturnOrigins })
+    .some((error) => error.includes("idempotencyKey")));
+});
+
+test("rejects metadata values containing control characters", () => {
+  const candidate = { ...paymentRequest, metadata: { reference: "valid\\nforbidden" } };
+  assert.ok(validatePaymentIntentRequest(candidate, { allowedReturnOrigins })
+    .some((error) => error.includes("control-character-free")));
+});
+
+test("rejects a provider response when the trusted request has no valid amount", () => {
+  const request = { ...paymentRequest, amount: { amountMinor: 1.5, currency: "EGP" } };
+  const intent = {
+    provider: "example-provider",
+    providerPaymentId: "provider-pay-1",
+    orderId: "order-1",
+    amount: { amountMinor: 1.5, currency: "EGP" },
+    status: "PENDING",
+  };
+  assert.ok(validatePaymentIntentResult(request, intent).some((error) => error.includes("request.amount.amountMinor")));
+});
