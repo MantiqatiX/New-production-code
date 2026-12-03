@@ -9,15 +9,16 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 1. Read [the reuse guide](docs/REUSE-GUIDE.md).
 2. Choose the closest starting point under [templates/](templates/).
 3. Copy the applicable root policies and GitHub workflows.
-4. Create a project-specific architecture and deployment plan.
-5. Configure secrets in the deployment platform or GitHub Actions secrets. Never commit real credentials.
-6. Complete the [production readiness gate](docs/PRODUCTION-READINESS.md) and security checklist before launch.
+4. Read [GitHub repository setup](docs/GITHUB-SETUP.md) and protect the default branch.
+5. Create a project-specific architecture and deployment plan.
+6. Configure secrets in the deployment platform or GitHub Actions secrets. Never commit real credentials.
+7. Complete the [production readiness gate](docs/PRODUCTION-READINESS.md) and security checklist before launch.
 
 ## Repository map
 
 - `docs/` — architecture, deployment, data protection, incident response, backup/restore, release and readiness guidance.
-- `templates/` — stack and capability guides for static sites, React/Vite, Next.js, APIs, Supabase, authentication, webhooks, workers and containers.
-- `.github/workflows/` — baseline CI, dependency review and OpenSSF Scorecard.
+- `templates/` — starter code and guidance for static sites, React/Vite, Next.js, APIs, Supabase, authentication, webhooks, workers and containers.
+- `.github/workflows/` — baseline CI, dependency review, CodeQL and OpenSSF Scorecard.
 - `.github/ISSUE_TEMPLATE/` — consistent bug and feature reports.
 
 ## Principles
@@ -32,7 +33,9 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 
 ## Important
 
-This baseline does not make an application production-ready by itself. Production readiness depends on the actual code, infrastructure, data sensitivity, threat model, operational requirements and successful verification in the target environment. The workflows validate this repository's baseline and supply-chain signals; they do not test or certify a downstream application.
+This baseline does not make an application production-ready by itself. Production readiness depends on the actual code, infrastructure, data sensitivity, threat model, operational requirements and successful verification in the target environment. The workflows validate this repository's baseline and selected code/supply-chain signals; they do not test or certify every downstream application.
+
+The dependency-review and Scorecard workflows have GitHub plan and visibility requirements. Review [GitHub setup](docs/GITHUB-SETUP.md) before switching this repository to private or reusing these workflows elsewhere.
 
 ## License
 
