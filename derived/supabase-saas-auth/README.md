@@ -77,35 +77,43 @@ cp .env.example .env.local
 
 ### 3. Run database migrations
 
-The SQL files in this starter are a numbered sequence. For this copy, apply them in order through the Supabase SQL Editor unless you have converted the filenames to the timestamp format required by your Supabase CLI workflow.
+The migration files use Supabase CLI timestamp names and are applied in lexical/time order. The package includes a minimal `supabase/config.toml`; it contains only a local project label, not a remote project reference or credentials.
 
-Run these files in order:
+From this package directory, start the local Supabase stack and rebuild its database from the committed migrations:
 
-1. `001_initial_schema.sql`
-2. `003_notifications_triggers.sql`
-3. `004_audit_log.sql`
-4. `005_accept_invitation.sql`
-5. `006_notification_compatibility.sql`
-6. `007_security_hardening.sql`
-7. `008_member_profile_relationship.sql`
-8. `009_atomic_organization_onboarding.sql`
-9. `010_membership_role_guard.sql`
-10. `011_organization_settings_admin_access.sql`
-11. `012_invitation_and_webhook_access.sql`
-12. `013_organization_plan_write_protection.sql`
-13. `014_invite_acceptance_completes_onboarding.sql`
-14. `015_invitation_token_server_only.sql`
-15. `016_invitation_and_api_key_write_guards.sql`
-16. `017_profile_write_guards.sql`
-17. `018_notification_write_guards.sql`
-18. `019_membership_completes_onboarding.sql`
-19. `020_trigger_function_execute_guards.sql`
+```bash
+npx supabase start
+npx supabase db reset
+```
 
-`002_onboarding.sql` is documentation only and adds no database objects. Do not skip migrations 005–019: they complete invitation acceptance, notification compatibility, security hardening, team profile joins, atomic first-owner onboarding, organization-role safeguards, organization settings RLS, invitation role constraints, server-only webhook signing-secret access, billing-controlled organization plan protection, onboarding completion for invited users, and server-only reads of invitation bearer tokens, narrow invitation/API-key write privileges, protected profile onboarding fields, system-generated notification content, server-side onboarding completion when an organization membership is created, and removal of direct EXECUTE privileges from trigger-only functions.
+`db reset` is destructive to the **local development database**: it recreates that local database and replays every migration. Do not add `--linked` to this command for a real or shared database.
 
-Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs. Migration 020 revokes direct execution of trigger-only functions from browser-facing roles; installed triggers continue to run normally.
+The migration chain is:
 
-After applying the migrations, run `supabase/checks/security_privilege_checks.sql` in the Supabase SQL Editor. It raises an exception if browser roles regain access to invitation/webhook secrets or the organization plan column.
+1. `20261203000100_initial_schema.sql`
+2. `20261203000200_onboarding.sql` — documentation only; creates no database objects.
+3. `20261203000300_notifications_triggers.sql`
+4. `20261203000400_audit_log.sql`
+5. `20261203000500_accept_invitation.sql`
+6. `20261203000600_notification_compatibility.sql`
+7. `20261203000700_security_hardening.sql`
+8. `20261203000800_member_profile_relationship.sql`
+9. `20261203000900_atomic_organization_onboarding.sql`
+10. `20261203001000_membership_role_guard.sql`
+11. `20261203001100_organization_settings_admin_access.sql`
+12. `20261203001200_invitation_and_webhook_access.sql`
+13. `20261203001300_organization_plan_write_protection.sql`
+14. `20261203001400_invite_acceptance_completes_onboarding.sql`
+15. `20261203001500_invitation_token_server_only.sql`
+16. `20261203001600_invitation_and_api_key_write_guards.sql`
+17. `20261203001700_profile_write_guards.sql`
+18. `20261203001800_notification_write_guards.sql`
+19. `20261203001900_membership_completes_onboarding.sql`
+20. `20261203002000_trigger_function_execute_guards.sql`
+
+Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs. Migration 020 revokes direct execution of trigger-only functions from browser-facing roles; existing triggers continue to work because PostgreSQL checks a trigger function's EXECUTE privilege when the trigger is created, not for each row operation.
+
+After `db reset`, run `supabase/checks/security_privilege_checks.sql` against that local database (for example, with `psql` using the local database connection string) or against an isolated test project. Do not treat a successful static review as a substitute for executing this check.
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
@@ -268,7 +276,7 @@ RETURNS TEXT AS $$
 $$ LANGUAGE sql STABLE SECURITY DEFINER;
 ```
 
-Every table policy calls `auth.user_org_role()` instead of querying `organization_members` directly. See `supabase/migrations/001_initial_schema.sql` for the full implementation.
+Every table policy calls `auth.user_org_role()` instead of querying `organization_members` directly. See `supabase/migrations/20261203000100_initial_schema.sql` for the full implementation.
 
 ---
 
