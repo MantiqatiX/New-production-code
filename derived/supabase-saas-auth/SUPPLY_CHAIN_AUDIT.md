@@ -3,73 +3,89 @@
 Audit date: 2026-12-03
 Scope: `derived/supabase-saas-auth/` and its GitHub Actions workflows.
 
-## 1. Framework version finding
+## 1. Framework version
 
-The GitHub Actions log for the previous quality run installed Next.js 15.1.2 from the package's broad `^15.0.0` range.
+The previous CI run installed Next.js 15.1.2 from the broad `^15.0.0` range. That version was below several published App Router security fixes.
 
-That version is below multiple security fixes affecting the Next.js App Router:
-- The December 2025 React Server Components security advisory lists 15.1.9 as the original fixed release for the 15.1 line.
-- The January 26, 2026 React Server Components denial-of-service advisory lists 15.1.12 as fixed for the 15.1 line and 15.5.10 for the 15.5 line.
-- The October 14, 2026 Next.js Image Optimization RCE advisory lists 15.5.28 as fixed.
-- The November 3, 2026 Next.js cross-client response injection/disclosure advisory lists 15.5.29 as fixed.
-
-The package therefore now pins:
+The package now pins:
 - `next: 15.5.29`
 - `eslint-config-next: 15.5.29`
 
-This moves the starter onto the maintained Next.js 15.5 line and beyond the published fixed versions above. It is not a substitute for ongoing advisory monitoring.
+The Next.js 15.5.29 release is the patched version for the November 2026 Next.js security fixes; the 15.5 line is in Maintenance LTS through January 31, 2027. Recheck the support policy before choosing a framework line for a new project.
 
-Primary references:
-- https://nextjs.org/blog/CVE-2025-66478
-- https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components
-- https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw
+References:
+- https://github.com/vercel/next.js/releases/tag/v15.5.29
 - https://github.com/vercel/next.js/security/advisories/GHSA-pc58-hwjq-p385
 - https://nextjs.org/support-policy
 
-Next.js' support policy states that security releases for Next.js 15 continue through January 31, 2027. Review the policy again before selecting the framework version for a new project.
+## 2. React Email dependency-tree remediation
 
-## 2. Lint gate
+The previous `react-email@3.0.0` dependency introduced an old nested Next.js version and vulnerable transitive packages into the install tree. It was also using deprecated component packages.
 
-The previous workflow failed before TypeScript and production build:
-- Unescaped apostrophes in the forgot-password page.
-- Unescaped apostrophes in the API-key page.
-- Unescaped apostrophes and an unused import in the invitation page.
-- An unescaped apostrophe in onboarding.
-- An unused React hook import in the toast component.
+The package has now migrated to:
+- `react-email: 6.11.18`
+- Imports in the email templates now come from `react-email`.
+- The old `@react-email/components` dependency has been removed.
 
-These source issues have been corrected on the quality branch. The lint script now uses ESLint CLI and explicitly includes JavaScript, JSX, TypeScript, and TSX files.
+This follows React Email's v6 migration instructions, which consolidate components and rendering utilities into `react-email`. The CLI package's development-only dependencies are not part of its published dependency tree.
 
-## 3. Dependency Review API finding
+References:
+- https://www.npmjs.com/package/react-email
+- https://github.com/resend/react-email/blob/canary/packages/react-email/CHANGELOG.md
 
-The repository's Dependency Review action returned `Forbidden` when requesting the dependency diff. GitHub's documentation lists the repository Dependency Graph as a prerequisite for the Dependency Review action.
+## 3. Other dependency security updates
 
-The workflow now:
-1. Keeps the Dependency Review result visible but non-blocking when the endpoint is unavailable.
-2. Installs the standalone SaaS Auth package dependencies.
-3. Runs `npm audit --audit-level=high` against that package's resolved dependency tree.
+- `zod: 4.6.7` — upgraded from Zod 3 because the high-severity collection-validation advisory has no patched 3.x release; the fix starts at 4.6.6.
+- `supabase: 3.5.0` — upgraded from the 1.x CLI to the current v3 line. The local database config uses PostgreSQL 17 because CLI v3 removed PostgreSQL 14 support.
+- Overrides:
+  - `postcss: 8.5.34` (above the 8.5.23 security fix threshold).
+  - `sharp: 0.35.6` (above the 0.35.5 fixes in the audit report).
+  - `tar: 8.0.2` (above the 8.0.1 affected range).
 
-This fallback does not replace repository-wide Dependency Review. Enable Dependency Graph under the repository's security settings to restore the full action.
+References:
+- https://github.com/advisories/GHSA-mrhx-c7xc-m3w5
+- https://supabase.com/docs/guides/local-development/cli/migrating-to-v3
+- https://github.com/advisories/GHSA-7c32-79xj-j3jp
+- https://www.npmjs.com/package/postcss
+- https://www.npmjs.com/package/sharp
+
+## 4. Lint and repository quality
+
+The previous workflow exposed JSX apostrophe errors in application pages and all three email templates, plus unused imports. Those source findings have been corrected. The lint script now explicitly includes JS, JSX, TypeScript, and TSX files.
+
+The repository whitespace-check failure caused by trailing whitespace in this document was also corrected.
+
+The latest CI rerun is still required to confirm those corrections; source edits are not represented as passing until the new run completes.
+
+## 5. Dependency Review availability
+
+The repository Dependency Review action previously returned `Forbidden` when requesting dependency metadata. GitHub documents Dependency Graph as a prerequisite for this action.
+
+The workflow now keeps the API-backed Dependency Review result visible but non-blocking when the endpoint is unavailable, then performs a package-local `npm audit --audit-level=high`. This is a fallback, not a replacement for repository-wide Dependency Review. Enable Dependency Graph in repository security settings to restore the full action.
 
 Reference:
 - https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configure-dependency-review-action
 
-## 4. Reproducibility gap
+## 6. Reproducibility gap
 
-There is no committed `package-lock.json` or `npm-shrinkwrap.json` inside the standalone package at the time of this audit.
+There is still no committed `package-lock.json` or `npm-shrinkwrap.json` inside the standalone package. CI currently resolves the dependency tree with `npm install`.
 
-The workflow currently runs `npm install`, which resolves a dependency tree during each run. Before production certification:
+Before production certification:
 - Generate and commit a reviewed `package-lock.json`.
-- Use `npm ci` in CI and deployment builds.
-- Regenerate the lockfile only through controlled dependency updates.
-- Run npm audit on the committed lockfile.
+- Replace `npm install` with `npm ci` in CI and deployment builds.
+- Run `npm audit --audit-level=high` against the committed lockfile.
+- Keep dependency updates on isolated branches.
 
-## 5. Current release state
+## 7. Current release state
 
 | Control | State |
 |---|---|
-| Patched Next.js version selected | Implemented on quality branch; CI pending |
-| JSX lint corrections | Implemented on quality branch; CI pending |
-| Dependency Review fallback | Implemented on quality branch; CI pending |
-| Full repository Dependency Graph review | Blocked by repository setting |
+| Next.js 15.5.29 selected | Implemented; CI rerun pending |
+| React Email v6 migration | Implemented; CI rerun pending |
+| Zod 4.6.7 | Implemented; typecheck pending |
+| Supabase CLI v3.5.0 and PostgreSQL 17 local config | Implemented; local CLI validation pending |
+| PostCSS, sharp, and tar overrides | Implemented; audit rerun pending |
+| Email-template lint and whitespace fixes | Implemented; CI rerun pending |
+| GitHub Dependency Graph | Blocked by repository security setting |
 | Committed lockfile | Missing |
 | Production security certification | Not granted |
