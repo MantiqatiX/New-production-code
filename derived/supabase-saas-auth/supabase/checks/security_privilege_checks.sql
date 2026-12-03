@@ -1,4 +1,4 @@
--- Run after replaying the complete timestamped migration chain through migration 027.
+-- Run after replaying the complete timestamped migration chain through migration 028.
 -- Raises an exception if a sensitive privilege regresses.
 
 DO $$
