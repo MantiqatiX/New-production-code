@@ -19,7 +19,7 @@ Run only against a disposable Supabase project or local Supabase stack first.
 
 ### Migration and schema
 
-- Apply migrations 001 through 005 in order.
+- Apply migrations 001 through 007 in order.
 - Confirm the migration completes without errors.
 - Confirm `public.accept_invitation(text)` exists and execute is granted to `authenticated`, not `anon` or `PUBLIC`.
 - Confirm the notification trigger inserts successfully with `org_id` and `body`.
@@ -31,7 +31,7 @@ Run only against a disposable Supabase project or local Supabase stack first.
 - Unknown token returns `invalid_invitation`.
 - Expired token returns `invitation_expired`.
 - Unverified email returns `email_not_verified`.
-- Authenticated email that differs from the invite returns `email_mismatch`.
+- Authenticated email that differs from the invite returns `invitation_email_mismatch`.
 - Valid matching invitation creates exactly one membership and sets `accepted_at`.
 - Replaying the same token does not create a second membership and returns `invitation_already_used`.
 - Invalid invitation roles, including an invitation attempting to grant `owner`, are rejected.
@@ -62,7 +62,7 @@ Run only against a disposable Supabase project or local Supabase stack first.
 
 - GitHub branch contains the migration and this validation record.
 - No database migration has been executed.
-- No Supabase integration/RLS test has been run.
+- The P2 full-migration CI run is still awaiting a confirmed result; the live Supabase integration/RLS test remains outstanding.
 - No production environment or credentials were accessed.
 - The derived CI Auth fixture now supplies `email_confirmed_at` for verified test identities; production Auth continues to supply this field.
 - Do not mark P2 complete until the disposable-database cases above pass and the CI run is green.
