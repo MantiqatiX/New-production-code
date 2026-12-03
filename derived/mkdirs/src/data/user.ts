@@ -5,10 +5,9 @@ import { userWithAccountsQuery } from "@/sanity/lib/queries";
 
 export const getUserByEmail = async (email: string) => {
   try {
-    // @sanity-typegen-ignore
-    const userQry = `*[_type == "user" && email == "${email}"][0]`;
     const user = await sanityFetch<User>({
-      query: userQry,
+      query: '*[_type == "user" && email == $email][0]',
+      params: { email },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
@@ -23,10 +22,10 @@ export const getUserByEmail = async (email: string) => {
 
 export const getUserById = async (userId: string) => {
   try {
-    // @sanity-typegen-ignore
-    const userQry = `*[_type == "user" && _id == "${userId}"][0]`;
+    if (!userId) return null;
     const user = await sanityFetch<User>({
-      query: userQry,
+      query: '*[_type == "user" && _id == $userId][0]',
+      params: { userId },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
