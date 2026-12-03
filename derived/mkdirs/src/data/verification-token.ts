@@ -4,10 +4,9 @@ import { sanityFetch } from "@/sanity/lib/fetch";
 
 export const getVerificationTokenByEmail = async (email: string) => {
   try {
-    // @sanity-typegen-ignore
-    const verTokenQry = `*[_type == "verificationToken" && identifier == "${email}"][0]`;
     const verToken = await sanityFetch<VerificationToken>({
-      query: verTokenQry,
+      query: '*[_type == "verificationToken" && identifier == $email][0]',
+      params: { email },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
@@ -22,10 +21,9 @@ export const getVerificationTokenByEmail = async (email: string) => {
 
 export const getVerificationTokenByToken = async (token: string) => {
   try {
-    // @sanity-typegen-ignore
-    const verTokenQry = `*[_type == "verificationToken" && token == "${token}"][0]`;
     const verToken = await sanityFetch<VerificationToken>({
-      query: verTokenQry,
+      query: '*[_type == "verificationToken" && token == $token][0]',
+      params: { token },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
@@ -43,10 +41,9 @@ export const getVerificationTokenByIdentifierAndToken = async (
   token: string,
 ) => {
   try {
-    // @sanity-typegen-ignore
-    const verTokenQry = `*[_type == "verificationToken" && identifier == "${identifier}" && token == "${token}"][0]`;
     const verToken = await sanityFetch<VerificationToken>({
-      query: verTokenQry,
+      query: '*[_type == "verificationToken" && identifier == $identifier && token == $token][0]',
+      params: { identifier, token },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
