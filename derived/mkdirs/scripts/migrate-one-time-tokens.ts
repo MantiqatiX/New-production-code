@@ -33,6 +33,9 @@ type LegacyTokenDocument = {
   tokenHash?: string;
 };
 
+const totalLegacy = await client.fetch<number>(
+  'count(*[_type in ["verificationToken", "passwordResetToken"] && defined(token)])',
+);
 const documents = await client.fetch<LegacyTokenDocument[]>(
   '*[_type in ["verificationToken", "passwordResetToken"] && defined(token)] | order(_createdAt asc) [0...$limit] { _id, _rev, _type, token, tokenHash }',
   { limit },
@@ -81,7 +84,8 @@ console.log(
     scanned: documents.length,
     migrated,
     alreadyHasHash,
-    remainingEstimate: Math.max(0, documents.length - migrated),
+    remainingEstimate: Math.max(0, totalLegacy - migrated),
+    truncatedByLimit: totalLegacy > documents.length + migrated,
   }),
 );
 
