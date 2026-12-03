@@ -57,6 +57,9 @@ BEGIN
     END IF;
 
     IF OLD.role = 'owner' AND NEW.role <> 'owner' THEN
+      -- Serialize owner demotions/deletions for this organization.
+      PERFORM pg_advisory_xact_lock(hashtextextended(OLD.org_id::text, 0));
+
       SELECT count(*)
         INTO v_remaining_owners
         FROM public.organization_members
@@ -74,6 +77,9 @@ BEGIN
   END IF;
 
   IF TG_OP = 'DELETE' AND OLD.role = 'owner' THEN
+    -- Serialize owner demotions/deletions for this organization.
+    PERFORM pg_advisory_xact_lock(hashtextextended(OLD.org_id::text, 0));
+
     SELECT count(*)
       INTO v_remaining_owners
       FROM public.organization_members
