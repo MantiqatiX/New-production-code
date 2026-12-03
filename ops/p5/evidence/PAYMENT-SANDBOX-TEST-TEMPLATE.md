@@ -1,10 +1,10 @@
 # Payment Sandbox Test Evidence
 
-**Project / service:** NOT RECORDED  
-**Environment:** SANDBOX ONLY  
-**Provider and API version:** NOT CONFIGURED  
-**Adapter revision:** NOT RECORDED  
-**Test owner / reviewer:** NOT RECORDED  
+**Project / service:** NOT RECORDED
+**Environment:** SANDBOX ONLY
+**Provider and API version:** NOT CONFIGURED
+**Adapter revision:** NOT RECORDED
+**Test owner / reviewer:** NOT RECORDED
 **Evidence reference:** NOT RECORDED
 
 Do not record credentials, full card numbers, CVV, bank details, customer personal data or raw unredacted provider responses.
