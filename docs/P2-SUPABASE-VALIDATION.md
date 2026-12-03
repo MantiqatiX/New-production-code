@@ -36,7 +36,9 @@ Run only against a disposable Supabase project or local Supabase stack first.
 - Valid matching invitation creates exactly one membership and sets `accepted_at`.
 - Replaying the same token does not create a second membership and returns `invitation_already_used`.
 - Invalid invitation roles, including an invitation attempting to grant `owner`, are rejected.
-- An admin cannot create or update an admin invitation through direct RLS-protected database access.
+- An admin cannot create or update an admin invitation through direct RLS-protected database access; only an owner can issue an admin invitation.
+- An admin can create member/viewer invitations when `invited_by` matches the authenticated user.
+- An ordinary member cannot create invitations.
 - An admin may invite members/viewers; an ordinary member cannot create an invitation; an owner may invite another admin.
 - Anonymous callers cannot execute the invitation RPC.
 
