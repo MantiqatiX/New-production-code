@@ -38,9 +38,11 @@ jobs:
         working-directory: templates/static-site
         run: node --test tests/*.test.mjs
 
-      - name: Test Node API
+      - name: Install, audit and test Node API from lockfile
         working-directory: templates/node-api
         run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
           npm run check
           npm test
 
