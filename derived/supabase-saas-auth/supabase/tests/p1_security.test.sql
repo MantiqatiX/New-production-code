@@ -130,7 +130,37 @@ BEGIN
     RAISE EXCEPTION 'Mismatched email was not rejected: %', v_result;
   END IF;
 END;
-$$;
+$;
+
+-- An unrelated authenticated user cannot create even a normal member invitation.
+DO $
+DECLARE
+  v_blocked BOOLEAN := FALSE;
+BEGIN
+  BEGIN
+    INSERT INTO public.invitations (org_id, email, role, invited_by)
+    VALUES (
+      '20000000-0000-4000-8000-000000000001',
+      'p1-forged-invite@example.test',
+      'member',
+      '10000000-0000-4000-8000-000000000004'
+    );
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: non-member created an invitation';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Non-member invitation denial check did not run';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.invitations
+     WHERE email = 'p1-forged-invite@example.test'
+  ) THEN
+    RAISE EXCEPTION 'Rejected non-member invitation was persisted';
+  END IF;
+END;
+$;
+
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
 DO $$
 DECLARE
