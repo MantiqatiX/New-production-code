@@ -99,7 +99,7 @@ npx supabase db push
 # 011_organization_settings_admin_access.sql
 #
 # 002_onboarding.sql is documentation only and adds no database objects.
-# Do not skip migrations 005–010: they complete invitation acceptance,
+# Do not skip migrations 005–011: they complete invitation acceptance,
 # notification compatibility, security hardening, team profile joins,
 # atomic first-owner onboarding, organization-role safeguards, and organization settings RLS.
 ```
