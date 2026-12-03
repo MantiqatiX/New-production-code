@@ -12,7 +12,7 @@ export function validateP5CommerceContract(contract) {
   const requireTrue = (object, key, path) => {
     if (object?.[key] !== true) errors.push(`${path}.${key} must be true.`);
   };
-  const requireStatus = (object, key, allowed, path) => {
+  const requireStatus = (object, key, allowed, path = key) => {
     if (!allowed.includes(object?.[key])) errors.push(`${path}.${key} has an unsupported status.`);
   };
 
