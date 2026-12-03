@@ -1,4 +1,5 @@
 name: Vendor complete external repositories
+# Runs on this workflow's next push so the initial snapshot is populated automatically.
 
 on:
   push:
