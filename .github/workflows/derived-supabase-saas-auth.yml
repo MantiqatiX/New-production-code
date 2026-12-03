@@ -56,6 +56,18 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Start local Supabase for schema type generation
+        run: npm run db:start
+
+      - name: Rebuild local database from committed migrations
+        run: npm run db:reset
+
+      - name: Generate database types from the migrated schema
+        run: npm run db:types
+
+      - name: Print generated database types for review
+        run: cat lib/database.types.ts
+
       - name: Lint
         run: npm run lint
 
@@ -64,6 +76,10 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Stop local Supabase after quality checks
+        if: always()
+        run: npm run db:stop
 
   database:
     name: Supabase migrations and privilege checks
