@@ -165,7 +165,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Add `GET /api/v1/whoami` as a reference route protected by the API-key verifier; every future `/api/v1` route must call the helper explicitly.
 - [x] Restrict the proxy exception to the exact GET endpoint and test that nested paths and other methods remain protected; CI runs 353–354.
 - [ ] Complete route-level authorization, per-key scopes, rate limits, and abuse tests before exposing broader API resources.
-- [x] Add migration 026 for service_role-only `last_used_at` updates and functional SQL checks for server usage tracking vs. browser-role denial; awaiting the next CI run.
+- [x] Add migration 026 for service_role-only `last_used_at` updates and functional SQL checks for server usage tracking vs. browser-role denial; verified by CI runs 352–354, including authenticated denial and service-role success.
 - [ ] Implement outbound webhook delivery, retries, signing, and management UI before claiming webhook delivery is complete.
 
 ### 5. Build, CI, and release engineering
