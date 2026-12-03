@@ -44,7 +44,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 BEGIN
   INSERT INTO public.profiles (id, email, full_name, avatar_url)
   VALUES (
@@ -64,7 +64,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 DECLARE
   v_user_id UUID := auth.uid();
   v_user_email TEXT;
@@ -153,7 +153,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 DECLARE
   v_new_member_name TEXT;
   v_org_name TEXT;
@@ -212,7 +212,7 @@ CREATE OR REPLACE FUNCTION public.prevent_api_key_mutation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SET search_path = public
-AS $
+AS $$
 BEGIN
   IF ROW(
     NEW.id, NEW.org_id, NEW.user_id, NEW.name, NEW.key_hash,
