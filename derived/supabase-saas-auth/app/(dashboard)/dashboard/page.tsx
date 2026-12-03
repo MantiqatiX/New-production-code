@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -29,10 +30,10 @@ export default async function DashboardPage() {
       {/* Stats grid */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         {[
-          { label: 'Total Revenue', value: '$0', change: '—', up: true },
-          { label: 'Active Users', value: '0', change: '—', up: true },
-          { label: 'MRR', value: '$0', change: '—', up: true },
-          { label: 'Churn Rate', value: '0%', change: '—', up: false },
+          { label: 'Total Revenue', value: '—', change: 'Billing data not connected' },
+          { label: 'Active Users', value: '—', change: 'Analytics data not connected' },
+          { label: 'MRR', value: '—', change: 'Billing data not connected' },
+          { label: 'Churn Rate', value: '—', change: 'Analytics data not connected' },
         ].map((stat) => (
           <div
             key={stat.label}
@@ -40,7 +41,7 @@ export default async function DashboardPage() {
           >
             <p className="text-sm text-gray-500">{stat.label}</p>
             <p className="mt-1 text-2xl font-semibold text-gray-900">{stat.value}</p>
-            <p className="mt-1 text-xs text-gray-400">{stat.change} from last month</p>
+            <p className="mt-1 text-xs text-gray-400">{stat.change}</p>
           </div>
         ))}
       </div>
@@ -65,9 +66,13 @@ export default async function DashboardPage() {
                   </svg>
                 )}
               </div>
-              <span className={`text-sm ${item.done ? 'line-through text-gray-400' : 'text-gray-700'}`}>
-                {item.label}
-              </span>
+              {item.href ? (
+                <Link href={item.href} className="text-sm text-blue-700 hover:text-blue-900 hover:underline">
+                  {item.label}
+                </Link>
+              ) : (
+                <span className="text-sm line-through text-gray-400">{item.label}</span>
+              )}
             </div>
           ))}
         </div>
