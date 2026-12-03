@@ -8,6 +8,12 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### P0 distributed API-key rate limiting
+- Added migration 028 with a server-only PostgreSQL fixed-window counter per API key.
+- Added an atomic RPC so concurrent requests across application instances share the same bucket; current default is 120 requests per minute per key.
+- The API-key authentication helper fails closed if the limiter is unavailable, returns HTTP 429 with `Retry-After` when exhausted, and exposes safe rate-limit headers on the reference endpoint.
+- Added SQL assertions for counter privileges and window reset, unit tests for response parsing, and a two-session concurrency harness. CI validation is pending.
+
 ### P0 checkout concurrency protection
 - Added migration 027 with a service-role-only, RLS-protected Checkout attempt ledger.
 - Checkout attempts are serialized by organization row locks; concurrent requests cannot create parallel active sessions for the same organization.
