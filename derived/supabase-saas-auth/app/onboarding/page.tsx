@@ -21,32 +21,36 @@ export default function OnboardingPage() {
     setLoading(true)
     setError(null)
 
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-
-    // Generate slug from org name
-    const slug = orgName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-')
-
-    const { data, error: orgError } = await supabase
-      .from('organizations')
-      .insert({ name: orgName, slug: `${slug}-${Date.now()}` })
-      .select('id')
-      .single()
-
-    if (orgError) {
-      setError(orgError.message)
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    if (authError || !user) {
+      setError('Your session has expired. Sign in again to create a workspace.')
       setLoading(false)
       return
     }
 
-    // Add user as owner
-    await supabase.from('organization_members').insert({
-      org_id: data.id,
-      user_id: user.id,
-      role: 'owner',
+    // Generate a URL-safe slug; use a neutral fallback for non-Latin names.
+    const baseSlug = orgName
+      .trim()
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'workspace'
+    const slug = `${baseSlug}-${Date.now()}`
+
+    // The RPC creates the organization and its first owner in one transaction.
+    const { data: createdOrgId, error: orgError } = await supabase.rpc('create_organization', {
+      p_name: orgName.trim(),
+      p_slug: slug,
     })
 
-    setOrgId(data.id)
+    if (orgError || !createdOrgId) {
+      setError(orgError?.message ?? 'The workspace could not be created.')
+      setLoading(false)
+      return
+    }
+
+    setOrgId(createdOrgId)
     setStep('invite')
     setLoading(false)
   }
@@ -54,29 +58,54 @@ export default function OnboardingPage() {
   async function handleInvites(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
+    setError(null)
 
-    if (inviteEmails.trim() && orgId) {
-      const emails = inviteEmails.split(',').map((e) => e.trim()).filter(Boolean)
-      await Promise.all(
-        emails.map((email) =>
-          fetch('/api/invitations', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, role: 'member', orgId }),
-          })
+    try {
+      if (inviteEmails.trim()) {
+        if (!orgId) {
+          throw new Error('The workspace was not created. Start onboarding again.')
+        }
+
+        const emails = [...new Set(
+          inviteEmails.split(',').map((value) => value.trim().toLowerCase()).filter(Boolean)
+        )]
+        const responses = await Promise.all(
+          emails.map((email) =>
+            fetch('/api/invitations', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, role: 'member', orgId }),
+            })
+          )
         )
-      )
-    }
 
-    // Mark onboarding complete
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      await supabase.from('profiles').update({ onboarding_completed: true }).eq('id', user.id)
-    }
+        const failedResponse = responses.find((response) => !response.ok)
+        if (failedResponse) {
+          const payload = await failedResponse.json().catch(() => null)
+          throw new Error(payload?.error ?? 'One or more invitations could not be sent.')
+        }
+      }
 
-    setStep('done')
-    setLoading(false)
-    setTimeout(() => router.push('/dashboard'), 1500)
+      // Mark onboarding complete only after invitation requests have succeeded.
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      if (authError || !user) {
+        throw new Error('Your session has expired. Sign in again to finish onboarding.')
+      }
+
+      const { error: completionError } = await supabase
+        .from('profiles')
+        .update({ onboarding_completed: true })
+        .eq('id', user.id)
+
+      if (completionError) throw completionError
+
+      setStep('done')
+      setTimeout(() => router.push('/dashboard'), 1500)
+    } catch (inviteError) {
+      setError(inviteError instanceof Error ? inviteError.message : 'Onboarding could not be completed.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -128,6 +157,7 @@ export default function OnboardingPage() {
             <>
               <h1 className="text-2xl font-semibold text-gray-900 mb-1">Invite your team</h1>
               <p className="text-sm text-gray-500 mb-6">You can always do this later.</p>
+              {error && <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{error}</div>}
               <form onSubmit={handleInvites} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Email addresses</label>
