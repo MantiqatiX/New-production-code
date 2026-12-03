@@ -1,5 +1,5 @@
 import { siteConfig } from "@/config/site";
-import type { ItemInfo } from "@/types";
+import type { ItemPublicInfo } from "@/types";
 import { type ClassValue, clsx } from "clsx";
 import type { ReadonlyURLSearchParams } from "next/navigation";
 import { twMerge } from "tailwind-merge";
@@ -123,7 +123,7 @@ export function getItemStatusLinkInWebsite(id: string) {
  *
  * NOTICE: when no affiliate link is provided, the link will be the same as the display link
  */
-export function getItemTargetLinkInWebsite(item: ItemInfo) {
+export function getItemTargetLinkInWebsite(item: Pick<ItemPublicInfo, "affiliateLink" | "link">) {
   if (item.affiliateLink) {
     return item.affiliateLink;
   }
