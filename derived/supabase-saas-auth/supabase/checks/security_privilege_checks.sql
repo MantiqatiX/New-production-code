@@ -1,8 +1,33 @@
 -- Run manually in the Supabase SQL Editor after applying migrations 001 and 003-015.
 -- Raises an exception if a sensitive privilege regresses.
 
-DO $$
+DO $
+DECLARE
+  v_table_name TEXT;
+  v_rls_enabled BOOLEAN;
 BEGIN
+  FOREACH v_table_name IN ARRAY ARRAY[
+    'profiles',
+    'organizations',
+    'organization_members',
+    'invitations',
+    'subscriptions',
+    'notifications',
+    'api_keys',
+    'webhooks',
+    'audit_logs'
+  ]
+  LOOP
+    SELECT relrowsecurity
+      INTO v_rls_enabled
+      FROM pg_class
+     WHERE oid = to_regclass('public.' || v_table_name);
+
+    IF v_rls_enabled IS DISTINCT FROM TRUE THEN
+      RAISE EXCEPTION 'Row Level Security is not enabled on public.%', v_table_name;
+    END IF;
+  END LOOP;
+
   IF has_column_privilege('authenticated', 'public.invitations', 'token', 'SELECT') THEN
     RAISE EXCEPTION 'authenticated role can read public.invitations.token';
   END IF;
@@ -41,6 +66,14 @@ BEGIN
 
   IF NOT has_function_privilege('authenticated', 'public.accept_invitation(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'authenticated role cannot execute public.accept_invitation(text)';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.create_organization(text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon role can execute public.create_organization(text,text)';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.create_organization(text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated role cannot execute public.create_organization(text,text)';
   END IF;
 END;
 $$;
