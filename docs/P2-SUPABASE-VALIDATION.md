@@ -12,6 +12,7 @@
 3. Aligns the subscriptions status CHECK constraint with the Stripe webhook allow-list: `trialing`, `active`, `past_due`, `canceled`, `incomplete`, `incomplete_expired`, `unpaid`, and `paused`.
 4. Adds a database trigger that prevents API-key identity, ownership, hash, prefix, expiry and usage metadata from being changed through the revocation update path. Revocation is one-way.
 5. Replaces the RLS helper and signup trigger functions with fixed search paths and explicit table references; limits execution of the RLS helper and invitation RPC functions.
+6. Replaces the broad invitation-management policy with separate read/create/update/delete policies. An admin can invite members/viewers, but only an owner can invite another admin; ordinary members cannot create invitations.
 
 ## Required verification before reuse
 
@@ -35,6 +36,8 @@ Run only against a disposable Supabase project or local Supabase stack first.
 - Valid matching invitation creates exactly one membership and sets `accepted_at`.
 - Replaying the same token does not create a second membership and returns `invitation_already_used`.
 - Invalid invitation roles, including an invitation attempting to grant `owner`, are rejected.
+- An admin cannot create or update an admin invitation through direct RLS-protected database access.
+- An admin may invite members/viewers; an ordinary member cannot create an invitation; an owner may invite another admin.
 - Anonymous callers cannot execute the invitation RPC.
 
 ### Notification regression cases
