@@ -1,0 +1,42 @@
+name: P6 release evidence validation
+
+on:
+  pull_request:
+    paths:
+      - "ops/p6/**"
+      - "scripts/p6-release-check*"
+      - "docs/P6-RELEASE-AND-DEPLOYMENT-GATE.md"
+      - ".github/workflows/p6-release-validation.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "ops/p6/**"
+      - "scripts/p6-release-check*"
+      - "docs/P6-RELEASE-AND-DEPLOYMENT-GATE.md"
+      - ".github/workflows/p6-release-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p6-release-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate P6 evidence contract (no deployment)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Run P6 gate unit tests
+        run: node --test scripts/p6-release-check.test.mjs
+      - name: Validate release record against exact commit
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: node scripts/p6-release-check.mjs
