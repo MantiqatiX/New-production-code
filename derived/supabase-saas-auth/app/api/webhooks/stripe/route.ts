@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { noStoreJson } from '@/lib/http'
 import { selectEntitledSubscription } from '@/lib/billing/entitlements'
 import Stripe from 'stripe'
@@ -54,9 +55,10 @@ export async function POST(request: Request) {
   }
 
   const supabase = createAdminClient()
+  const leaseToken = randomUUID()
   const { data: claimed, error: claimError } = await supabase.rpc(
     'claim_stripe_webhook_event',
-    { p_event_id: event.id, p_event_type: event.type }
+    { p_event_id: event.id, p_event_type: event.type, p_lease_token: leaseToken }
   )
 
   if (claimError) {
@@ -167,7 +169,7 @@ export async function POST(request: Request) {
 
     const { data: completed, error: completionError } = await supabase.rpc(
       'complete_stripe_webhook_event',
-      { p_event_id: event.id }
+      { p_event_id: event.id, p_lease_token: leaseToken }
     )
     if (completionError || completed !== true) {
       throw completionError ?? new Error('Stripe webhook event could not be marked processed')
@@ -178,7 +180,7 @@ export async function POST(request: Request) {
       : 'Unknown Stripe webhook processing error'
     const { error: failureUpdateError } = await supabase.rpc(
       'fail_stripe_webhook_event',
-      { p_event_id: event.id, p_error: failureMessage }
+      { p_event_id: event.id, p_lease_token: leaseToken, p_error: failureMessage }
     )
     if (failureUpdateError) {
       console.error('Unable to persist Stripe webhook failure:', failureUpdateError)

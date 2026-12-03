@@ -1,296 +1,607 @@
-import { randomUUID } from 'node:crypto'
-import { noStoreJson } from '@/lib/http'
-import Stripe from 'stripe'
-import { createAdminClient } from '@/lib/supabase/server'
-import { z } from 'zod'
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
 
-const priceEntries: Array<[string | undefined, string]> = [
-  [process.env.STRIPE_PRICE_STARTER_MONTHLY, 'starter'],
-  [process.env.STRIPE_PRICE_STARTER_ANNUAL, 'starter'],
-  [process.env.STRIPE_PRICE_PRO_MONTHLY, 'pro'],
-  [process.env.STRIPE_PRICE_PRO_ANNUAL, 'pro'],
-]
-const PRICE_TO_PLAN = new Map<string, string>(
-  priceEntries.filter((entry): entry is [string, string] =>
-    typeof entry[0] === 'string' && entry[0].length > 0
-  )
-)
-
-const STATUS_TO_DATABASE: Record<string, 'trialing' | 'active' | 'past_due' | 'canceled' | 'incomplete'> = {
-  trialing: 'trialing',
-  active: 'active',
-  past_due: 'past_due',
-  unpaid: 'past_due',
-  paused: 'past_due',
-  canceled: 'canceled',
-  incomplete: 'incomplete',
-  incomplete_expired: 'canceled',
-}
-
-const OrganizationIdSchema = z.string().uuid()
-
-export async function POST(request: Request) {
-  const body = await request.text()
-  const signature = request.headers.get('stripe-signature')
-
-  if (!signature) {
-    return noStoreJson({ error: 'Missing signature' }, { status: 400 })
-  }
-
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
-  const stripeSecretKey = process.env.STRIPE_SECRET_KEY
-  if (!webhookSecret || !stripeSecretKey) {
-    console.error('Stripe webhook configuration is incomplete')
-    return noStoreJson({ error: 'Webhook is not configured' }, { status: 503 })
-  }
-
-  const stripe = new Stripe(stripeSecretKey)
-  let event: Stripe.Event
-  try {
-    event = stripe.webhooks.constructEvent(body, signature, webhookSecret)
-  } catch (error) {
-    console.error('Stripe webhook signature verification failed:', error)
-    return noStoreJson({ error: 'Invalid signature' }, { status: 400 })
-  }
-
-  const supabase = createAdminClient()
-  const leaseToken = randomUUID()
-  const { data: claimed, error: claimError } = await supabase.rpc(
-    'claim_stripe_webhook_event',
-    { p_event_id: event.id, p_event_type: event.type, p_lease_token: leaseToken }
-  )
-
-  if (claimError) {
-    console.error('Unable to claim Stripe webhook event:', claimError)
-    return noStoreJson({ error: 'Unable to claim webhook event' }, { status: 500 })
-  }
-
-  if (claimed === 'processed') {
-    // A completed event is safe to acknowledge without repeating its side effects.
-    return noStoreJson({ received: true, duplicate: true })
-  }
-
-  if (claimed === 'in_progress') {
-    // Keep Stripe retrying if the first delivery stalls or crashes before completion.
-    return noStoreJson(
-      { error: 'Webhook event is already being processed; retry later.' },
-      { status: 409 }
-    )
-  }
-
-  if (claimed !== 'claimed') {
-    console.error('Stripe webhook event ID/type conflict:', event.id, event.type)
-    return noStoreJson({ error: 'Conflicting webhook event delivery' }, { status: 409 })
-  }
-
-  try {
-    switch (event.type) {
-      case 'checkout.session.completed': {
-        const session = event.data.object as Stripe.Checkout.Session
-        if (session.mode === 'subscription' && session.subscription) {
-          if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') {
-            break
-          }
-
-          const subscriptionId =
-            typeof session.subscription === 'string' ? session.subscription : session.subscription.id
-          const subscription = await stripe.subscriptions.retrieve(subscriptionId)
-          const metadataOrgId = subscription.metadata.org_id
-          const referenceOrgId = session.client_reference_id
-
-          if (referenceOrgId && metadataOrgId && referenceOrgId !== metadataOrgId) {
-            throw new Error('Checkout organization reference does not match subscription metadata')
-          }
-
-          await upsertSubscription(supabase, subscription, referenceOrgId ?? metadataOrgId)
-        }
-        break
-      }
-
-      case 'invoice.payment_succeeded': {
-        const invoice = event.data.object as Stripe.Invoice
-        if (invoice.subscription) {
-          const subscriptionId =
-            typeof invoice.subscription === 'string' ? invoice.subscription : invoice.subscription.id
-          const subscription = await stripe.subscriptions.retrieve(subscriptionId)
-          await upsertSubscription(supabase, subscription, subscription.metadata.org_id)
-        }
-        break
-      }
-
-      case 'invoice.payment_failed':
-      case 'invoice.payment_action_required': {
-        const invoice = event.data.object as Stripe.Invoice
-        if (invoice.subscription) {
-          const subscriptionId =
-            typeof invoice.subscription === 'string' ? invoice.subscription : invoice.subscription.id
-          const subscription = await stripe.subscriptions.retrieve(subscriptionId)
-          await upsertSubscription(supabase, subscription, subscription.metadata.org_id)
-        }
-        break
-      }
-
-      case 'customer.subscription.updated': {
-        // Retrieve the current Stripe object instead of trusting a potentially stale,
-        // out-of-order event snapshot.
-        const eventSubscription = event.data.object as Stripe.Subscription
-        const subscription = await stripe.subscriptions.retrieve(eventSubscription.id)
-        await upsertSubscription(supabase, subscription, subscription.metadata.org_id)
-        break
-      }
-
-      case 'customer.subscription.deleted': {
-        const subscription = event.data.object as Stripe.Subscription
-        const { data: storedSubscription, error: lookupError } = await supabase
-          .from('subscriptions')
-          .select('org_id')
-          .eq('stripe_subscription_id', subscription.id)
-          .maybeSingle()
-
-        if (lookupError) throw lookupError
-
-        const { error } = await supabase
-          .from('subscriptions')
-          .update({ status: 'canceled', cancel_at_period_end: false })
-          .eq('stripe_subscription_id', subscription.id)
-
-        if (error) throw error
-        if (storedSubscription?.org_id) {
-          await syncOrganizationPlan(supabase, storedSubscription.org_id)
-        }
-        break
-      }
-
-      default:
-        // Unknown event types do not affect this application's billing records.
-        break
+export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
     }
-
-    const { data: completed, error: completionError } = await supabase.rpc(
-      'complete_stripe_webhook_event',
-      { p_event_id: event.id, p_lease_token: leaseToken }
-    )
-    if (completionError || completed !== true) {
-      throw completionError ?? new Error('Stripe webhook event could not be marked processed')
+    Views: {
+      [_ in never]: never
     }
-  } catch (error) {
-    const failureMessage = error instanceof Error
-      ? error.message
-      : 'Unknown Stripe webhook processing error'
-    const { error: failureUpdateError } = await supabase.rpc(
-      'fail_stripe_webhook_event',
-      { p_event_id: event.id, p_lease_token: leaseToken, p_error: failureMessage }
-    )
-    if (failureUpdateError) {
-      console.error('Unable to persist Stripe webhook failure:', failureUpdateError)
+    Functions: {
+      graphql: {
+        Args: {
+          operationName?: string
+          query?: string
+          variables?: Json
+          extensions?: Json
+        }
+        Returns: Json
+      }
     }
-
-    console.error('Error processing Stripe event ' + event.type + ':', error)
-    return noStoreJson({ error: 'Webhook processing failed' }, { status: 500 })
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
-
-  return noStoreJson({ received: true })
+  public: {
+    Tables: {
+      api_keys: {
+        Row: {
+          created_at: string
+          expires_at: string | null
+          id: string
+          key_hash: string
+          key_prefix: string
+          last_used_at: string | null
+          name: string
+          org_id: string
+          revoked_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          key_hash: string
+          key_prefix: string
+          last_used_at?: string | null
+          name: string
+          org_id: string
+          revoked_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          last_used_at?: string | null
+          name?: string
+          org_id?: string
+          revoked_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_keys_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_logs: {
+        Row: {
+          action: string
+          created_at: string
+          id: string
+          ip_address: unknown | null
+          metadata: Json | null
+          org_id: string | null
+          resource_id: string | null
+          resource_type: string
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          id?: string
+          ip_address?: unknown | null
+          metadata?: Json | null
+          org_id?: string | null
+          resource_id?: string | null
+          resource_type: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          id?: string
+          ip_address?: unknown | null
+          metadata?: Json | null
+          org_id?: string | null
+          resource_id?: string | null
+          resource_type?: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_logs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invitations: {
+        Row: {
+          accepted_at: string | null
+          created_at: string | null
+          email: string
+          expires_at: string | null
+          id: string
+          invited_by: string | null
+          org_id: string
+          role: string
+          token: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string | null
+          email: string
+          expires_at?: string | null
+          id?: string
+          invited_by?: string | null
+          org_id: string
+          role?: string
+          token?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string | null
+          email?: string
+          expires_at?: string | null
+          id?: string
+          invited_by?: string | null
+          org_id?: string
+          role?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invitations_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string | null
+          data: Json | null
+          id: string
+          message: string | null
+          org_id: string | null
+          read: boolean
+          read_at: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string | null
+          data?: Json | null
+          id?: string
+          message?: string | null
+          org_id?: string | null
+          read?: boolean
+          read_at?: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string | null
+          data?: Json | null
+          id?: string
+          message?: string | null
+          org_id?: string | null
+          read?: boolean
+          read_at?: string | null
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_members: {
+        Row: {
+          id: string
+          joined_at: string | null
+          org_id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          joined_at?: string | null
+          org_id: string
+          role?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          joined_at?: string | null
+          org_id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_members_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organization_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          created_at: string | null
+          id: string
+          logo_url: string | null
+          name: string
+          plan: string
+          slug: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          logo_url?: string | null
+          name: string
+          plan?: string
+          slug: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          logo_url?: string | null
+          name?: string
+          plan?: string
+          slug?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string | null
+          email: string | null
+          full_name: string | null
+          id: string
+          onboarding_completed: boolean | null
+          updated_at: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string | null
+          email?: string | null
+          full_name?: string | null
+          id: string
+          onboarding_completed?: boolean | null
+          updated_at?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string | null
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          onboarding_completed?: boolean | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          cancel_at_period_end: boolean | null
+          created_at: string | null
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          org_id: string
+          plan: string
+          status: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          cancel_at_period_end?: boolean | null
+          created_at?: string | null
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          org_id: string
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          cancel_at_period_end?: boolean | null
+          created_at?: string | null
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          org_id?: string
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stripe_webhook_events: {
+        Row: {
+          attempt_count: number
+          event_id: string
+          event_type: string
+          last_error: string | null
+          locked_at: string | null
+          lease_token: string | null
+          processed_at: string | null
+          received_at: string
+          status: string
+        }
+        Insert: {
+          attempt_count?: number
+          event_id: string
+          event_type: string
+          last_error?: string | null
+          locked_at?: string | null
+          lease_token?: string | null
+          processed_at?: string | null
+          received_at?: string
+          status: string
+        }
+        Update: {
+          attempt_count?: number
+          event_id?: string
+          event_type?: string
+          last_error?: string | null
+          locked_at?: string | null
+          processed_at?: string | null
+          received_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      webhooks: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          events: string[]
+          id: string
+          last_fired_at: string | null
+          org_id: string
+          secret: string
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          events?: string[]
+          id?: string
+          last_fired_at?: string | null
+          org_id: string
+          secret: string
+          url: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          events?: string[]
+          id?: string
+          last_fired_at?: string | null
+          org_id?: string
+          secret?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "webhooks_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      accept_invitation: {
+        Args: {
+          invite_token: string
+        }
+        Returns: Json
+      }
+      claim_stripe_webhook_event: {
+        Args: {
+          p_event_id: string
+          p_event_type: string
+          p_lease_token: string
+        }
+        Returns: string
+      }
+      complete_stripe_webhook_event: {
+        Args: {
+          p_event_id: string
+          p_lease_token: string
+        }
+        Returns: boolean
+      }
+      create_organization: {
+        Args: {
+          p_name: string
+          p_slug: string
+        }
+        Returns: string
+      }
+      fail_stripe_webhook_event: {
+        Args: {
+          p_error: string
+          p_event_id: string
+          p_lease_token: string
+        }
+        Returns: boolean
+      }
+      log_audit_event: {
+        Args: {
+          p_org_id: string
+          p_user_id: string
+          p_action: string
+          p_resource_type: string
+          p_resource_id?: string
+          p_metadata?: Json
+        }
+        Returns: string
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
 }
 
-async function upsertSubscription(
-  supabase: ReturnType<typeof createAdminClient>,
-  subscription: Stripe.Subscription,
-  orgId?: string | null
-) {
-  const parsedOrgId = OrganizationIdSchema.safeParse(orgId)
-  if (!parsedOrgId.success) {
-    throw new Error('Stripe subscription has missing or invalid organization metadata')
+type PublicSchema = Database[Extract<keyof Database, "public">]
+
+export type Tables<
+  PublicTableNameOrOptions extends
+    | keyof (PublicSchema["Tables"] & PublicSchema["Views"])
+    | { schema: keyof Database },
+  TableName extends PublicTableNameOrOptions extends { schema: keyof Database }
+    ? keyof (Database[PublicTableNameOrOptions["schema"]]["Tables"] &
+        Database[PublicTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = PublicTableNameOrOptions extends { schema: keyof Database }
+  ? (Database[PublicTableNameOrOptions["schema"]]["Tables"] &
+      Database[PublicTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : PublicTableNameOrOptions extends keyof (PublicSchema["Tables"] &
+        PublicSchema["Views"])
+    ? (PublicSchema["Tables"] &
+        PublicSchema["Views"])[PublicTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  PublicTableNameOrOptions extends
+    | keyof PublicSchema["Tables"]
+    | { schema: keyof Database },
+  TableName extends PublicTableNameOrOptions extends { schema: keyof Database }
+    ? keyof Database[PublicTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = PublicTableNameOrOptions extends { schema: keyof Database }
+  ? Database[PublicTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : PublicTableNameOrOptions extends keyof PublicSchema["Tables"]
+    ? PublicSchema["Tables"][PublicTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  PublicTableNameOrOptions extends
+    | keyof PublicSchema["Tables"]
+    | { schema: keyof Database },
+  TableName extends PublicTableNameOrOptions extends { schema: keyof Database }
+    ? keyof Database[PublicTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = PublicTableNameOrOptions extends { schema: keyof Database }
+  ? Database[PublicTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : PublicTableNameOrOptions extends keyof PublicSchema["Tables"]
+    ? PublicSchema["Tables"][PublicTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  PublicEnumNameOrOptions extends
+    | keyof PublicSchema["Enums"]
+    | { schema: keyof Database },
+  EnumName extends PublicEnumNameOrOptions extends { schema: keyof Database }
+    ? keyof Database[PublicEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = PublicEnumNameOrOptions extends { schema: keyof Database }
+  ? Database[PublicEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : PublicEnumNameOrOptions extends keyof PublicSchema["Enums"]
+    ? PublicSchema["Enums"][PublicEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof PublicSchema["CompositeTypes"]
+    | { schema: keyof Database },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof Database
   }
-
-  if (subscription.items.data.length !== 1) {
-    throw new Error('Stripe subscription must contain exactly one plan item')
-  }
-
-  const priceId = subscription.items.data[0]?.price.id
-  const plan = priceId ? PRICE_TO_PLAN.get(priceId) : undefined
-  const status = STATUS_TO_DATABASE[subscription.status]
-
-  if (!plan) {
-    throw new Error('Stripe subscription has an unrecognized price ID')
-  }
-  if (!status) {
-    throw new Error('Stripe subscription has an unsupported status: ' + subscription.status)
-  }
-
-  const customerId =
-    typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
-
-  // Do not let a Stripe subscription or customer silently move between tenants.
-  const { data: existing, error: existingError } = await supabase
-    .from('subscriptions')
-    .select('org_id, stripe_customer_id')
-    .eq('stripe_subscription_id', subscription.id)
-    .maybeSingle()
-
-  if (existingError) throw existingError
-  if (existing && existing.org_id !== parsedOrgId.data) {
-    throw new Error('Stripe subscription is already associated with another organization')
-  }
-  if (existing?.stripe_customer_id && existing.stripe_customer_id !== customerId) {
-    throw new Error('Stripe subscription customer does not match the stored customer')
-  }
-
-  const { data: customerSubscriptions, error: customerError } = await supabase
-    .from('subscriptions')
-    .select('org_id')
-    .eq('stripe_customer_id', customerId)
-    .neq('stripe_subscription_id', subscription.id)
-
-  if (customerError) throw customerError
-  if (customerSubscriptions?.some((row) => row.org_id !== parsedOrgId.data)) {
-    throw new Error('Stripe customer is already associated with another organization')
-  }
-
-  const { error } = await supabase
-    .from('subscriptions')
-    .upsert({
-      stripe_subscription_id: subscription.id,
-      stripe_customer_id: customerId,
-      org_id: parsedOrgId.data,
-      plan,
-      status,
-      current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
-      current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
-      cancel_at_period_end: subscription.cancel_at_period_end,
-    }, { onConflict: 'stripe_subscription_id' })
-
-  if (error) throw error
-
-  await syncOrganizationPlan(supabase, parsedOrgId.data)
-}
-
-async function syncOrganizationPlan(
-  supabase: ReturnType<typeof createAdminClient>,
-  orgId: string
-) {
-  const { data: subscriptions, error: subscriptionsError } = await supabase
-    .from('subscriptions')
-    .select('plan, status, current_period_end')
-    .eq('org_id', orgId)
-
-  if (subscriptionsError) throw subscriptionsError
-
-  const now = Date.now()
-  const currentSubscription = (subscriptions ?? [])
-    .filter((item) =>
-      ['active', 'trialing'].includes(item.status) &&
-      (!item.current_period_end || new Date(item.current_period_end).getTime() > now)
-    )
-    .sort((a, b) =>
-      new Date(b.current_period_end ?? 0).getTime() -
-      new Date(a.current_period_end ?? 0).getTime()
-    )[0]
-
-  const plan = currentSubscription?.plan ?? 'free'
-  const { error: organizationError } = await supabase
-    .from('organizations')
-    .update({ plan })
-    .eq('id', orgId)
-
-  if (organizationError) throw organizationError
-}
+    ? keyof Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof Database }
+  ? Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof PublicSchema["CompositeTypes"]
+    ? PublicSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never

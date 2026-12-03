@@ -1,607 +1,267 @@
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[]
+-- Run after replaying the complete timestamped migration chain through migration 024.
+-- Raises an exception if a sensitive privilege regresses.
 
-export type Database = {
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          operationName?: string
-          query?: string
-          variables?: Json
-          extensions?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
-  public: {
-    Tables: {
-      api_keys: {
-        Row: {
-          created_at: string
-          expires_at: string | null
-          id: string
-          key_hash: string
-          key_prefix: string
-          last_used_at: string | null
-          name: string
-          org_id: string
-          revoked_at: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          expires_at?: string | null
-          id?: string
-          key_hash: string
-          key_prefix: string
-          last_used_at?: string | null
-          name: string
-          org_id: string
-          revoked_at?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          expires_at?: string | null
-          id?: string
-          key_hash?: string
-          key_prefix?: string
-          last_used_at?: string | null
-          name?: string
-          org_id?: string
-          revoked_at?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "api_keys_org_id_fkey"
-            columns: ["org_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      audit_logs: {
-        Row: {
-          action: string
-          created_at: string
-          id: string
-          ip_address: unknown | null
-          metadata: Json | null
-          org_id: string | null
-          resource_id: string | null
-          resource_type: string
-          user_agent: string | null
-          user_id: string | null
-        }
-        Insert: {
-          action: string
-          created_at?: string
-          id?: string
-          ip_address?: unknown | null
-          metadata?: Json | null
-          org_id?: string | null
-          resource_id?: string | null
-          resource_type: string
-          user_agent?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          action?: string
-          created_at?: string
-          id?: string
-          ip_address?: unknown | null
-          metadata?: Json | null
-          org_id?: string | null
-          resource_id?: string | null
-          resource_type?: string
-          user_agent?: string | null
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "audit_logs_org_id_fkey"
-            columns: ["org_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      invitations: {
-        Row: {
-          accepted_at: string | null
-          created_at: string | null
-          email: string
-          expires_at: string | null
-          id: string
-          invited_by: string | null
-          org_id: string
-          role: string
-          token: string
-        }
-        Insert: {
-          accepted_at?: string | null
-          created_at?: string | null
-          email: string
-          expires_at?: string | null
-          id?: string
-          invited_by?: string | null
-          org_id: string
-          role?: string
-          token?: string
-        }
-        Update: {
-          accepted_at?: string | null
-          created_at?: string | null
-          email?: string
-          expires_at?: string | null
-          id?: string
-          invited_by?: string | null
-          org_id?: string
-          role?: string
-          token?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "invitations_org_id_fkey"
-            columns: ["org_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      notifications: {
-        Row: {
-          body: string | null
-          created_at: string | null
-          data: Json | null
-          id: string
-          message: string | null
-          org_id: string | null
-          read: boolean
-          read_at: string | null
-          title: string
-          type: string
-          user_id: string
-        }
-        Insert: {
-          body?: string | null
-          created_at?: string | null
-          data?: Json | null
-          id?: string
-          message?: string | null
-          org_id?: string | null
-          read?: boolean
-          read_at?: string | null
-          title: string
-          type: string
-          user_id: string
-        }
-        Update: {
-          body?: string | null
-          created_at?: string | null
-          data?: Json | null
-          id?: string
-          message?: string | null
-          org_id?: string | null
-          read?: boolean
-          read_at?: string | null
-          title?: string
-          type?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "notifications_org_id_fkey"
-            columns: ["org_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      organization_members: {
-        Row: {
-          id: string
-          joined_at: string | null
-          org_id: string
-          role: string
-          user_id: string
-        }
-        Insert: {
-          id?: string
-          joined_at?: string | null
-          org_id: string
-          role?: string
-          user_id: string
-        }
-        Update: {
-          id?: string
-          joined_at?: string | null
-          org_id?: string
-          role?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "organization_members_org_id_fkey"
-            columns: ["org_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "organization_members_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      organizations: {
-        Row: {
-          created_at: string | null
-          id: string
-          logo_url: string | null
-          name: string
-          plan: string
-          slug: string
-          updated_at: string | null
-        }
-        Insert: {
-          created_at?: string | null
-          id?: string
-          logo_url?: string | null
-          name: string
-          plan?: string
-          slug: string
-          updated_at?: string | null
-        }
-        Update: {
-          created_at?: string | null
-          id?: string
-          logo_url?: string | null
-          name?: string
-          plan?: string
-          slug?: string
-          updated_at?: string | null
-        }
-        Relationships: []
-      }
-      profiles: {
-        Row: {
-          avatar_url: string | null
-          created_at: string | null
-          email: string | null
-          full_name: string | null
-          id: string
-          onboarding_completed: boolean | null
-          updated_at: string | null
-        }
-        Insert: {
-          avatar_url?: string | null
-          created_at?: string | null
-          email?: string | null
-          full_name?: string | null
-          id: string
-          onboarding_completed?: boolean | null
-          updated_at?: string | null
-        }
-        Update: {
-          avatar_url?: string | null
-          created_at?: string | null
-          email?: string | null
-          full_name?: string | null
-          id?: string
-          onboarding_completed?: boolean | null
-          updated_at?: string | null
-        }
-        Relationships: []
-      }
-      subscriptions: {
-        Row: {
-          cancel_at_period_end: boolean | null
-          created_at: string | null
-          current_period_end: string | null
-          current_period_start: string | null
-          id: string
-          org_id: string
-          plan: string
-          status: string
-          stripe_customer_id: string | null
-          stripe_subscription_id: string | null
-          updated_at: string | null
-        }
-        Insert: {
-          cancel_at_period_end?: boolean | null
-          created_at?: string | null
-          current_period_end?: string | null
-          current_period_start?: string | null
-          id?: string
-          org_id: string
-          plan?: string
-          status?: string
-          stripe_customer_id?: string | null
-          stripe_subscription_id?: string | null
-          updated_at?: string | null
-        }
-        Update: {
-          cancel_at_period_end?: boolean | null
-          created_at?: string | null
-          current_period_end?: string | null
-          current_period_start?: string | null
-          id?: string
-          org_id?: string
-          plan?: string
-          status?: string
-          stripe_customer_id?: string | null
-          stripe_subscription_id?: string | null
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "subscriptions_org_id_fkey"
-            columns: ["org_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      stripe_webhook_events: {
-        Row: {
-          attempt_count: number
-          event_id: string
-          event_type: string
-          last_error: string | null
-          locked_at: string | null
-          lease_token: string | null
-          processed_at: string | null
-          received_at: string
-          status: string
-        }
-        Insert: {
-          attempt_count?: number
-          event_id: string
-          event_type: string
-          last_error?: string | null
-          locked_at?: string | null
-          lease_token?: string | null
-          processed_at?: string | null
-          received_at?: string
-          status: string
-        }
-        Update: {
-          attempt_count?: number
-          event_id?: string
-          event_type?: string
-          last_error?: string | null
-          locked_at?: string | null
-          processed_at?: string | null
-          received_at?: string
-          status?: string
-        }
-        Relationships: []
-      }
-      webhooks: {
-        Row: {
-          created_at: string
-          enabled: boolean
-          events: string[]
-          id: string
-          last_fired_at: string | null
-          org_id: string
-          secret: string
-          url: string
-        }
-        Insert: {
-          created_at?: string
-          enabled?: boolean
-          events?: string[]
-          id?: string
-          last_fired_at?: string | null
-          org_id: string
-          secret: string
-          url: string
-        }
-        Update: {
-          created_at?: string
-          enabled?: boolean
-          events?: string[]
-          id?: string
-          last_fired_at?: string | null
-          org_id?: string
-          secret?: string
-          url?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "webhooks_org_id_fkey"
-            columns: ["org_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      accept_invitation: {
-        Args: {
-          invite_token: string
-        }
-        Returns: Json
-      }
-      claim_stripe_webhook_event: {
-        Args: {
-          p_event_id: string
-          p_event_type: string
-          p_lease_token: string
-        }
-        Returns: string
-      }
-      complete_stripe_webhook_event: {
-        Args: {
-          p_event_id: string
-          p_lease_token: string
-        }
-        Returns: boolean
-      }
-      create_organization: {
-        Args: {
-          p_name: string
-          p_slug: string
-        }
-        Returns: string
-      }
-      fail_stripe_webhook_event: {
-        Args: {
-          p_error: string
-          p_event_id: string
-          p_lease_token: string
-        }
-        Returns: boolean
-      }
-      log_audit_event: {
-        Args: {
-          p_org_id: string
-          p_user_id: string
-          p_action: string
-          p_resource_type: string
-          p_resource_id?: string
-          p_metadata?: Json
-        }
-        Returns: string
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
-}
+DO $$
+DECLARE
+  v_table_name TEXT;
+  v_rls_enabled BOOLEAN;
+BEGIN
+  FOREACH v_table_name IN ARRAY ARRAY[
+    'profiles',
+    'organizations',
+    'organization_members',
+    'invitations',
+    'subscriptions',
+    'notifications',
+    'api_keys',
+    'webhooks',
+    'audit_logs',
+    'stripe_webhook_events'
+  ]
+  LOOP
+    SELECT relrowsecurity
+      INTO v_rls_enabled
+      FROM pg_class
+     WHERE oid = to_regclass('public.' || v_table_name);
 
-type PublicSchema = Database[Extract<keyof Database, "public">]
+    IF v_rls_enabled IS DISTINCT FROM TRUE THEN
+      RAISE EXCEPTION 'Row Level Security is not enabled on public.%', v_table_name;
+    END IF;
+  END LOOP;
 
-export type Tables<
-  PublicTableNameOrOptions extends
-    | keyof (PublicSchema["Tables"] & PublicSchema["Views"])
-    | { schema: keyof Database },
-  TableName extends PublicTableNameOrOptions extends { schema: keyof Database }
-    ? keyof (Database[PublicTableNameOrOptions["schema"]]["Tables"] &
-        Database[PublicTableNameOrOptions["schema"]]["Views"])
-    : never = never,
-> = PublicTableNameOrOptions extends { schema: keyof Database }
-  ? (Database[PublicTableNameOrOptions["schema"]]["Tables"] &
-      Database[PublicTableNameOrOptions["schema"]]["Views"])[TableName] extends {
-      Row: infer R
-    }
-    ? R
-    : never
-  : PublicTableNameOrOptions extends keyof (PublicSchema["Tables"] &
-        PublicSchema["Views"])
-    ? (PublicSchema["Tables"] &
-        PublicSchema["Views"])[PublicTableNameOrOptions] extends {
-        Row: infer R
-      }
-      ? R
-      : never
-    : never
+  IF to_regprocedure('private.user_org_ids()') IS NULL
+     OR to_regprocedure('private.user_org_role(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'Private tenant RLS helper functions are missing';
+  END IF;
 
-export type TablesInsert<
-  PublicTableNameOrOptions extends
-    | keyof PublicSchema["Tables"]
-    | { schema: keyof Database },
-  TableName extends PublicTableNameOrOptions extends { schema: keyof Database }
-    ? keyof Database[PublicTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = PublicTableNameOrOptions extends { schema: keyof Database }
-  ? Database[PublicTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I
-    }
-    ? I
-    : never
-  : PublicTableNameOrOptions extends keyof PublicSchema["Tables"]
-    ? PublicSchema["Tables"][PublicTableNameOrOptions] extends {
-        Insert: infer I
-      }
-      ? I
-      : never
-    : never
+  IF NOT has_schema_privilege('authenticated', 'private', 'USAGE')
+     OR NOT has_function_privilege('authenticated', 'private.user_org_ids()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.user_org_role(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated role cannot execute the private tenant RLS helpers';
+  END IF;
 
-export type TablesUpdate<
-  PublicTableNameOrOptions extends
-    | keyof PublicSchema["Tables"]
-    | { schema: keyof Database },
-  TableName extends PublicTableNameOrOptions extends { schema: keyof Database }
-    ? keyof Database[PublicTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = PublicTableNameOrOptions extends { schema: keyof Database }
-  ? Database[PublicTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U
-    }
-    ? U
-    : never
-  : PublicTableNameOrOptions extends keyof PublicSchema["Tables"]
-    ? PublicSchema["Tables"][PublicTableNameOrOptions] extends {
-        Update: infer U
-      }
-      ? U
-      : never
-    : never
+  IF has_schema_privilege('authenticated', 'private', 'CREATE')
+     OR has_schema_privilege('anon', 'private', 'CREATE') THEN
+    RAISE EXCEPTION 'browser-facing roles can create objects in the private helper schema';
+  END IF;
 
-export type Enums<
-  PublicEnumNameOrOptions extends
-    | keyof PublicSchema["Enums"]
-    | { schema: keyof Database },
-  EnumName extends PublicEnumNameOrOptions extends { schema: keyof Database }
-    ? keyof Database[PublicEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
-> = PublicEnumNameOrOptions extends { schema: keyof Database }
-  ? Database[PublicEnumNameOrOptions["schema"]]["Enums"][EnumName]
-  : PublicEnumNameOrOptions extends keyof PublicSchema["Enums"]
-    ? PublicSchema["Enums"][PublicEnumNameOrOptions]
-    : never
+  IF EXISTS (
+    SELECT 1
+      FROM pg_policy p
+     WHERE pg_get_expr(p.polqual, p.polrelid) LIKE '%auth.user_org_%'
+        OR pg_get_expr(p.polwithcheck, p.polrelid) LIKE '%auth.user_org_%'
+  ) THEN
+    RAISE EXCEPTION 'An RLS policy still references a helper function in the protected auth schema';
+  END IF;
 
-export type CompositeTypes<
-  PublicCompositeTypeNameOrOptions extends
-    | keyof PublicSchema["CompositeTypes"]
-    | { schema: keyof Database },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
-    schema: keyof Database
-  }
-    ? keyof Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
-> = PublicCompositeTypeNameOrOptions extends { schema: keyof Database }
-  ? Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends keyof PublicSchema["CompositeTypes"]
-    ? PublicSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
+  IF has_column_privilege('authenticated', 'public.invitations', 'token', 'SELECT') THEN
+    RAISE EXCEPTION 'authenticated role can read public.invitations.token';
+  END IF;
+
+  IF has_column_privilege('anon', 'public.invitations', 'token', 'SELECT') THEN
+    RAISE EXCEPTION 'anon role can read public.invitations.token';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.invitations', 'id', 'SELECT') THEN
+    RAISE EXCEPTION 'authenticated role lost SELECT access to public.invitations.id';
+  END IF;
+  
+  IF has_column_privilege('authenticated', 'public.invitations', 'token', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.invitations', 'accepted_at', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role can mutate protected invitation fields';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.invitations', 'role', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role cannot update a pending invitation role';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.invitations', 'token', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.invitations', 'accepted_at', 'INSERT') THEN
+    RAISE EXCEPTION 'authenticated role can set database-controlled invitation fields';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.invitations', 'org_id', 'INSERT') THEN
+    RAISE EXCEPTION 'authenticated role cannot create an invitation for an authorized organization';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.api_keys', 'org_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.api_keys', 'user_id', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role can rewrite protected API key fields';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'revoked_at', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role cannot revoke an API key';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'SELECT')
+     OR has_column_privilege('anon', 'public.api_keys', 'key_hash', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.api_keys', 'SELECT')
+     OR has_table_privilege('anon', 'public.api_keys', 'SELECT') THEN
+    RAISE EXCEPTION 'browser-facing roles can read stored API key digests';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'key_prefix', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.api_keys', 'name', 'SELECT') THEN
+    RAISE EXCEPTION 'authenticated role lost safe API key metadata read access';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.api_keys', 'DELETE') THEN
+    RAISE EXCEPTION 'authenticated role can hard-delete API key records instead of revoking them';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_trigger
+     WHERE tgname = 'tr_api_keys_revoke_only'
+       AND tgrelid = 'public.api_keys'::regclass
+       AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'API key immutability/revocation trigger is missing';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.profiles', 'onboarding_completed', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.profiles', 'email', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.profiles', 'id', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role can mutate protected profile fields';
+  END IF;
+  
+  IF has_column_privilege('authenticated', 'public.profiles', 'id', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.profiles', 'DELETE') THEN
+    RAISE EXCEPTION 'authenticated role can directly create or delete profile rows';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.notifications', 'title', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.notifications', 'message', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.notifications', 'data', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.notifications', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.notifications', 'DELETE') THEN
+    RAISE EXCEPTION 'authenticated role can modify notification content or create/delete notifications';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.notifications', 'read', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role cannot mark its notifications as read';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'untrusted roles can execute the audit insertion function';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role cannot execute the audit insertion function';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.stripe_webhook_events', 'SELECT')
+     OR has_table_privilege('anon', 'public.stripe_webhook_events', 'INSERT')
+     OR has_table_privilege('anon', 'public.stripe_webhook_events', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.stripe_webhook_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.stripe_webhook_events', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.stripe_webhook_events', 'UPDATE') THEN
+    RAISE EXCEPTION 'Browser-facing roles can access the Stripe webhook event ledger';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.stripe_webhook_events', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.stripe_webhook_events', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.stripe_webhook_events', 'UPDATE') THEN
+    RAISE EXCEPTION 'service_role lost access to the Stripe webhook event ledger';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.claim_stripe_webhook_event(text,text,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.claim_stripe_webhook_event(text,text,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.complete_stripe_webhook_event(text,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.complete_stripe_webhook_event(text,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.fail_stripe_webhook_event(text,uuid,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.fail_stripe_webhook_event(text,uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Browser-facing roles can execute a Stripe webhook event ledger function';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'public.claim_stripe_webhook_event(text,text,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.complete_stripe_webhook_event(text,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.fail_stripe_webhook_event(text,uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role cannot execute the Stripe webhook event ledger functions';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role cannot update its profile display name';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.webhooks', 'secret', 'SELECT') THEN
+    RAISE EXCEPTION 'authenticated role can read public.webhooks.secret';
+  END IF;
+
+  IF has_column_privilege('anon', 'public.webhooks', 'secret', 'SELECT') THEN
+    RAISE EXCEPTION 'anon role can read public.webhooks.secret';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.webhooks', 'url', 'SELECT') THEN
+    RAISE EXCEPTION 'authenticated role lost SELECT access to public.webhooks.url';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.organizations', 'plan', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role can update the billing-controlled organizations.plan column';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.organizations', 'name', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role lost UPDATE access to organizations.name';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.accept_invitation(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon role can execute public.accept_invitation(text)';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.accept_invitation(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated role cannot execute public.accept_invitation(text)';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.create_organization(text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon role can execute public.create_organization(text,text)';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.create_organization(text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated role cannot execute public.create_organization(text,text)';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_trigger
+     WHERE tgname = 'tr_complete_profile_on_organization_membership'
+       AND tgrelid = 'public.organization_members'::regclass
+       AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'organization membership onboarding completion trigger is missing';
+  END IF;
+
+  IF position(
+       'already_member'
+       IN pg_get_functiondef('public.accept_invitation(text)'::regprocedure)
+     ) = 0 THEN
+    RAISE EXCEPTION 'accept_invitation does not protect pending invitations for existing members';
+  END IF;
+
+  IF position(
+       'UPDATE public.organizations'
+       IN pg_get_functiondef('public.guard_organization_membership_mutation()'::regprocedure)
+     ) = 0 THEN
+    RAISE EXCEPTION 'owner removal guard does not serialize through the organization row';
+  END IF;
+
+  -- Trigger functions are implementation details, not callable RPC endpoints.
+  IF has_function_privilege('anon', 'public.set_updated_at()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.set_updated_at()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.handle_new_user()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.handle_new_user()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.notify_new_member()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.notify_new_member()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.sync_notification_compat_fields()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.sync_notification_compat_fields()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.prevent_api_key_mutation_except_revocation()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.prevent_api_key_mutation_except_revocation()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.guard_organization_membership_mutation()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.guard_organization_membership_mutation()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.complete_profile_on_organization_membership()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.complete_profile_on_organization_membership()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'An untrusted role can directly execute a trigger-only function';
+  END IF;
+END;
+$$;

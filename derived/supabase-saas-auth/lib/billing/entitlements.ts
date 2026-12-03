@@ -35,12 +35,8 @@ export function selectEntitledSubscription(
   return subscriptions
     .filter((subscription) => isSubscriptionEntitled(subscription, now))
     .sort((left, right) => {
-      const leftEnd = left.current_period_end === null
-        ? Number.NEGATIVE_INFINITY
-        : Date.parse(left.current_period_end)
-      const rightEnd = right.current_period_end === null
-        ? Number.NEGATIVE_INFINITY
-        : Date.parse(right.current_period_end)
+      const leftEnd = left.current_period_end === null ? Number.NEGATIVE_INFINITY : Date.parse(left.current_period_end)
+      const rightEnd = right.current_period_end === null ? Number.NEGATIVE_INFINITY : Date.parse(right.current_period_end)
       return rightEnd - leftEnd
     })[0] ?? null
 }

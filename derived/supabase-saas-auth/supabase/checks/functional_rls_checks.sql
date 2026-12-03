@@ -1,267 +1,438 @@
--- Run after replaying the complete timestamped migration chain through migration 024.
--- Raises an exception if a sensitive privilege regresses.
+-- Local integration checks for RLS and protected data paths.
+-- This script seeds temporary Auth users and tenant rows inside one transaction,
+-- switches to the authenticated role, asserts behavior, then rolls everything back.
+-- Run only against a disposable local/test database.
 
-DO $$
+BEGIN;
+
+DO $seed$
 DECLARE
-  v_table_name TEXT;
-  v_rls_enabled BOOLEAN;
+  v_owner UUID := '10000000-0000-0000-0000-000000000001';
+  v_member UUID := '10000000-0000-0000-0000-000000000002';
+  v_other UUID := '20000000-0000-0000-0000-000000000003';
+  v_new_user UUID := '10000000-0000-0000-0000-000000000004';
+  v_invited_user UUID := '10000000-0000-0000-0000-000000000005';
+  v_org UUID := '30000000-0000-0000-0000-000000000001';
+  v_other_org UUID := '30000000-0000-0000-0000-000000000002';
 BEGIN
-  FOREACH v_table_name IN ARRAY ARRAY[
-    'profiles',
-    'organizations',
-    'organization_members',
-    'invitations',
-    'subscriptions',
-    'notifications',
-    'api_keys',
-    'webhooks',
-    'audit_logs',
-    'stripe_webhook_events'
-  ]
-  LOOP
-    SELECT relrowsecurity
-      INTO v_rls_enabled
-      FROM pg_class
-     WHERE oid = to_regclass('public.' || v_table_name);
+  INSERT INTO auth.users (
+    id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  )
+  VALUES
+    (v_owner, 'authenticated', 'authenticated', 'rls-owner@example.test', '', now(),
+     '{"provider":"email","providers":["email"]}', '{"full_name":"RLS Owner"}', now(), now()),
+    (v_member, 'authenticated', 'authenticated', 'rls-member@example.test', '', now(),
+     '{"provider":"email","providers":["email"]}', '{"full_name":"RLS Member"}', now(), now()),
+    (v_other, 'authenticated', 'authenticated', 'rls-other@example.test', '', now(),
+     '{"provider":"email","providers":["email"]}', '{"full_name":"Other Tenant"}', now(), now()),
+    (v_new_user, 'authenticated', 'authenticated', 'rls-onboarding@example.test', '', now(),
+     '{"provider":"email","providers":["email"]}', '{"full_name":"Onboarding User"}', now(), now()),
+    (v_invited_user, 'authenticated', 'authenticated', 'pending-invite@example.test', '', now(),
+     '{"provider":"email","providers":["email"]}', '{"full_name":"Invited User"}', now(), now());
 
-    IF v_rls_enabled IS DISTINCT FROM TRUE THEN
-      RAISE EXCEPTION 'Row Level Security is not enabled on public.%', v_table_name;
+  INSERT INTO public.organizations (id, name, slug)
+  VALUES
+    (v_org, 'RLS Test Org', 'rls-test-org'),
+    (v_other_org, 'Other Test Org', 'other-test-org');
+
+  INSERT INTO public.organization_members (org_id, user_id, role)
+  VALUES
+    (v_org, v_owner, 'owner'),
+    (v_org, v_member, 'member'),
+    (v_other_org, v_other, 'owner');
+
+  INSERT INTO public.invitations (org_id, email, token, role, invited_by, expires_at)
+  VALUES
+    (v_org, 'pending-invite@example.test',
+     'rls-functional-test-invitation-token-00000000000000000000000000000000',
+     'member', v_owner, now() + interval '1 day');
+
+  INSERT INTO public.invitations (org_id, email, token, role, invited_by, expires_at)
+  VALUES
+    (v_org, 'rls-owner@example.test',
+     'rls-existing-member-invitation-token-00000000000000000000000000000000',
+     'admin', v_owner, now() + interval '1 day'),
+    (v_org, 'expired-invite@example.test',
+     'rls-expired-invitation-token-00000000000000000000000000000000',
+     'member', v_owner, now() - interval '1 day');
+
+  INSERT INTO public.webhooks (org_id, url, secret, events)
+  VALUES
+    (v_org, 'https://example.test/webhook',
+     'rls-functional-test-webhook-secret', ARRAY['member.joined']);
+
+END;
+$seed$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
+SELECT set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","aud":"authenticated"}',
+  true
+);
+
+DO $assertions$
+DECLARE
+  v_count INTEGER;
+  v_rows INTEGER;
+  v_created_org_id UUID;
+  v_created_role TEXT;
+  v_onboarding_completed BOOLEAN;
+  v_forbidden BOOLEAN := FALSE;
+BEGIN
+  SELECT count(*) INTO v_count FROM public.organizations;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Tenant isolation failed: expected 1 visible organization, found %', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+    FROM public.organization_members;
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'Tenant isolation failed: expected 2 visible memberships, found %', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+    FROM public.profiles
+   WHERE id = '10000000-0000-0000-0000-000000000002';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Same-organization profile read failed';
+  END IF;
+
+  SELECT count(*) INTO v_count
+    FROM public.profiles
+   WHERE id = '20000000-0000-0000-0000-000000000003';
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Cross-tenant profile data is visible';
+  END IF;
+
+  UPDATE public.profiles
+     SET full_name = 'RLS Owner Updated'
+   WHERE id = auth.uid();
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'User could not update their own profile display name';
+  END IF;
+
+  BEGIN
+    UPDATE public.profiles
+       SET onboarding_completed = FALSE
+     WHERE id = auth.uid();
+    RAISE EXCEPTION 'Authenticated user unexpectedly changed onboarding state';
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_forbidden := TRUE;
+  END;
+  IF NOT v_forbidden THEN
+    RAISE EXCEPTION 'Onboarding state write guard did not reject the update';
+  END IF;
+
+  v_forbidden := FALSE;
+  BEGIN
+    PERFORM token FROM public.invitations;
+    RAISE EXCEPTION 'Authenticated user unexpectedly read invitation bearer tokens';
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_forbidden := TRUE;
+  END;
+  IF NOT v_forbidden THEN
+    RAISE EXCEPTION 'Invitation token protection did not reject the read';
+  END IF;
+
+  v_forbidden := FALSE;
+  BEGIN
+    PERFORM secret FROM public.webhooks;
+    RAISE EXCEPTION 'Authenticated user unexpectedly read webhook signing secrets';
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_forbidden := TRUE;
+  END;
+  IF NOT v_forbidden THEN
+    RAISE EXCEPTION 'Webhook secret protection did not reject the read';
+  END IF;
+
+  v_forbidden := FALSE;
+  BEGIN
+    PERFORM key_hash FROM public.api_keys;
+    RAISE EXCEPTION 'Authenticated user unexpectedly read API key digests';
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_forbidden := TRUE;
+  END;
+  IF NOT v_forbidden THEN
+    RAISE EXCEPTION 'API key digest protection did not reject the read';
+  END IF;
+
+  DECLARE
+    v_invitation_result JSONB;
+    v_invitation_pending BOOLEAN;
+  BEGIN
+    v_invitation_result := public.accept_invitation(
+      'rls-existing-member-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'error' <> 'already_member' THEN
+      RAISE EXCEPTION 'Existing organization member should receive already_member, got %', v_invitation_result;
     END IF;
-  END LOOP;
 
-  IF to_regprocedure('private.user_org_ids()') IS NULL
-     OR to_regprocedure('private.user_org_role(uuid)') IS NULL THEN
-    RAISE EXCEPTION 'Private tenant RLS helper functions are missing';
-  END IF;
+    SELECT accepted_at IS NULL
+      INTO v_invitation_pending
+      FROM public.invitations
+     WHERE email = 'rls-owner@example.test'
+       AND org_id = '30000000-0000-0000-0000-000000000001';
 
-  IF NOT has_schema_privilege('authenticated', 'private', 'USAGE')
-     OR NOT has_function_privilege('authenticated', 'private.user_org_ids()', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'private.user_org_role(uuid)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'authenticated role cannot execute the private tenant RLS helpers';
-  END IF;
+    IF v_invitation_pending IS DISTINCT FROM TRUE THEN
+      RAISE EXCEPTION 'Duplicate acceptance consumed the pending invitation';
+    END IF;
 
-  IF has_schema_privilege('authenticated', 'private', 'CREATE')
-     OR has_schema_privilege('anon', 'private', 'CREATE') THEN
-    RAISE EXCEPTION 'browser-facing roles can create objects in the private helper schema';
-  END IF;
+    v_invitation_result := public.accept_invitation(
+      'rls-functional-test-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'error' <> 'invitation_email_mismatch' THEN
+      RAISE EXCEPTION 'An invitation addressed to another email must be rejected, got %', v_invitation_result;
+    END IF;
 
-  IF EXISTS (
-    SELECT 1
-      FROM pg_policy p
-     WHERE pg_get_expr(p.polqual, p.polrelid) LIKE '%auth.user_org_%'
-        OR pg_get_expr(p.polwithcheck, p.polrelid) LIKE '%auth.user_org_%'
-  ) THEN
-    RAISE EXCEPTION 'An RLS policy still references a helper function in the protected auth schema';
-  END IF;
+    v_invitation_result := public.accept_invitation(
+      'rls-expired-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'error' <> 'invitation_expired' THEN
+      RAISE EXCEPTION 'An expired invitation must be rejected, got %', v_invitation_result;
+    END IF;
+  END;
 
-  IF has_column_privilege('authenticated', 'public.invitations', 'token', 'SELECT') THEN
-    RAISE EXCEPTION 'authenticated role can read public.invitations.token';
-  END IF;
-
-  IF has_column_privilege('anon', 'public.invitations', 'token', 'SELECT') THEN
-    RAISE EXCEPTION 'anon role can read public.invitations.token';
-  END IF;
-
-  IF NOT has_column_privilege('authenticated', 'public.invitations', 'id', 'SELECT') THEN
-    RAISE EXCEPTION 'authenticated role lost SELECT access to public.invitations.id';
-  END IF;
-  
-  IF has_column_privilege('authenticated', 'public.invitations', 'token', 'UPDATE')
-     OR has_column_privilege('authenticated', 'public.invitations', 'accepted_at', 'UPDATE') THEN
-    RAISE EXCEPTION 'authenticated role can mutate protected invitation fields';
+  UPDATE public.notifications
+     SET read = TRUE
+   WHERE user_id = auth.uid()
+     AND read = FALSE;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows < 1 THEN
+    RAISE EXCEPTION 'The notification read acknowledgement flow did not update a row';
   END IF;
 
-  IF NOT has_column_privilege('authenticated', 'public.invitations', 'role', 'UPDATE') THEN
-    RAISE EXCEPTION 'authenticated role cannot update a pending invitation role';
+  v_forbidden := FALSE;
+  BEGIN
+    UPDATE public.notifications
+       SET title = 'User attempted to modify system content'
+     WHERE user_id = auth.uid();
+    RAISE EXCEPTION 'Authenticated user unexpectedly edited notification content';
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_forbidden := TRUE;
+  END;
+  IF NOT v_forbidden THEN
+    RAISE EXCEPTION 'Notification content write guard did not reject the update';
   END IF;
 
-  IF has_column_privilege('authenticated', 'public.invitations', 'token', 'INSERT')
-     OR has_column_privilege('authenticated', 'public.invitations', 'accepted_at', 'INSERT') THEN
-    RAISE EXCEPTION 'authenticated role can set database-controlled invitation fields';
+  v_forbidden := FALSE;
+  BEGIN
+    UPDATE public.organization_members
+       SET user_id = '20000000-0000-0000-0000-000000000003'
+     WHERE org_id = '30000000-0000-0000-0000-000000000001'
+       AND user_id = '10000000-0000-0000-0000-000000000002';
+    RAISE EXCEPTION 'Organization owner unexpectedly changed membership identity';
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_forbidden := TRUE;
+  END;
+  IF NOT v_forbidden THEN
+    RAISE EXCEPTION 'Membership identity guard did not reject the update';
   END IF;
 
-  IF NOT has_column_privilege('authenticated', 'public.invitations', 'org_id', 'INSERT') THEN
-    RAISE EXCEPTION 'authenticated role cannot create an invitation for an authorized organization';
+  v_forbidden := FALSE;
+  BEGIN
+    DELETE FROM public.organization_members
+     WHERE org_id = '30000000-0000-0000-0000-000000000001'
+       AND user_id = auth.uid();
+    RAISE EXCEPTION 'The last organization owner was unexpectedly removable';
+  EXCEPTION
+    WHEN check_violation THEN
+      v_forbidden := TRUE;
+  END;
+  IF NOT v_forbidden THEN
+    RAISE EXCEPTION 'Last-owner protection did not reject the deletion';
   END IF;
 
-  IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'UPDATE')
-     OR has_column_privilege('authenticated', 'public.api_keys', 'org_id', 'UPDATE')
-     OR has_column_privilege('authenticated', 'public.api_keys', 'user_id', 'UPDATE') THEN
-    RAISE EXCEPTION 'authenticated role can rewrite protected API key fields';
+  -- Accept the valid invitation with the matching authenticated email.
+  PERFORM set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"10000000-0000-0000-0000-000000000005","role":"authenticated","aud":"authenticated"}',
+    true
+  );
+
+  DECLARE
+    v_invitation_result JSONB;
+  BEGIN
+    v_invitation_result := public.accept_invitation(
+      'rls-functional-test-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'org_id' <> '30000000-0000-0000-0000-000000000001' THEN
+      RAISE EXCEPTION 'A valid invitation was not accepted, got %', v_invitation_result;
+    END IF;
+
+    SELECT count(*) INTO v_count
+      FROM public.organization_members
+     WHERE org_id = '30000000-0000-0000-0000-000000000001'
+       AND user_id = auth.uid();
+    IF v_count <> 1 THEN
+      RAISE EXCEPTION 'Successful invitation acceptance did not create exactly one membership';
+    END IF;
+
+    SELECT onboarding_completed INTO v_onboarding_completed
+      FROM public.profiles
+     WHERE id = auth.uid();
+    IF v_onboarding_completed IS DISTINCT FROM TRUE THEN
+      RAISE EXCEPTION 'Invitation acceptance did not complete profile onboarding';
+    END IF;
+
+    v_invitation_result := public.accept_invitation(
+      'rls-functional-test-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'error' <> 'invitation_already_used' THEN
+      RAISE EXCEPTION 'A previously accepted token must not be reusable, got %', v_invitation_result;
+    END IF;
+  END;
+
+  -- Switch identity before checking the new user's profile. The profiles RLS
+  -- policy correctly prevents the original owner from reading another user's row.
+  PERFORM set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"10000000-0000-0000-0000-000000000004","role":"authenticated","aud":"authenticated"}',
+    true
+  );
+
+  -- A newly inserted auth.users row must create its companion profile.
+  SELECT count(*) INTO v_count
+    FROM public.profiles
+   WHERE id = auth.uid();
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'The auth.users insert trigger did not create the new user profile';
   END IF;
 
-  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'revoked_at', 'UPDATE') THEN
-    RAISE EXCEPTION 'authenticated role cannot revoke an API key';
+  -- Exercise atomic first-workspace creation using the new user's identity.
+  SELECT onboarding_completed INTO v_onboarding_completed
+    FROM public.profiles
+   WHERE id = auth.uid();
+  IF v_onboarding_completed IS DISTINCT FROM FALSE THEN
+    RAISE EXCEPTION 'A new profile should remain incomplete before workspace creation';
   END IF;
 
-  IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'SELECT')
-     OR has_column_privilege('anon', 'public.api_keys', 'key_hash', 'SELECT')
-     OR has_table_privilege('authenticated', 'public.api_keys', 'SELECT')
-     OR has_table_privilege('anon', 'public.api_keys', 'SELECT') THEN
-    RAISE EXCEPTION 'browser-facing roles can read stored API key digests';
+  SELECT public.create_organization('New User Workspace', 'new-user-workspace')
+    INTO v_created_org_id;
+
+  SELECT role INTO v_created_role
+    FROM public.organization_members
+   WHERE org_id = v_created_org_id
+     AND user_id = auth.uid();
+  IF v_created_role IS DISTINCT FROM 'owner' THEN
+    RAISE EXCEPTION 'Atomic workspace creation did not create the first owner membership';
   END IF;
 
-  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'key_prefix', 'SELECT')
-     OR NOT has_column_privilege('authenticated', 'public.api_keys', 'name', 'SELECT') THEN
-    RAISE EXCEPTION 'authenticated role lost safe API key metadata read access';
+  SELECT onboarding_completed INTO v_onboarding_completed
+    FROM public.profiles
+   WHERE id = auth.uid();
+  IF v_onboarding_completed IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'Workspace membership did not complete profile onboarding';
   END IF;
 
-  IF has_table_privilege('authenticated', 'public.api_keys', 'DELETE') THEN
-    RAISE EXCEPTION 'authenticated role can hard-delete API key records instead of revoking them';
-  END IF;
+  -- A uniqueness failure after profile setup must roll back the organization
+  -- and membership writes from the same create_organization RPC transaction.
+  SELECT count(*) INTO v_count FROM public.organizations;
+  SELECT count(*) INTO v_rows FROM public.organization_members;
+  BEGIN
+    PERFORM public.create_organization('Should Roll Back', 'rls-test-org');
+    RAISE EXCEPTION 'Duplicate organization slug unexpectedly succeeded';
+  EXCEPTION
+    WHEN unique_violation THEN
+      NULL;
+  END;
 
-  IF NOT EXISTS (
-    SELECT 1
-      FROM pg_trigger
-     WHERE tgname = 'tr_api_keys_revoke_only'
-       AND tgrelid = 'public.api_keys'::regclass
-       AND NOT tgisinternal
-  ) THEN
-    RAISE EXCEPTION 'API key immutability/revocation trigger is missing';
-  END IF;
-
-  IF has_column_privilege('authenticated', 'public.profiles', 'onboarding_completed', 'UPDATE')
-     OR has_column_privilege('authenticated', 'public.profiles', 'email', 'UPDATE')
-     OR has_column_privilege('authenticated', 'public.profiles', 'id', 'UPDATE') THEN
-    RAISE EXCEPTION 'authenticated role can mutate protected profile fields';
-  END IF;
-  
-  IF has_column_privilege('authenticated', 'public.profiles', 'id', 'INSERT')
-     OR has_table_privilege('authenticated', 'public.profiles', 'DELETE') THEN
-    RAISE EXCEPTION 'authenticated role can directly create or delete profile rows';
-  END IF;
-
-  IF has_column_privilege('authenticated', 'public.notifications', 'title', 'UPDATE')
-     OR has_column_privilege('authenticated', 'public.notifications', 'message', 'UPDATE')
-     OR has_column_privilege('authenticated', 'public.notifications', 'data', 'UPDATE')
-     OR has_table_privilege('authenticated', 'public.notifications', 'INSERT')
-     OR has_table_privilege('authenticated', 'public.notifications', 'DELETE') THEN
-    RAISE EXCEPTION 'authenticated role can modify notification content or create/delete notifications';
-  END IF;
-
-  IF NOT has_column_privilege('authenticated', 'public.notifications', 'read', 'UPDATE') THEN
-    RAISE EXCEPTION 'authenticated role cannot mark its notifications as read';
-  END IF;
-
-  IF has_function_privilege('anon', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'untrusted roles can execute the audit insertion function';
-  END IF;
-
-  IF NOT has_function_privilege('service_role', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'service_role cannot execute the audit insertion function';
-  END IF;
-
-  IF has_table_privilege('anon', 'public.stripe_webhook_events', 'SELECT')
-     OR has_table_privilege('anon', 'public.stripe_webhook_events', 'INSERT')
-     OR has_table_privilege('anon', 'public.stripe_webhook_events', 'UPDATE')
-     OR has_table_privilege('authenticated', 'public.stripe_webhook_events', 'SELECT')
-     OR has_table_privilege('authenticated', 'public.stripe_webhook_events', 'INSERT')
-     OR has_table_privilege('authenticated', 'public.stripe_webhook_events', 'UPDATE') THEN
-    RAISE EXCEPTION 'Browser-facing roles can access the Stripe webhook event ledger';
-  END IF;
-
-  IF NOT has_table_privilege('service_role', 'public.stripe_webhook_events', 'SELECT')
-     OR NOT has_table_privilege('service_role', 'public.stripe_webhook_events', 'INSERT')
-     OR NOT has_table_privilege('service_role', 'public.stripe_webhook_events', 'UPDATE') THEN
-    RAISE EXCEPTION 'service_role lost access to the Stripe webhook event ledger';
-  END IF;
-
-  IF has_function_privilege('anon', 'public.claim_stripe_webhook_event(text,text,uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.claim_stripe_webhook_event(text,text,uuid)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.complete_stripe_webhook_event(text,uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.complete_stripe_webhook_event(text,uuid)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.fail_stripe_webhook_event(text,uuid,text)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.fail_stripe_webhook_event(text,uuid,text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'Browser-facing roles can execute a Stripe webhook event ledger function';
-  END IF;
-
-  IF NOT has_function_privilege('service_role', 'public.claim_stripe_webhook_event(text,text,uuid)', 'EXECUTE')
-     OR NOT has_function_privilege('service_role', 'public.complete_stripe_webhook_event(text,uuid)', 'EXECUTE')
-     OR NOT has_function_privilege('service_role', 'public.fail_stripe_webhook_event(text,uuid,text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'service_role cannot execute the Stripe webhook event ledger functions';
-  END IF;
-
-  IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
-    RAISE EXCEPTION 'authenticated role cannot update its profile display name';
-  END IF;
-
-  IF has_column_privilege('authenticated', 'public.webhooks', 'secret', 'SELECT') THEN
-    RAISE EXCEPTION 'authenticated role can read public.webhooks.secret';
-  END IF;
-
-  IF has_column_privilege('anon', 'public.webhooks', 'secret', 'SELECT') THEN
-    RAISE EXCEPTION 'anon role can read public.webhooks.secret';
-  END IF;
-
-  IF NOT has_column_privilege('authenticated', 'public.webhooks', 'url', 'SELECT') THEN
-    RAISE EXCEPTION 'authenticated role lost SELECT access to public.webhooks.url';
-  END IF;
-
-  IF has_column_privilege('authenticated', 'public.organizations', 'plan', 'UPDATE') THEN
-    RAISE EXCEPTION 'authenticated role can update the billing-controlled organizations.plan column';
-  END IF;
-
-  IF NOT has_column_privilege('authenticated', 'public.organizations', 'name', 'UPDATE') THEN
-    RAISE EXCEPTION 'authenticated role lost UPDATE access to organizations.name';
-  END IF;
-
-  IF has_function_privilege('anon', 'public.accept_invitation(text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'anon role can execute public.accept_invitation(text)';
-  END IF;
-
-  IF NOT has_function_privilege('authenticated', 'public.accept_invitation(text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'authenticated role cannot execute public.accept_invitation(text)';
-  END IF;
-
-  IF has_function_privilege('anon', 'public.create_organization(text,text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'anon role can execute public.create_organization(text,text)';
-  END IF;
-
-  IF NOT has_function_privilege('authenticated', 'public.create_organization(text,text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'authenticated role cannot execute public.create_organization(text,text)';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1
-      FROM pg_trigger
-     WHERE tgname = 'tr_complete_profile_on_organization_membership'
-       AND tgrelid = 'public.organization_members'::regclass
-       AND NOT tgisinternal
-  ) THEN
-    RAISE EXCEPTION 'organization membership onboarding completion trigger is missing';
-  END IF;
-
-  IF position(
-       'already_member'
-       IN pg_get_functiondef('public.accept_invitation(text)'::regprocedure)
-     ) = 0 THEN
-    RAISE EXCEPTION 'accept_invitation does not protect pending invitations for existing members';
-  END IF;
-
-  IF position(
-       'UPDATE public.organizations'
-       IN pg_get_functiondef('public.guard_organization_membership_mutation()'::regprocedure)
-     ) = 0 THEN
-    RAISE EXCEPTION 'owner removal guard does not serialize through the organization row';
-  END IF;
-
-  -- Trigger functions are implementation details, not callable RPC endpoints.
-  IF has_function_privilege('anon', 'public.set_updated_at()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.set_updated_at()', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.handle_new_user()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.handle_new_user()', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.notify_new_member()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.notify_new_member()', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.sync_notification_compat_fields()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.sync_notification_compat_fields()', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.prevent_api_key_mutation_except_revocation()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.prevent_api_key_mutation_except_revocation()', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.guard_organization_membership_mutation()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.guard_organization_membership_mutation()', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.complete_profile_on_organization_membership()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.complete_profile_on_organization_membership()', 'EXECUTE') THEN
-    RAISE EXCEPTION 'An untrusted role can directly execute a trigger-only function';
+  IF (SELECT count(*) FROM public.organizations) <> v_count
+     OR (SELECT count(*) FROM public.organization_members) <> v_rows
+     OR EXISTS (
+       SELECT 1 FROM public.organizations
+        WHERE slug = 'should-roll-back'
+     ) THEN
+    RAISE EXCEPTION 'Failed workspace creation left partial organization or membership data';
   END IF;
 END;
-$$;
+$assertions$;
+
+-- The Stripe event ledger is only callable by service_role and serializes
+-- duplicate deliveries, failed retries, and abandoned processing leases.
+RESET ROLE;
+SET LOCAL ROLE service_role;
+
+DO $stripe_event_assertions$
+DECLARE
+  v_claim_status TEXT;
+  v_completed BOOLEAN;
+  v_failed BOOLEAN;
+  v_attempt_count INTEGER;
+  v_first_lease UUID;
+  v_retry_lease UUID;
+  v_stale_lease UUID;
+  v_reclaimed_lease UUID;
+BEGIN
+  v_first_lease := gen_random_uuid();
+  v_claim_status := public.claim_stripe_webhook_event('evt-functional-processed-0001','invoice.payment_succeeded',v_first_lease);
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'First Stripe delivery was not claimed'; END IF;
+
+  v_claim_status := public.claim_stripe_webhook_event('evt-functional-processed-0001','invoice.payment_succeeded',gen_random_uuid());
+  IF v_claim_status IS DISTINCT FROM 'in_progress' THEN RAISE EXCEPTION 'Duplicate active Stripe event was not rejected'; END IF;
+
+  v_claim_status := public.claim_stripe_webhook_event('evt-functional-processed-0001','invoice.payment_failed',gen_random_uuid());
+  IF v_claim_status IS DISTINCT FROM 'conflict' THEN RAISE EXCEPTION 'Stripe event ID/type conflict was not rejected'; END IF;
+
+  v_completed := public.complete_stripe_webhook_event('evt-functional-processed-0001',gen_random_uuid());
+  IF v_completed IS DISTINCT FROM FALSE THEN RAISE EXCEPTION 'Foreign lease completed event'; END IF;
+
+  v_completed := public.complete_stripe_webhook_event('evt-functional-processed-0001',v_first_lease);
+  IF v_completed IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'Current Stripe lease could not complete event'; END IF;
+
+  v_claim_status := public.claim_stripe_webhook_event('evt-functional-processed-0001','invoice.payment_succeeded',gen_random_uuid());
+  IF v_claim_status IS DISTINCT FROM 'processed' THEN RAISE EXCEPTION 'Processed Stripe event was claimed again'; END IF;
+
+  v_retry_lease := gen_random_uuid();
+  v_claim_status := public.claim_stripe_webhook_event('evt-functional-retry-0001','invoice.payment_failed',v_retry_lease);
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'First retryable event was not claimed'; END IF;
+
+  v_failed := public.fail_stripe_webhook_event('evt-functional-retry-0001',v_retry_lease,'Synthetic transient failure');
+  IF v_failed IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'Current lease could not mark retryable failure'; END IF;
+
+  v_first_lease := v_retry_lease;
+  v_retry_lease := gen_random_uuid();
+  v_claim_status := public.claim_stripe_webhook_event('evt-functional-retry-0001','invoice.payment_failed',v_retry_lease);
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'Failed event was not eligible for retry'; END IF;
+
+  SELECT attempt_count INTO v_attempt_count FROM public.stripe_webhook_events WHERE event_id = 'evt-functional-retry-0001';
+  IF v_attempt_count <> 2 THEN RAISE EXCEPTION 'Stripe retry attempt counter is incorrect: %', v_attempt_count; END IF;
+
+  v_completed := public.complete_stripe_webhook_event('evt-functional-retry-0001',v_first_lease);
+  IF v_completed IS DISTINCT FROM FALSE THEN RAISE EXCEPTION 'Superseded retry lease completed event'; END IF;
+
+  v_completed := public.complete_stripe_webhook_event('evt-functional-retry-0001',v_retry_lease);
+  IF v_completed IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'Current retry lease could not complete event'; END IF;
+
+  v_stale_lease := gen_random_uuid();
+  v_claim_status := public.claim_stripe_webhook_event('evt-functional-stale-0001','customer.subscription.updated',v_stale_lease);
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'Initial stale-lease event was not claimed'; END IF;
+
+  UPDATE public.stripe_webhook_events SET locked_at = now() - interval '16 minutes' WHERE event_id = 'evt-functional-stale-0001';
+
+  v_reclaimed_lease := gen_random_uuid();
+  v_claim_status := public.claim_stripe_webhook_event('evt-functional-stale-0001','customer.subscription.updated',v_reclaimed_lease);
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'Expired Stripe lease was not reclaimed'; END IF;
+  IF v_stale_lease = v_reclaimed_lease THEN RAISE EXCEPTION 'Reclaimed delivery did not receive a fresh lease token'; END IF;
+
+  v_completed := public.complete_stripe_webhook_event('evt-functional-stale-0001',v_stale_lease);
+  IF v_completed IS DISTINCT FROM FALSE THEN RAISE EXCEPTION 'Old lease completed a reclaimed event'; END IF;
+
+  v_completed := public.complete_stripe_webhook_event('evt-functional-stale-0001',v_reclaimed_lease);
+  IF v_completed IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'Current reclaimed lease could not complete event'; END IF;
+END;
+$stripe_event_assertions$;
+
+RESET ROLE;
+ROLLBACK;
