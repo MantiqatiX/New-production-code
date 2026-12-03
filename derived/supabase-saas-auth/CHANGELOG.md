@@ -9,9 +9,10 @@ Format: [version] — date — description
 ## [Unreleased] — 2026-12-03
 
 ### Framework baseline refresh
+- Upgrade the Supabase CLI to 3.5.0 to remove the legacy CLI dependency tree.
 - Upgrade to Next.js 16.5.0 and React/React DOM 19.3.1.
 - Move the request/session entrypoint from the deprecated `middleware.ts` convention to Next.js 16 `proxy.ts`.
-- Upgrade React Email to 6.11.17 and use its unified component exports.
+- Upgrade React Email to 6.11.18 and use its unified component exports.
 - Move CI to the supported Node.js 24 LTS line and update Node/React type packages.
 
 ### Dependency security and tooling
