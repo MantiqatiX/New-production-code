@@ -254,8 +254,16 @@ All listed changes are draft/unmerged work. No live Supabase database or product
    - Pending: production secrets/configuration, remote Supabase settings review, dependency/CodeQL/secret findings, deployment smoke test, and product-specific Terms of Service and Privacy Policy review.
 
 ### Execution order
-- First implement and locally test checkout concurrency protection and API abuse controls.
-- Then run isolated remote Supabase Auth and Stripe test-mode acceptance tests when the project credentials and test environment are available.
+- Checkout concurrency protection is implemented; verify the complete CI run before marking it passed.
+- Next implement and test distributed API rate limits and per-key scopes, then run isolated remote Supabase Auth and Stripe test-mode acceptance tests when the project credentials and test environment are available.
 - Finish outbound webhook delivery and production/legal release checks before changing the production-certification state.
 - Keep this PR Draft; do not merge or deploy based only on local CI success.
 
+
+
+### P0 implementation progress — durable Checkout reservations
+- Added migration `20261203002700_checkout_attempt_idempotency.sql` and service-role-only RPCs `claim_checkout_attempt` / `complete_checkout_attempt`.
+- Updated `POST /api/billing/create-checkout` to reserve an attempt before calling Stripe and pass the durable idempotency key to Stripe.
+- Repeated requests return the same active Checkout URL; simultaneous requests receive HTTP 409 while the first request is creating the Session; requests for a different plan cannot overwrite an active attempt.
+- If a request crashes after Stripe created a Session, the lease can be reclaimed after three minutes without changing the idempotency key.
+- Unit tests, rollback-only SQL functional checks, SQL privilege assertions, and a two-session concurrency harness have been added. CI evidence is pending for this new commit set.
