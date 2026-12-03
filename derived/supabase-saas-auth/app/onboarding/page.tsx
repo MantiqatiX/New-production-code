@@ -180,7 +180,7 @@ export default function OnboardingPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              <h2 className="text-xl font-semibold text-gray-900">You're all set!</h2>
+              <h2 className="text-xl font-semibold text-gray-900">You&apos;re all set!</h2>
               <p className="mt-2 text-sm text-gray-500">Taking you to your dashboard...</p>
             </div>
           )}
