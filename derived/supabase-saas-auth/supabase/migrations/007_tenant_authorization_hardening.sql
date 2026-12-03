@@ -8,11 +8,11 @@ LANGUAGE SQL
 SECURITY DEFINER
 STABLE
 SET search_path = ''
-AS $$
+AS $p1$
   SELECT om.org_id
   FROM public.organization_members AS om
   WHERE om.user_id = auth.uid()
-$$;
+$p1$;
 
 CREATE OR REPLACE FUNCTION private.user_org_role(check_org_id UUID)
 RETURNS TEXT
@@ -20,12 +20,12 @@ LANGUAGE SQL
 SECURITY DEFINER
 STABLE
 SET search_path = ''
-AS $$
+AS $p1$
   SELECT om.role
   FROM public.organization_members AS om
   WHERE om.org_id = check_org_id
     AND om.user_id = auth.uid()
-$$;
+$p1$;
 
 REVOKE ALL ON FUNCTION private.user_org_ids() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION private.user_org_role(UUID) FROM PUBLIC, anon;
@@ -38,7 +38,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $p1$
 BEGIN
   INSERT INTO public.profiles (id, email, full_name, avatar_url)
   VALUES (
@@ -49,7 +49,7 @@ BEGIN
   );
   RETURN NEW;
 END;
-$$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
 
@@ -58,7 +58,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $p1$
 DECLARE
   v_member_name TEXT;
   v_org_name TEXT;
@@ -96,7 +96,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.notify_new_member() FROM PUBLIC, anon, authenticated;
 
@@ -106,7 +106,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
-AS $$
+AS $p1$
 DECLARE
   v_actor_role TEXT;
   v_org_id UUID;
@@ -197,7 +197,7 @@ BEGIN
     RETURN OLD;
   END IF;
 END;
-$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.guard_organization_member_changes() FROM PUBLIC, anon, authenticated;
 
@@ -211,7 +211,7 @@ CREATE TRIGGER tr_guard_organization_member_changes
 
 -- Invitations may only grant admin/member/viewer. An admin may invite members/viewers;
 -- only an owner may invite another admin. Accepted state is changed by the trusted RPC.
-DO $$
+DO $p1$
 BEGIN
   IF NOT EXISTS (
     SELECT 1
@@ -224,14 +224,14 @@ BEGIN
       CHECK (role IN ('admin', 'member', 'viewer')) NOT VALID;
   END IF;
 END;
-$$;
+$p1$;
 
 CREATE OR REPLACE FUNCTION public.guard_invitation_changes()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
-AS $$
+AS $p1$
 DECLARE
   v_actor_role TEXT;
   v_org_id UUID;
@@ -270,7 +270,7 @@ BEGIN
     RETURN OLD;
   END IF;
 END;
-$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.guard_invitation_changes() FROM PUBLIC, anon, authenticated;
 
@@ -311,7 +311,7 @@ RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $p1$
 DECLARE
   v_id UUID;
 BEGIN
@@ -324,7 +324,7 @@ BEGIN
   RETURNING id INTO v_id;
   RETURN v_id;
 END;
-$$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.log_audit_event(UUID, UUID, TEXT, TEXT, TEXT, JSONB)
   FROM PUBLIC, anon, authenticated;
