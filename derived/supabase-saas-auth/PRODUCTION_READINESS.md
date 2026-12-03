@@ -221,11 +221,11 @@ All listed changes are draft/unmerged work. No live Supabase database or product
 
 ## P0 execution queue — December 3, 2026
 
-### Latest branch verification
-- Current framework-upgrade PR: [#13](https://github.com/MantiqatiX/New-production-code/pull/13), head `640d2cd5e6480c87d6bd91d6f4aab10e228f4610`.
-- [CI run 355](https://github.com/MantiqatiX/New-production-code/actions/runs/47202756953) completed successfully on the current head. Both the database job and the application quality job passed.
-- The application quality job includes local migration replay, generated database types, ESLint, TypeScript, unit tests, production build, and a clean package extraction/install/database/build check.
-- The database job replays the committed migrations and runs both SQL regression suites plus the owner-removal concurrency harness.
+### Last verified framework baseline (not the current P0 code)
+- Framework-upgrade PR: [#13](https://github.com/MantiqatiX/New-production-code/pull/13).
+- [CI run 355](https://github.com/MantiqatiX/New-production-code/actions/runs/47202756953) passed on baseline commit `640d2cd5e6480c87d6bd91d6f4aab10e228f4610`: both database and application quality jobs were green.
+- [CI run 357](https://github.com/MantiqatiX/New-production-code/actions/runs/47209208323) also passed, but it verified the documentation-only follow-up at commit `5375d77766177074323856f45297e40dcfae50d8`, before the checkout-concurrency implementation was added.
+- Run 355/357 therefore do **not** validate migration 027 or the later Checkout route/tests. Current P0 code changes still need their own successful CI evidence.
 - PR #13 remains Draft and unmerged. Green local CI is not production certification.
 
 ### P0 — must close before accepting production customers
@@ -266,4 +266,4 @@ All listed changes are draft/unmerged work. No live Supabase database or product
 - Updated `POST /api/billing/create-checkout` to reserve an attempt before calling Stripe and pass the durable idempotency key to Stripe.
 - Repeated requests return the same active Checkout URL; simultaneous requests receive HTTP 409 while the first request is creating the Session; requests for a different plan cannot overwrite an active attempt.
 - If a request crashes after Stripe created a Session, the lease can be reclaimed after three minutes without changing the idempotency key.
-- Unit tests, rollback-only SQL functional checks, SQL privilege assertions, and a two-session concurrency harness have been added. CI evidence is pending for this new commit set.
+- Unit tests, rollback-only SQL functional checks, SQL privilege assertions, and a two-session concurrency harness have been added. The current branch has no reported status checks for these newer commits yet; validation remains pending.
