@@ -88,7 +88,7 @@ Priority: **P1 / reuse**
 
 | Work package | Status | Evidence |
 |---|---|---|
-| P1.1 Supabase derived implementation | In progress | Migrations 001–013 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, protect notifications, serialize workspace creation and last-owner changes, restrict organization plan writes, and isolate API-key verifiers and webhook secrets from browser roles. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests; latest result is pending. |
+| P1.1 Supabase derived implementation | In progress | Migrations 001–013 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, protect notifications, serialize workspace creation and last-owner changes, restrict organization plan writes, and isolate API-key verifiers and webhook secrets from browser roles. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests, including a real concurrent workspace-bootstrap race test; latest result is pending. |
 | P1.2 Mkdirs derived implementation | Not started in this phase | Known blockers catalogued; remediation not yet verified |
 | P1.3 Mercur isolated validation | Not started in this phase | Upstream CI evidence only; destination runtime validation pending |
 | P1.4 Generic capability packs | Not started in this phase | Existing guides are not complete runnable modules |
@@ -113,12 +113,12 @@ Priority: **P1 / reuse**
 - Extended P1 SQL regression coverage to prove that an authenticated owner can update the organization name but cannot update the subscription plan.
 - These are code changes awaiting the fresh disposable database and application CI run. Do not mark the P1 security gate passed until GitHub Actions succeeds on the current head.
 
-## Credential access boundaries — 2026-12-04
+## Credential access boundaries — 2026-12-03
 
 - Migration 011 serializes initial workspace creation by locking the authenticated user's canonical `auth.users` row before checking memberships and inserting the first organization/owner membership.
 - Migration 012 removes browser access to `public.webhooks`, revokes all direct privileges from `PUBLIC`, `anon`, and `authenticated`, and reserves webhook endpoint/secret CRUD for `service_role`.
 - Migration 013 exposes only safe API-key metadata to authenticated users, keeps `key_hash` inaccessible to browser roles, removes client-side key creation grants, and permits only one-way `revoked_at` updates. The existing API route creates keys through `createAdminClient()`.
-- P1 regression coverage now checks API-key verifier grants, safe metadata/revocation grants, webhook browser denial and service-role access, and workspace-bootstrap serialization.
+- P1 regression coverage now checks API-key verifier grants, browser-side insert denial, safe metadata/revocation grants, webhook browser denial and service-role access, and workspace-bootstrap serialization.
 - The original webhook-table comment calls for application-layer encryption. No encryption/decryption implementation or KMS/key-management evidence has yet been verified; encryption at rest and secret rotation remain P1.1 verification requirements.
 - These migrations and regression updates still require a fresh successful disposable-database CI run on the latest PR head. They have not been run against a live Supabase project.
 
