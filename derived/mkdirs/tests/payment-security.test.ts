@@ -147,4 +147,8 @@ test("rejects payment attempts for an already-paid item", () => {
   const alreadyPaid = validInput();
   alreadyPaid.item.paid = true;
   assert.equal(validateMkdirsCheckoutPayment(alreadyPaid).ok, false);
+  assert.equal(
+    validateMkdirsCheckoutPayment({ ...alreadyPaid, allowAlreadyPaid: true }).ok,
+    true,
+  );
 });
