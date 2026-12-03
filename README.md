@@ -17,7 +17,7 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 ## Repository map
 
 - `docs/` — architecture, deployment, data protection, incident response, backup/restore, release and readiness guidance.
-- `templates/` — starter code and guidance for static sites, React/Vite, Next.js, APIs, Supabase, authentication, webhooks, workers and containers.
+- `templates/` — runnable static-site, React/Vite, Next.js, Node.js API and Python API starters, plus Supabase SQL examples and capability guides for authentication, webhooks, workers and containers.
 - `.github/workflows/` — baseline CI, dependency review, CodeQL and OpenSSF Scorecard.
 - `.github/ISSUE_TEMPLATE/` — consistent bug and feature reports.
 
@@ -33,7 +33,7 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 
 ## Important
 
-This baseline does not make an application production-ready by itself. Production readiness depends on the actual code, infrastructure, data sensitivity, threat model, operational requirements and successful verification in the target environment. The workflows validate this repository's baseline and selected code/supply-chain signals; they do not test or certify every downstream application.
+This baseline does not make an application production-ready by itself. Production readiness depends on the actual code, infrastructure, data sensitivity, threat model, operational requirements and successful verification in the target environment. The workflows validate this repository's baseline, build the runnable React/Vite and Next.js starters, test the Node.js and Python API starters, and run selected code/supply-chain checks. They do not test or certify every downstream application.
 
 The dependency-review and Scorecard workflows have GitHub plan and visibility requirements. Review [GitHub setup](docs/GITHUB-SETUP.md) before switching this repository to private or reusing these workflows elsewhere.
 
