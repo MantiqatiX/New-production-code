@@ -29,6 +29,7 @@ It is intentionally independent of MantiqatiX and is not a production certificat
 
 #### 1.2 RLS and database privileges
 - [x] RLS enabled on the core tenant tables in the migration design.
+- [x] RLS helper functions moved to the non-exposed `app_private` schema; authenticated-only usage/execute grants are defined and checked.
 - [x] Column-level protections reviewed for profiles, invitations, API keys, notifications, organizations, and webhooks.
 - [x] SQL privilege regression script extended.
 - [x] Add a CI step that executes `supabase/checks/security_privilege_checks.sql` against the local database.
