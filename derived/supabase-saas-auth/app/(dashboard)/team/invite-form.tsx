@@ -17,27 +17,32 @@ export function InviteForm({ orgId }: { orgId: string }) {
     setLoading(true)
     setError(null)
 
-    const res = await fetch('/api/invitations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, role, orgId }),
-    })
+    try {
+      const res = await fetch('/api/invitations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, role, orgId }),
+      })
+      const data = await res.json().catch(() => null) as { error?: string } | null
 
-    if (!res.ok) {
-      const data = await res.json()
-      setError(data.error ?? 'Something went wrong')
+      if (!res.ok) {
+        setError(data?.error ?? 'Unable to send the invitation.')
+        return
+      }
+
+      setSuccess(true)
+      setEmail('')
+      setTimeout(() => {
+        setSuccess(false)
+        setOpen(false)
+        router.refresh()
+      }, 1500)
+    } catch (requestError) {
+      console.error('Invitation request failed:', requestError)
+      setError('Could not contact the server. Please try again.')
+    } finally {
       setLoading(false)
-      return
     }
-
-    setSuccess(true)
-    setEmail('')
-    setTimeout(() => {
-      setSuccess(false)
-      setOpen(false)
-      router.refresh()
-    }, 1500)
-    setLoading(false)
   }
 
   return (
