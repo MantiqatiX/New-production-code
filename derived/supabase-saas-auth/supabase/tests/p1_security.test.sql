@@ -89,7 +89,7 @@ $$;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-DO $
+DO $$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -98,11 +98,11 @@ BEGIN
     RAISE EXCEPTION 'Repeated invitation acceptance was not idempotent: %', v_result;
   END IF;
 END;
-$;
+$$;
 
 -- A user who already belongs to the organization must not consume a pending invite.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-DO $
+DO $$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -117,7 +117,7 @@ BEGIN
     RAISE EXCEPTION 'Existing-member acceptance consumed a pending invitation';
   END IF;
 END;
-$;
+$$;
 
 -- A different email and an unverified email must not consume a token.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
@@ -130,10 +130,10 @@ BEGIN
     RAISE EXCEPTION 'Mismatched email was not rejected: %', v_result;
   END IF;
 END;
-$;
+$$;
 
 -- An unrelated authenticated user cannot create even a normal member invitation.
-DO $
+DO $$
 DECLARE
   v_blocked BOOLEAN := FALSE;
 BEGIN
@@ -159,7 +159,7 @@ BEGIN
     RAISE EXCEPTION 'Rejected non-member invitation was persisted';
   END IF;
 END;
-$;
+$$;
 
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
 DO $$
@@ -252,7 +252,7 @@ BEGIN
       IF SQLERRM <> 'API keys may only be revoked once' THEN RAISE; END IF;
   END;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- The trusted server may still update API-key usage metadata, and a consumed
@@ -262,7 +262,7 @@ UPDATE public.api_keys
    SET last_used_at = now()
  WHERE id = '30000000-0000-4000-8000-000000000001';
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.api_keys
@@ -272,7 +272,7 @@ BEGIN
     RAISE EXCEPTION 'Service role could not update API-key usage metadata';
   END IF;
 END;
-$;
+$$;
 
 DELETE FROM public.organization_members
  WHERE org_id = '20000000-0000-4000-8000-000000000001'
@@ -281,7 +281,7 @@ DELETE FROM public.organization_members
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
-DO $
+DO $$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -297,7 +297,7 @@ BEGIN
     RAISE EXCEPTION 'Consumed invitation recreated a removed membership';
   END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- A tenant cannot orphan its organization by removing its last owner.
