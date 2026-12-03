@@ -5,10 +5,12 @@ import { sendVerificationEmail } from "@/lib/mail";
 import { RegisterSchema } from "@/lib/schemas";
 import { normalizeAccountEmail, userDocumentIdForEmail } from "@/lib/identity-security";
 import { generateVerificationToken } from "@/lib/tokens";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { sanityClient } from "@/sanity/lib/client";
 import { UserRole } from "@/types/user-role";
 import bcrypt from "bcryptjs";
 import type * as z from "zod";
+import { headers } from "next/headers";
 
 export type ServerActionResponse = {
   status: "success" | "error";
@@ -32,6 +34,25 @@ export async function register(
   }
 
   const { password, name } = validatedFields.data;
+
+  try {
+    const rateLimit = await enforceRateLimit({
+      scope: "register",
+      identifier: email,
+      limit: 5,
+      windowMs: 60 * 60 * 1000,
+      headers: headers(),
+    });
+    if (!rateLimit.allowed) {
+      return {
+        status: "success",
+        message: "If verification is required, instructions will be sent to that address",
+      };
+    }
+  } catch (rateLimitError) {
+    console.error("Registration rate-limit service unavailable");
+    return { status: "error", message: "Registration is temporarily unavailable" };
+  }
 
   try {
     const existingUser = await getUserByEmail(email);
