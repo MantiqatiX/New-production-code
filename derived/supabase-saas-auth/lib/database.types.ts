@@ -461,7 +461,7 @@ export type Database = {
           p_event_id: string
           p_event_type: string
         }
-        Returns: boolean
+        Returns: string
       }
       complete_stripe_webhook_event: {
         Args: {

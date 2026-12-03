@@ -25,13 +25,14 @@ CREATE OR REPLACE FUNCTION public.claim_stripe_webhook_event(
   p_event_id TEXT,
   p_event_type TEXT
 )
-RETURNS BOOLEAN
+RETURNS TEXT
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $
 DECLARE
   v_claimed_event_id TEXT;
+  v_existing_status TEXT;
 BEGIN
   IF p_event_id IS NULL OR length(p_event_id) < 1 OR length(p_event_id) > 255
      OR p_event_type IS NULL OR length(p_event_type) < 1 OR length(p_event_type) > 255 THEN
@@ -61,9 +62,31 @@ BEGIN
     )
   RETURNING event_id INTO v_claimed_event_id;
 
-  RETURN v_claimed_event_id IS NOT NULL;
+  IF v_claimed_event_id IS NOT NULL THEN
+    RETURN 'claimed';
+  END IF;
+
+  SELECT status
+    INTO v_existing_status
+    FROM public.stripe_webhook_events
+   WHERE event_id = p_event_id
+     AND event_type = p_event_type;
+
+  IF NOT FOUND THEN
+    RETURN 'conflict';
+  END IF;
+
+  IF v_existing_status = 'processed' THEN
+    RETURN 'processed';
+  END IF;
+
+  IF v_existing_status = 'processing' THEN
+    RETURN 'in_progress';
+  END IF;
+
+  RETURN 'conflict';
 END;
-$$;
+$;
 
 CREATE OR REPLACE FUNCTION public.complete_stripe_webhook_event(p_event_id TEXT)
 RETURNS BOOLEAN
@@ -116,4 +139,4 @@ GRANT EXECUTE ON FUNCTION public.fail_stripe_webhook_event(TEXT, TEXT) TO servic
 COMMENT ON TABLE public.stripe_webhook_events IS
   'Server-only Stripe event idempotency ledger; never expose it through tenant-facing APIs.';
 COMMENT ON FUNCTION public.claim_stripe_webhook_event(TEXT, TEXT) IS
-  'Atomically claims a Stripe event; duplicate processed or currently leased events are not reprocessed.';
+  'Atomically claims a Stripe event and returns claimed, processed, in_progress, or conflict.';

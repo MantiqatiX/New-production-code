@@ -103,3 +103,48 @@ SQL
   cleanup
   echo "PASS: owner invariant preserved under $isolation (remaining owners: $remaining)"
 done
+# Two independent PostgreSQL sessions must never both claim the same Stripe event.
+event_id="evt-concurrent-stripe-claim-0001"
+stripe_log_a="$(mktemp)"
+stripe_log_b="$(mktemp)"
+
+cleanup_stripe_event() {
+  docker exec "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c "DELETE FROM public.stripe_webhook_events WHERE event_id = '$event_id';" >/dev/null
+  rm -f "$stripe_log_a" "$stripe_log_b"
+}
+
+run_first_stripe_delivery() {
+  docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -A -t -v ON_ERROR_STOP=1 <<SQL
+BEGIN;
+SELECT public.claim_stripe_webhook_event('$event_id', 'invoice.payment_succeeded');
+SELECT pg_sleep(1);
+SELECT public.complete_stripe_webhook_event('$event_id');
+COMMIT;
+SQL
+}
+
+set +e
+run_first_stripe_delivery >"$stripe_log_a" 2>&1 &
+stripe_pid_a=$!
+sleep 0.2
+docker exec "$DB_CONTAINER" psql -U postgres -d postgres -A -t -v ON_ERROR_STOP=1 \
+  -c "SELECT public.claim_stripe_webhook_event('$event_id', 'invoice.payment_succeeded');" \
+  >"$stripe_log_b" 2>&1
+stripe_status_b=$?
+wait "$stripe_pid_a"
+stripe_status_a=$?
+set -e
+
+first_claim="$(awk 'NF { print; exit }' "$stripe_log_a")"
+second_claim="$(awk 'NF { print; exit }' "$stripe_log_b")"
+
+if [[ "$stripe_status_a" -ne 0 || "$stripe_status_b" -ne 0 || "$first_claim" != "claimed" || "$second_claim" != "processed" ]]; then
+  cat "$stripe_log_a" "$stripe_log_b" >&2
+  cleanup_stripe_event
+  echo "FAIL: concurrent Stripe deliveries were not serialized" >&2
+  exit 1
+fi
+
+cleanup_stripe_event
+echo "PASS: concurrent Stripe deliveries produce one processing claim"

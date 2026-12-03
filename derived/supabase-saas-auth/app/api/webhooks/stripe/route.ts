@@ -63,9 +63,22 @@ export async function POST(request: Request) {
     return noStoreJson({ error: 'Unable to claim webhook event' }, { status: 500 })
   }
 
-  if (claimed !== true) {
-    // A processed event or an event with an active processing lease is a duplicate.
+  if (claimed === 'processed') {
+    // A completed event is safe to acknowledge without repeating its side effects.
     return noStoreJson({ received: true, duplicate: true })
+  }
+
+  if (claimed === 'in_progress') {
+    // Keep Stripe retrying if the first delivery stalls or crashes before completion.
+    return noStoreJson(
+      { error: 'Webhook event is already being processed; retry later.' },
+      { status: 409 }
+    )
+  }
+
+  if (claimed !== 'claimed') {
+    console.error('Stripe webhook event ID/type conflict:', event.id, event.type)
+    return noStoreJson({ error: 'Conflicting webhook event delivery' }, { status: 409 })
   }
 
   try {

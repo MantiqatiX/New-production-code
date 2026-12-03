@@ -366,32 +366,32 @@ SET LOCAL ROLE service_role;
 
 DO $stripe_event_assertions$
 DECLARE
-  v_claimed BOOLEAN;
+  v_claim_status TEXT;
   v_completed BOOLEAN;
   v_failed BOOLEAN;
   v_attempt_count INTEGER;
 BEGIN
-  v_claimed := public.claim_stripe_webhook_event(
+  v_claim_status := public.claim_stripe_webhook_event(
     'evt-functional-processed-0001',
     'invoice.payment_succeeded'
   );
-  IF v_claimed IS DISTINCT FROM TRUE THEN
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN
     RAISE EXCEPTION 'The first Stripe webhook delivery was not claimed';
   END IF;
 
-  v_claimed := public.claim_stripe_webhook_event(
+  v_claim_status := public.claim_stripe_webhook_event(
     'evt-functional-processed-0001',
     'invoice.payment_succeeded'
   );
-  IF v_claimed IS DISTINCT FROM FALSE THEN
+  IF v_claim_status IS DISTINCT FROM 'in_progress' THEN
     RAISE EXCEPTION 'A concurrent/duplicate Stripe event was claimed twice';
   END IF;
 
-  v_claimed := public.claim_stripe_webhook_event(
+  v_claim_status := public.claim_stripe_webhook_event(
     'evt-functional-processed-0001',
     'invoice.payment_failed'
   );
-  IF v_claimed IS DISTINCT FROM FALSE THEN
+  IF v_claim_status IS DISTINCT FROM 'conflict' THEN
     RAISE EXCEPTION 'A Stripe event ID was accepted with a different event type';
   END IF;
 
@@ -400,19 +400,19 @@ BEGIN
     RAISE EXCEPTION 'A claimed Stripe event could not be marked processed';
   END IF;
 
-  v_claimed := public.claim_stripe_webhook_event(
+  v_claim_status := public.claim_stripe_webhook_event(
     'evt-functional-processed-0001',
     'invoice.payment_succeeded'
   );
-  IF v_claimed IS DISTINCT FROM FALSE THEN
+  IF v_claim_status IS DISTINCT FROM 'processed' THEN
     RAISE EXCEPTION 'A processed Stripe event was accepted for another attempt';
   END IF;
 
-  v_claimed := public.claim_stripe_webhook_event(
+  v_claim_status := public.claim_stripe_webhook_event(
     'evt-functional-retry-0001',
     'invoice.payment_failed'
   );
-  IF v_claimed IS DISTINCT FROM TRUE THEN
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN
     RAISE EXCEPTION 'The first retryable Stripe event delivery was not claimed';
   END IF;
 
@@ -424,11 +424,11 @@ BEGIN
     RAISE EXCEPTION 'A failed Stripe event could not be marked retryable';
   END IF;
 
-  v_claimed := public.claim_stripe_webhook_event(
+  v_claim_status := public.claim_stripe_webhook_event(
     'evt-functional-retry-0001',
     'invoice.payment_failed'
   );
-  IF v_claimed IS DISTINCT FROM TRUE THEN
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN
     RAISE EXCEPTION 'A failed Stripe event was not eligible for retry';
   END IF;
 
@@ -444,11 +444,11 @@ BEGIN
     RAISE EXCEPTION 'A retried Stripe event could not be marked processed';
   END IF;
 
-  v_claimed := public.claim_stripe_webhook_event(
+  v_claim_status := public.claim_stripe_webhook_event(
     'evt-functional-stale-0001',
     'customer.subscription.updated'
   );
-  IF v_claimed IS DISTINCT FROM TRUE THEN
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN
     RAISE EXCEPTION 'The first stale-lease test event was not claimed';
   END IF;
 
@@ -456,11 +456,11 @@ BEGIN
      SET locked_at = now() - interval '16 minutes'
    WHERE event_id = 'evt-functional-stale-0001';
 
-  v_claimed := public.claim_stripe_webhook_event(
+  v_claim_status := public.claim_stripe_webhook_event(
     'evt-functional-stale-0001',
     'customer.subscription.updated'
   );
-  IF v_claimed IS DISTINCT FROM TRUE THEN
+  IF v_claim_status IS DISTINCT FROM 'claimed' THEN
     RAISE EXCEPTION 'An abandoned Stripe event lease was not reclaimed after expiry';
   END IF;
 
