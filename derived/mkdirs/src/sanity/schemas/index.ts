@@ -11,6 +11,7 @@ import group from "./documents/directory/group";
 import item from "./documents/directory/item";
 import tag from "./documents/directory/tag";
 import order from "./documents/order/order";
+import rateLimitBucket from "./documents/rate-limit-bucket";
 import page from "./documents/page/page";
 import settings from "./documents/settings";
 
@@ -37,6 +38,9 @@ export const schemaTypes = [
 
   // order
   order,
+
+  // internal security metadata
+  rateLimitBucket,
 
   // others
   settings,
