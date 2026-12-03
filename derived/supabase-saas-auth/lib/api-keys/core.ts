@@ -78,3 +78,26 @@ export function parseApiKeyRateLimitResult(value: unknown): ApiKeyRateLimitResul
     retryAfterSeconds: record.retry_after_seconds,
   }
 }
+
+
+export type ApiKeyScope =
+  | 'identity:read'
+  | 'team:read'
+  | 'billing:read'
+  | 'api_keys:manage'
+
+const VALID_API_KEY_SCOPES: readonly ApiKeyScope[] = [
+  'identity:read',
+  'team:read',
+  'billing:read',
+  'api_keys:manage',
+]
+
+/** Fail closed when scope metadata is missing or contains unknown values. */
+export function hasApiKeyScope(scopes: unknown, required: ApiKeyScope): boolean {
+  if (!Array.isArray(scopes) || scopes.length === 0) return false
+  if (!scopes.every((scope) =>
+    typeof scope === 'string' && VALID_API_KEY_SCOPES.includes(scope as ApiKeyScope)
+  )) return false
+  return scopes.includes(required)
+}
