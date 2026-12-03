@@ -91,6 +91,18 @@ const order = {
       options: { list: ["pending", "sent", "failed"] },
       readOnly: true,
     }),
+    defineField({
+      name: "emailSentAt",
+      title: "Payment Email Sent At",
+      type: "datetime",
+      readOnly: true,
+    }),
+    defineField({
+      name: "discordSentAt",
+      title: "Discord Notification Sent At",
+      type: "datetime",
+      readOnly: true,
+    }),
   ],
   preview: {
     select: {
