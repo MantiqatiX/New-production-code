@@ -2,6 +2,7 @@ import { getItemEmailContextById } from "@/data/item";
 import { getUserById } from "@/data/user";
 import { currentUser } from "@/lib/auth";
 import { sendApprovalEmail, sendRejectionEmail } from "@/lib/mail";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { PricePlans } from "@/lib/submission";
 import { getDashboardLink, getItemLinkInWebsite } from "@/lib/utils";
 import { UserRole } from "@/types/user-role";
@@ -17,6 +18,31 @@ export async function POST(request: Request) {
   const databaseUser = await getUserById(sessionUser.id);
   if (databaseUser?.role !== UserRole.ADMIN) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+  }
+
+  try {
+    const rateLimit = await enforceRateLimit({
+      scope: "admin-email",
+      identifier: sessionUser.id,
+      limit: 40,
+      windowMs: 60 * 60 * 1000,
+      headers: request.headers,
+    });
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { message: "Email action limit reached. Try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        },
+      );
+    }
+  } catch {
+    console.error("Admin email rate-limit service unavailable");
+    return NextResponse.json(
+      { message: "Email service is temporarily unavailable" },
+      { status: 503 },
+    );
   }
 
   let body: unknown;
