@@ -9,6 +9,9 @@ const CreateKeySchema = z.object({
   expires_in_days: z.number().int().min(1).max(365).optional(),
 })
 
+const OrgIdSchema = z.string().uuid()
+const RevokeKeySchema = z.object({ id: z.string().uuid() })
+
 // GET /api/api-keys?org_id=xxx — list keys for an org (prefixes only, not full keys)
 export async function GET(request: Request) {
   const supabase = await createClient()
@@ -55,38 +58,43 @@ export async function POST(request: Request) {
 
   const { name, org_id, expires_in_days } = parsed.data
 
-  // Check permission
   const { data: membership, error: membershipError } = await supabase
     .from('organization_members')
     .select('role')
     .eq('org_id', org_id)
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
-  if (membershipError || !membership || !['owner', 'admin'].includes(membership.role)) {
+  if (membershipError) {
+    console.error('API key membership lookup failed:', membershipError)
+    return NextResponse.json({ error: 'Unable to verify organization access' }, { status: 500 })
+  }
+
+  if (!membership || !['owner', 'admin'].includes(membership.role)) {
     return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
   }
 
-  // Generate key: sk_live_<32 random hex bytes>
-  const rawKey    = `sk_live_${randomBytes(32).toString('hex')}`
-  const keyHash   = createHash('sha256').update(rawKey).digest('hex')
-  const keyPrefix = rawKey.slice(0, 15) + '...'
+  // Generate a high-entropy key. Only its SHA-256 digest is persisted.
+  const rawKey = 'sk_' + randomBytes(32).toString('hex')
+  const keyHash = createHash('sha256').update(rawKey).digest('hex')
+  const keyPrefix = rawKey.slice(0, 11) + '...'
 
   const expiresAt = expires_in_days
     ? new Date(Date.now() + expires_in_days * 86_400_000).toISOString()
     : null
 
-  // Use the authenticated client so the database RLS policy is enforced
-  // at insert time, even if membership changes after the role lookup.
+  // RLS is enforced at insert time, even if membership changes after the lookup.
   const { data, error } = await supabase
     .from('api_keys')
     .insert({ org_id, user_id: user.id, name, key_hash: keyHash, key_prefix: keyPrefix, expires_at: expiresAt })
     .select('id, name, key_prefix, expires_at, created_at')
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) {
+    console.error('API key creation failed:', error)
+    return NextResponse.json({ error: 'Unable to create API key' }, { status: 500 })
+  }
 
-  // Return the full key — this is the ONLY time it's shown
   return NextResponse.json({ key: rawKey, meta: data }, { status: 201 })
 }
 
@@ -108,7 +116,6 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'A valid API key id is required' }, { status: 400 })
   }
 
-  // RLS permits revocation by the key creator or an organization owner.
   const { data, error } = await supabase
     .from('api_keys')
     .update({ revoked_at: new Date().toISOString() })
