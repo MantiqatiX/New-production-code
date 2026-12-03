@@ -100,8 +100,8 @@ export async function POST(request: Request) {
       customer_email: subscription?.stripe_customer_id ? undefined : user.email,
       line_items: [{ price: priceId, quantity: 1 }],
       client_reference_id: orgId,
-      success_url: appUrl + '/dashboard/billing?success=1',
-      cancel_url: appUrl + '/dashboard/billing',
+      success_url: appUrl + '/billing?success=1',
+      cancel_url: appUrl + '/billing',
       subscription_data: { metadata: { org_id: orgId, plan } },
       allow_promotion_codes: true,
     })
