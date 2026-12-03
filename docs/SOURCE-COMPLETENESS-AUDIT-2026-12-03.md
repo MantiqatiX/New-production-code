@@ -57,6 +57,8 @@ The pinned Mkdirs and Supabase SaaS Auth commits returned no GitHub check runs a
 
 None of the three source workspaces was dependency-installed, built, deployed or runtime-tested inside this destination audit. The source directories were kept unchanged. Upstream CI evidence is not a substitute for rebuilding the copied snapshots in a controlled environment.
 
+The destination repository's own [Repository checks run 47111989820](https://github.com/MantiqatiX/New-production-code/actions/runs/47111989820) and [OpenSSF Scorecard run 47111989840](https://github.com/MantiqatiX/New-production-code/actions/runs/47111989840) both passed on commit `fd782ad0a7b4d39814345722319d4a0793473a18`. The repository check ran the Node API starter's check and test commands; **2 tests passed, 0 failed**. CodeQL run [47111989792](https://github.com/MantiqatiX/New-production-code/actions/runs/47111989792) was still in progress at the time of this update. These destination checks do not build or certify the three vendor applications.
+
 ## 4. Source-specific inventory and blockers
 
 ### A. Mercur — multi-vendor marketplace
@@ -113,7 +115,11 @@ None of the three source workspaces was dependency-installed, built, deployed or
 
 The GitHub API currently reports the `main` branch as unprotected. Protect the default branch and require the relevant CI checks before accepting future changes. This does not invalidate the verified source snapshots, but it is a repository-maintenance risk.
 
-## 6. Preservation rules
+## 6. Scope boundary: existing MantiqatiX-specific reference
+
+The repository also contains `templates/mantiqatix-core/`, a separate, pre-existing import of MantiqatiX-specific helpers and contracts. It is **not** one of the three external vendor snapshots and is not a generic, stack-neutral starter: its README identifies dependencies on MantiqatiX membership, platform-admin authorization and specific Supabase Edge Function contracts. It was not copied into, merged with, or used to modify any of the three vendor snapshots. The [templates guide](../templates/README.md) now explicitly marks it as project-specific and excludes it from general-purpose template selection. Keep it isolated and unchanged unless specifically requested.
+
+## 7. Preservation rules
 
 1. Treat `external-vendor/mercur`, `external-vendor/mkdirs` and `external-vendor/supabase-saas-auth` as immutable source snapshots.
 2. Put fixes, adapters, experiments and derived projects in separate directories; do not patch the upstream snapshots in place.
@@ -122,7 +128,7 @@ The GitHub API currently reports the `main` branch as unprotected. Protect the d
 5. Never copy real credentials, test secrets, customer records or live production data into derived projects.
 6. Update a snapshot only by deliberately selecting a new upstream commit, updating the pin, rerunning the vendor workflow and reviewing the diff.
 
-## 7. Next execution order
+## 8. Next execution order
 
 1. Protect `main` and retain the successful source-vendor workflow as the snapshot-integrity gate.
 2. Create isolated working copies outside `external-vendor/` and run each source's dependency installation and build separately.
