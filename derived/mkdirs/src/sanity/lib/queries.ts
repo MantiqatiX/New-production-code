@@ -332,10 +332,11 @@ export const blogCategoryWithCountQuery = groq`
  * User Queries
  */
 
+// Adapter unlinking requires only the canonical user document ID.
+// Never fetch the password hash, profile details, or OAuth account credentials.
 export const userWithAccountsQuery = defineQuery(`
   *[_type == "user" && _id == $id][0] {
-    ...,
-    accounts[]->,
+    _id
   }
 `);
 
