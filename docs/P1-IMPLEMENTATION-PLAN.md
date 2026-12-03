@@ -123,5 +123,5 @@ Priority: **P1 / reuse**
 - Added `lib/billing/resolve-org-id.mjs`: validates organization references as UUIDs, rejects conflicting references from the persisted subscription, Stripe subscription metadata and checkout session, and preserves the existing tenant binding.
 - Updated the Stripe webhook to use the resolver before the privileged subscription upsert. Any mismatch throws and the webhook returns a failure response rather than writing a cross-tenant reassignment.
 - Added five focused Node.js regression tests for consistent references, conflicting existing/subsequent references, conflicting new-subscription references, single-reference resolution, and missing/malformed references.
-- Added the regression test command to the derived package and its dedicated CI workflow.
+- Added the regression test command to the derived package and invoked it from the active root-level `.github/workflows/derived-supabase-validation.yml` workflow. The nested workflow copy under the derived package is not treated as an automatically discovered GitHub Actions workflow.
 - **Verification status:** committed to `phase/p1-reusable-foundation`; fresh GitHub Actions execution is required for this exact head. This is not a live Stripe test-mode integration test and does not complete the entire P1.1 gate.
