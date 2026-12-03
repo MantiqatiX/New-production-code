@@ -217,3 +217,45 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - PR #14: invitation consistency and owner-removal serialization; its logic has been carried into timestamped migrations 022–023 on PR #11's branch.
 
 All listed changes are draft/unmerged work. No live Supabase database or production deployment has been modified.
+
+
+## P0 execution queue — December 3, 2026
+
+### Latest branch verification
+- Current framework-upgrade PR: [#13](https://github.com/MantiqatiX/New-production-code/pull/13), head `640d2cd5e6480c87d6bd91d6f4aab10e228f4610`.
+- [CI run 355](https://github.com/MantiqatiX/New-production-code/actions/runs/47202756953) completed successfully on the current head. Both the database job and the application quality job passed.
+- The application quality job includes local migration replay, generated database types, ESLint, TypeScript, unit tests, production build, and a clean package extraction/install/database/build check.
+- The database job replays the committed migrations and runs both SQL regression suites plus the owner-removal concurrency harness.
+- PR #13 remains Draft and unmerged. Green local CI is not production certification.
+
+### P0 — must close before accepting production customers
+
+1. **Remote Supabase runtime and Auth**
+   - Pending: provision/use an isolated remote Supabase project; verify exposed schemas exclude `private`; configure production redirect allowlists and OAuth provider credentials; exercise signup, confirmation, password reset, OAuth callback, logout, and session refresh.
+   - Evidence required: successful end-to-end test report against the isolated remote project. Local placeholder CI variables are not evidence.
+
+2. **Stripe test-mode lifecycle**
+   - Pending: execute real test-mode checkout, customer reuse, monthly/annual plan selection, payment success/failure, renewal, cancellation, duplicate delivery, delayed/out-of-order events, and retry/recovery.
+   - Evidence required: Stripe test-mode event/session IDs and verified resulting subscription/organization state. Never use live keys for this gate.
+
+3. **Checkout concurrency and duplicate session prevention**
+   - Current gap: `create-checkout/route.ts` checks existing subscriptions before creating a Checkout Session, but the read and Stripe create are not serialized. Two simultaneous requests can both pass the check and create sessions.
+   - Required implementation: add a durable per-organization checkout-attempt/idempotency mechanism with expiry and safe retry semantics; do not rely on process memory or a permanent Stripe idempotency key.
+   - Required tests: simultaneous requests for one organization/plan, retry after timeout, expired attempt recovery, and prevention of duplicate active subscriptions.
+
+4. **API abuse controls and authorization**
+   - Pending: per-key scopes, distributed rate limits for authentication and sensitive routes, and route-by-route authorization/malformed-input/abuse tests before exposing resources beyond `GET /api/v1/whoami`.
+   - The reference endpoint is not evidence that future API routes are protected automatically; every route must explicitly authenticate the key and authorize its resource.
+
+5. **Outbound webhook delivery**
+   - Pending feature: tenant-managed endpoint configuration, signing, bounded retries/backoff, delivery records, replay protection, and authorization tests. Do not advertise outbound webhook delivery until implemented and tested.
+
+6. **Release configuration and legal readiness**
+   - Pending: production secrets/configuration, remote Supabase settings review, dependency/CodeQL/secret findings, deployment smoke test, and product-specific Terms of Service and Privacy Policy review.
+
+### Execution order
+- First implement and locally test checkout concurrency protection and API abuse controls.
+- Then run isolated remote Supabase Auth and Stripe test-mode acceptance tests when the project credentials and test environment are available.
+- Finish outbound webhook delivery and production/legal release checks before changing the production-certification state.
+- Keep this PR Draft; do not merge or deploy based only on local CI success.
+
