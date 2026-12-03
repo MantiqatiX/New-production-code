@@ -4,10 +4,9 @@ import { sanityFetch } from "@/sanity/lib/fetch";
 
 export const getPasswordResetTokenByEmail = async (email: string) => {
   try {
-    // @sanity-typegen-ignore
-    const passResetTokenQry = `*[_type == "passwordResetToken" && identifier == "${email}"][0]`;
     const passResetToken = await sanityFetch<PasswordResetToken>({
-      query: passResetTokenQry,
+      query: '*[_type == "passwordResetToken" && identifier == $email][0]',
+      params: { email },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
@@ -25,10 +24,9 @@ export const getPasswordResetTokenByEmail = async (email: string) => {
 
 export const getPasswordResetTokenByToken = async (token: string) => {
   try {
-    // @sanity-typegen-ignore
-    const passResetTokenQry = `*[_type == "passwordResetToken" && token == "${token}"][0]`;
     const passResetToken = await sanityFetch<PasswordResetToken>({
-      query: passResetTokenQry,
+      query: '*[_type == "passwordResetToken" && token == $token][0]',
+      params: { token },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
