@@ -8,7 +8,8 @@ VALUES
   ('10000000-0000-4000-8000-000000000001', 'owner@example.test', now(), '{}'::jsonb),
   ('10000000-0000-4000-8000-000000000002', 'member@example.test', now(), '{}'::jsonb),
   ('10000000-0000-4000-8000-000000000003', 'unverified@example.test', NULL, '{}'::jsonb),
-  ('10000000-0000-4000-8000-000000000004', 'other@example.test', now(), '{}'::jsonb);
+  ('10000000-0000-4000-8000-000000000004', 'other@example.test', now(), '{}'::jsonb),
+  ('10000000-0000-4000-8000-000000000005', 'admin@example.test', now(), '{}'::jsonb);
 
 INSERT INTO public.organizations (id, name, slug)
 VALUES ('20000000-0000-4000-8000-000000000001', 'P2 Test Org', 'p2-test-org');
@@ -122,6 +123,81 @@ BEGIN
   END;
 END;
 $$;
+RESET ROLE;
+
+-- Invitation RLS must enforce the owner-only admin-invitation boundary.
+-- Add an admin membership after the notification count assertion above.
+INSERT INTO public.organization_members (org_id, user_id, role)
+VALUES (
+  '20000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000005',
+  'admin'
+);
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
+DO $
+DECLARE blocked BOOLEAN := FALSE;
+BEGIN
+  BEGIN
+    INSERT INTO public.invitations (org_id, email, role, invited_by)
+    VALUES (
+      '20000000-0000-4000-8000-000000000001',
+      'unauthorized-admin@example.test',
+      'admin',
+      '10000000-0000-4000-8000-000000000005'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := TRUE;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Admin was allowed to issue an admin invitation';
+  END IF;
+END;
+$;
+
+-- Admins can still invite ordinary members.
+INSERT INTO public.invitations (org_id, email, role, invited_by)
+VALUES (
+  '20000000-0000-4000-8000-000000000001',
+  'allowed-member@example.test',
+  'member',
+  '10000000-0000-4000-8000-000000000005'
+);
+
+-- Ordinary members cannot create invitations.
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+DO $
+DECLARE blocked BOOLEAN := FALSE;
+BEGIN
+  BEGIN
+    INSERT INTO public.invitations (org_id, email, role, invited_by)
+    VALUES (
+      '20000000-0000-4000-8000-000000000001',
+      'blocked-member@example.test',
+      'member',
+      '10000000-0000-4000-8000-000000000002'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := TRUE;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Ordinary member was allowed to create an invitation';
+  END IF;
+END;
+$;
+RESET ROLE;
+
+-- Owners retain permission to issue admin invitations.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+INSERT INTO public.invitations (org_id, email, role, invited_by)
+VALUES (
+  '20000000-0000-4000-8000-000000000001',
+  'owner-appointed-admin@example.test',
+  'admin',
+  '10000000-0000-4000-8000-000000000001'
+);
 RESET ROLE;
 
 -- API key data is immutable apart from one-way revocation.
