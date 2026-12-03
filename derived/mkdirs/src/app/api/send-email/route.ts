@@ -1,5 +1,6 @@
 import { getItemInfoById } from "@/data/item";
-import { currentRole } from "@/lib/auth";
+import { getUserById } from "@/data/user";
+import { currentUser } from "@/lib/auth";
 import { sendApprovalEmail, sendRejectionEmail } from "@/lib/mail";
 import { PricePlans } from "@/lib/submission";
 import { getDashboardLink, getItemLinkInWebsite } from "@/lib/utils";
@@ -9,8 +10,12 @@ import { NextResponse } from "next/server";
 export async function POST(request: Request) {
   // Origin checks alone are forgeable outside browsers. Require an authenticated
   // administrator before using the privileged Resend account.
-  const role = await currentRole();
-  if (role !== UserRole.ADMIN) {
+  const sessionUser = await currentUser();
+  if (!sessionUser?.id) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+  const databaseUser = await getUserById(sessionUser.id);
+  if (databaseUser?.role !== UserRole.ADMIN) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
 
