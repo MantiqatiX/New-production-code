@@ -1,0 +1,194 @@
+name: P3 lockfile bootstrap
+
+on:
+  push:
+    branches:
+      - work/p3-test-release-gates-2026-12-03
+    paths:
+      - ".github/workflows/p3-lockfile-bootstrap.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: p3-lockfile-bootstrap-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-js-lockfiles:
+    name: Generate reviewable npm lockfiles
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Generate lockfiles without running install scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for folder in templates/react-vite templates/nextjs templates/node-api; do
+            npm --prefix "$folder" install --package-lock-only --ignore-scripts --no-audit --no-fund
+          done
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Generate hash-pinned Python requirements
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "pip-tools==7.7.0"
+          pip-compile --generate-hashes --resolver=backtracking \
+            --output-file=templates/python-api/requirements.lock \
+            templates/python-api/requirements.txt
+
+
+      - name: Commit reviewed lockfiles to the P3 branch
+        shell: bash
+        env:
+          TARGET_BRANCH: work/p3-test-release-gates-2026-12-03
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_NAME}" != "${TARGET_BRANCH}" ]]; then
+            echo "Refusing to write lockfiles outside the dedicated P3 branch."
+            exit 1
+          fi
+
+          GENERATED_DIR="${RUNNER_TEMP}/p3-generated-lockfiles"
+          mkdir -p "${GENERATED_DIR}"
+          cp templates/react-vite/package-lock.json "${GENERATED_DIR}/react-vite-package-lock.json"
+          cp templates/nextjs/package-lock.json "${GENERATED_DIR}/nextjs-package-lock.json"
+          cp templates/node-api/package-lock.json "${GENERATED_DIR}/node-api-package-lock.json"
+          cp templates/python-api/requirements.lock "${GENERATED_DIR}/python-requirements.lock"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          for attempt in 1 2 3; do
+            git fetch origin "${TARGET_BRANCH}"
+            git reset --hard FETCH_HEAD
+
+            cp "${GENERATED_DIR}/react-vite-package-lock.json" templates/react-vite/package-lock.json
+            cp "${GENERATED_DIR}/nextjs-package-lock.json" templates/nextjs/package-lock.json
+            cp "${GENERATED_DIR}/node-api-package-lock.json" templates/node-api/package-lock.json
+            cp "${GENERATED_DIR}/python-requirements.lock" templates/python-api/requirements.lock
+
+            git add templates/react-vite/package-lock.json templates/nextjs/package-lock.json templates/node-api/package-lock.json templates/python-api/requirements.lock
+            if git diff --cached --quiet; then
+              echo "Lockfiles are already current."
+              break
+            fi
+
+            git commit -m "build: add reproducible starter dependency lockfiles"
+            if git push origin "HEAD:${TARGET_BRANCH}"; then
+              break
+            fi
+            echo "Branch advanced during push attempt ${attempt}; retrying against latest remote head."
+            if [[ "${attempt}" -eq 3 ]]; then
+              echo "Could not update the P3 branch after three fast-forward attempts."
+              exit 1
+            fi
+          done
+
+      - name: Validate static site and Node API
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test templates/static-site/tests/*.test.mjs
+          (
+            cd templates/node-api
+            npm ci --no-audit --no-fund
+            npm run check
+            npm test
+          )
+
+      - name: Install, audit and build React + Vite
+        working-directory: templates/react-vite
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          npm run build
+
+      - name: Install, audit and build Next.js
+        working-directory: templates/nextjs
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          npm run build
+
+      - name: Install and audit hash-pinned Python dependencies
+        working-directory: templates/python-api
+        run: |
+          python -m venv "${RUNNER_TEMP}/p3-python-api"
+          "${RUNNER_TEMP}/p3-python-api/bin/python" -m pip install --require-hashes -r requirements.lock
+
+          python -m venv "${RUNNER_TEMP}/p3-pip-audit"
+          "${RUNNER_TEMP}/p3-pip-audit/bin/python" -m pip install --disable-pip-version-check "pip-audit==2.10.1"
+          "${RUNNER_TEMP}/p3-pip-audit/bin/pip-audit" --require-hashes -r requirements.lock
+
+      - name: Run Python API tests
+        working-directory: templates/python-api
+        run: |
+          "${RUNNER_TEMP}/p3-python-api/bin/python" -m unittest discover -s tests -v
+
+      - name: Build and smoke-test Node API container
+        shell: bash
+        run: |
+          set -euo pipefail
+          image_tag="p3-node-api-starter:${GITHUB_SHA}"
+          container_name="p3-node-api-smoke"
+          docker build --pull -t "${image_tag}" templates/node-api
+
+          cleanup() {
+            docker logs "${container_name}" 2>/dev/null || true
+            docker rm --force "${container_name}" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach --name "${container_name}" \
+            --health-interval=2s --health-timeout=3s --health-start-period=0s --health-retries=5 \
+            --publish 127.0.0.1:38125:3000 "${image_tag}"
+
+          actual_user="$(docker inspect --format '{{.Config.User}}' "${container_name}")"
+          test "${actual_user}" = "node"
+
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:38125/health/live >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "${ready}" -eq 1
+
+          docker_health=""
+          for attempt in $(seq 1 20); do
+            docker_health="$(docker inspect --format '{{.State.Health.Status}}' "${container_name}")"
+            [[ "${docker_health}" == "healthy" ]] && break
+            sleep 2
+          done
+          test "${docker_health}" = "healthy"
+          curl --fail --silent http://127.0.0.1:38125/api/v1/status
+
+      - name: Upload generated lockfiles for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: p3-js-lockfiles
+          path: |
+            templates/react-vite/package-lock.json
+            templates/nextjs/package-lock.json
+            templates/node-api/package-lock.json
+            templates/python-api/requirements.lock
+          if-no-files-found: error
+          retention-days: 7

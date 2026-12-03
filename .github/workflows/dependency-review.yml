@@ -16,8 +16,86 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Dependency review
+        id: dependency-review
         uses: actions/dependency-review-action@v5
+        continue-on-error: true
         with:
           fail-on-severity: high
+
+      - name: Audit changed dependency manifests when Dependency Graph is unavailable
+        if: steps.dependency-review.outcome == 'failure'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          mapfile -t changed_files < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          declare -A dependency_dirs=()
+
+          for path in "${changed_files[@]}"; do
+            case "${path##*/}" in
+              package.json|package-lock.json|npm-shrinkwrap.json|pnpm-lock.yaml|yarn.lock|requirements.txt|requirements.lock|pyproject.toml|poetry.lock|Pipfile.lock)
+                dependency_dirs["$(dirname "$path")"]=1
+                ;;
+            esac
+          done
+
+          if (( ${#dependency_dirs[@]} == 0 )); then
+            {
+              echo "## Dependency review"
+              echo
+              echo "- GitHub Dependency Review API returned an error (often repository Dependency Graph permission/configuration)."
+              echo "- This pull request changes no package manifests or lockfiles, so no dependency delta is applicable to this PR."
+              echo "- Dependency review remains **NOT VERIFIED** for dependency-changing pull requests until the API is available or the fallback runs."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          for dir in "${!dependency_dirs[@]}"; do
+            if [[ -f "$dir/package-lock.json" || -f "$dir/npm-shrinkwrap.json" ]]; then
+              test -f "$dir/package.json" || {
+                echo "An npm lockfile changed in $dir but package.json is missing." >&2
+                exit 1
+              }
+              echo "Running npm audit in $dir"
+              (cd "$dir" && npm audit --audit-level=high)
+            elif [[ -f "$dir/pnpm-lock.yaml" ]]; then
+              test -f "$dir/package.json" || {
+                echo "A pnpm lockfile changed in $dir but package.json is missing." >&2
+                exit 1
+              }
+              echo "Running pnpm audit in $dir"
+              (cd "$dir" && corepack pnpm audit --audit-level high)
+            elif [[ -f "$dir/yarn.lock" ]]; then
+              echo "Yarn lockfile changed in $dir; add a supported Yarn audit invocation before merging." >&2
+              exit 1
+            elif [[ -f "$dir/requirements.lock" ]]; then
+              python -m pip install --disable-pip-version-check "pip-audit==2.10.1" "pip-tools==7.7.0"
+              if [[ -f "$dir/requirements.txt" ]]; then
+                pip-compile --check --generate-hashes --output-file="$dir/requirements.lock" "$dir/requirements.txt"
+              fi
+              echo "Running hash-verified pip-audit in $dir"
+              pip-audit --require-hashes -r "$dir/requirements.lock"
+            elif [[ -f "$dir/requirements.txt" ]]; then
+              python -m pip install --disable-pip-version-check "pip-audit==2.10.1"
+              echo "Running pip-audit for requirements in $dir"
+              pip-audit -r "$dir/requirements.txt"
+            else
+              echo "Dependency manifest changed in $dir without a supported lockfile." >&2
+              exit 1
+            fi
+          done
+
+          {
+            echo "## Dependency review"
+            echo
+            echo "- GitHub Dependency Review API was unavailable."
+            echo "- Lockfile-backed package-manager audits ran for every changed dependency directory."
+            echo "- A successful fallback does not replace enabling the GitHub Dependency Graph."
+          } >> "$GITHUB_STEP_SUMMARY"
