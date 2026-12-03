@@ -93,6 +93,15 @@ CREATE POLICY "org_members: owners and admins remove non-owner members" ON publi
     )
   );
 
+-- Audit logs
+DROP POLICY IF EXISTS "Admins can view audit logs" ON public.audit_logs;
+CREATE POLICY "Admins can view audit logs" ON public.audit_logs
+  FOR SELECT
+  USING (
+    org_id IS NOT NULL
+    AND private.user_org_role(org_id) IN ('owner', 'admin')
+  );
+
 -- Invitations
 DROP POLICY IF EXISTS "invitations: admins manage" ON public.invitations;
 CREATE POLICY "invitations: admins manage" ON public.invitations
