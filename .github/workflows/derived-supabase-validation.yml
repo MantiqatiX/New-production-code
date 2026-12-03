@@ -105,41 +105,54 @@ jobs:
       - name: Read-only static analysis for hardened paths
         run: >-
           pnpm exec biome check
-          src/data/item.ts
-          src/data/submission.ts
-          src/data/user.ts
-          src/data/order.ts
-          src/data/blog.ts
-          src/data/account.ts
-          src/lib/payment-security.ts
-          src/lib/workflow-security.mjs
-          src/lib/token-security.ts
-          src/lib/identity-security.ts
-          src/lib/discord.ts
-          src/lib/mail.ts
           src/auth.config.ts
           src/auth.ts
+          src/data/account.ts
+          src/data/blog.ts
+          src/data/item.ts
+          src/data/order.ts
+          src/data/password-reset-token.ts
+          src/data/submission.ts
+          src/data/user.ts
+          src/data/verification-token.ts
+          src/lib/discord.ts
+          src/lib/groq/item-query-builder.mjs
+          src/lib/groq/item-query-builder.test.mjs
+          src/lib/groq/public-fields.test.mjs
+          src/lib/identity-security.ts
+          src/lib/mail.ts
+          src/lib/payment-security.ts
+          src/lib/submission.ts
+          src/lib/token-security.ts
+          src/lib/utils.ts
+          src/lib/workflow-security.mjs
+          src/sanity/lib/queries.ts
           src/sanity/sanity-adapter.ts
+          src/types/index.d.ts
+          src/actions/create-checkout-session.ts
+          src/actions/edit.ts
           src/actions/login.ts
+          src/actions/publish.ts
           src/actions/register.ts
           src/actions/reset.ts
-          src/data/password-reset-token.ts
-          src/data/verification-token.ts
-          src/sanity/lib/queries.ts
+          src/app/api/draft/route.tsx
           src/app/api/send-email/route.ts
-          tests/identity-security.test.ts
-          src/lib/mail.ts
-          src/lib/submission.ts
+          src/app/api/upload-image/route.ts
           src/app/api/webhook/route.ts
-          src/actions/create-checkout-session.ts
-          src/actions/publish.ts
-          src/actions/edit.ts
-          src/sanity/schemas/documents/order/order.ts
-          src/sanity/schemas/documents/auth/verification-token.ts
+          src/components/item/item-bread-crumb.tsx
+          src/components/item/item-card.tsx
+          src/components/item/item-card-2.tsx
+          src/components/item/item-card-sponsor.tsx
+          src/components/payment/free-plan-button.tsx
+          src/components/payment/pro-plan-button.tsx
+          src/components/payment/sponsor-plan-button.tsx
           src/sanity/schemas/documents/auth/password-reset-token.ts
+          src/sanity/schemas/documents/auth/verification-token.ts
+          src/sanity/schemas/documents/order/order.ts
+          tests/identity-security.test.ts
           tests/payment-security.test.ts
-          tests/workflow-security.test.mjs
           tests/token-security.test.ts
+          tests/workflow-security.test.mjs
           scripts/migrate-one-time-tokens.ts
 
       - name: TypeScript validation
