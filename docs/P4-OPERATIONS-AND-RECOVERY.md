@@ -49,7 +49,7 @@ At minimum, define:
 
 RPO is the maximum tolerable data-loss interval. Measure actual RPO from the incident time to the timestamp of the newest successfully restored data. RTO is the maximum tolerable recovery duration. Measure actual RTO from incident declaration to the point at which the restored service passes its agreed health and critical-workflow checks.
 
-A restore drill passes only when it restores a known backup into an isolated non-production target, verifies schema and data integrity, verifies application access and critical workflows, and records measured RPO/RTO. A successful backup job or a file existing in storage is not a restore test.
+A restore drill passes only when it restores a known backup into an isolated non-production target, verifies schema and data integrity, verifies application access and critical workflows, and records measured RPO/RTO. All recorded drill timestamps must be valid ISO-8601 UTC values ending in `Z` (for example, `2026-12-04T10:00:00.000Z`); local offsets and invalid calendar dates are rejected by the P4 evidence validator. A successful backup job or a file existing in storage is not a restore test.
 
 Use `ops/p4/evidence/RESTORE-DRILL-TEMPLATE.md` for each rehearsal and follow `ops/p4/runbooks/BACKUP-AND-RESTORE.md`.
 
