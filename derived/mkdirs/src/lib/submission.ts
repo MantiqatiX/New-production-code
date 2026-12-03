@@ -32,10 +32,10 @@ export const getPublishable = (item: ItemInfo): boolean => {
     return item.freePlanStatus === FreePlanStatus.APPROVED;
   }
   if (item.pricePlan === PricePlans.PRO) {
-    return item.proPlanStatus === ProPlanStatus.SUCCESS;
+    return item.paid === true && item.proPlanStatus === ProPlanStatus.SUCCESS;
   }
   if (item.pricePlan === PricePlans.SPONSOR) {
-    return item.sponsorPlanStatus === SponsorPlanStatus.SUCCESS;
+    return item.paid === true && item.sponsorPlanStatus === SponsorPlanStatus.SUCCESS;
   }
   return false;
 };
