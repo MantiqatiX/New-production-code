@@ -88,7 +88,7 @@ Priority: **P1 / reuse**
 
 | Work package | Status | Evidence |
 |---|---|---|
-| P1.1 Supabase derived implementation | In progress | Migrations 001–008 now keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, and preserve pending invitations for existing members. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests; latest result is pending. |
+| P1.1 Supabase derived implementation | In progress | Migrations 001–009 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, and protect server-authored notifications. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests; latest result is pending. |
 | P1.2 Mkdirs derived implementation | Not started in this phase | Known blockers catalogued; remediation not yet verified |
 | P1.3 Mercur isolated validation | Not started in this phase | Upstream CI evidence only; destination runtime validation pending |
 | P1.4 Generic capability packs | Not started in this phase | Existing guides are not complete runnable modules |
@@ -96,12 +96,12 @@ Priority: **P1 / reuse**
 ## Latest P1.1 implementation update (2026-12-03)
 
 - Removed the redundant second `005` migration; the original `005_security_consistency.sql` remains the sole migration for notification schema consistency and API-key revocation guards.
-- Kept the migration sequence unique and ordered: `006_rls_bootstrap_and_webhook_recovery.sql`, `007_tenant_authorization_hardening.sql`, and `008_invitation_existing_member_guard.sql`.
+- Kept the migration sequence unique and ordered: `006_rls_bootstrap_and_webhook_recovery.sql`, `007_tenant_authorization_hardening.sql`, `008_invitation_existing_member_guard.sql`, and `009_notification_and_invitation_guards.sql`.
 - Moved custom tenant lookup functions out of Supabase-managed `auth` into a non-exposed `private` schema, with explicit grants for authenticated RLS evaluation and no anonymous access.
-- Pinned security-definer and trigger function search paths, narrowed organization membership and invitation role changes, and revoked direct notification insert/delete privileges.
-- Invitation acceptance now checks the canonical `auth.users` email and confirmation state, locks the invitation row, preserves pending invitations for existing members, and prevents a consumed token from recreating a removed member.
+- Pinned security-definer and trigger function search paths, made authorization guard triggers explicitly invoker-only, narrowed organization membership and invitation role changes, and revoked direct notification insert/delete privileges.
+- Invitation acceptance now checks the canonical `auth.users` email and confirmation state, locks the invitation row, preserves pending invitations for existing members, and prevents a consumed token from recreating a removed member. Migration 009 normalizes token case and further hardens notification read-state transitions.
 - The canonical `p1_security.test.sql` regression suite covers invitation success/retry/mismatch/expiry/unverified email, unauthorized invitation creation, role escalation, last-owner protection, API-key immutability/one-way revocation/trusted usage updates, notification integrity, and function/table grants.
-- The disposable PostgreSQL CI workflow applies migrations in order and runs schema contracts, authenticated RLS isolation, and the P1 regression suite. Latest CI evidence for the newest commit is pending; do not mark P1.1 complete yet.
+- The disposable PostgreSQL CI workflow applies migrations in order and runs schema contracts, authenticated RLS isolation, and the P1 regression suite. The notification trigger and policy are replaced in migration 009 without leaving duplicate trigger/policy definitions. Latest CI evidence for the newest commit is pending; do not mark P1.1 complete yet.
 
 ## Explicit exclusions
 
