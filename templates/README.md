@@ -1,21 +1,25 @@
 # Templates
 
-Choose one stack guide that matches the project's primary technology, then add capability guides as needed. These guides describe safe starting patterns; they are not complete deployable applications.
+Choose one application stack and add only the capability templates the project needs. The application starters below contain runnable code; capability folders provide focused implementation guidance or optional SQL examples.
 
-Every project still needs its own dependency manifests, implementation, tests, provider configuration, deployment pipeline and operational verification.
+## Runnable application starters
 
-## Application stacks
+| Template | Included | Local verification |
+|---|---|---|
+| [Static site](static-site/README.md) | HTML, CSS and JavaScript page | Serve `site/` with a static server |
+| [React + Vite](react-vite/README.md) | React entry point, responsive UI and Vite build | `npm install && npm run build` |
+| [Next.js](nextjs/README.md) | App Router page, root layout and production config | `npm install && npm run build` |
+| [Node.js API](node-api/README.md) | HTTP server, health endpoints and Node tests | `npm run check && npm test` |
+| [Python API](python-api/README.md) | FastAPI app and liveness test | `pip install -r requirements.txt && python -m unittest discover -s tests -v` |
 
-- [Static site](static-site/README.md)
-- [React + Vite](react-vite/README.md)
-- [Next.js](nextjs/README.md)
-- [Node.js API](node-api/README.md)
-- [Python API](python-api/README.md)
-- [Supabase integration](supabase/README.md)
+## Optional backend integration
 
-## Capability guides
+- [Supabase](supabase/README.md) — project setup guidance and an example RLS-protected profiles migration. Review SQL before applying it.
+- [Authentication and authorization](auth/README.md) — provider-neutral identity and access-control guidance.
+- [Webhook consumer](webhook/README.md) — signature verification, replay protection and idempotency guidance.
+- [Background worker](background-worker/README.md) — retries, idempotency and operational guidance.
+- [Container hardening](docker/README.md) — image and runtime security guidance; the Node API also includes a sample Dockerfile.
 
-- [Authentication and authorization](auth/README.md)
-- [Webhook consumer](webhook/README.md)
-- [Background worker](background-worker/README.md)
-- [Container hardening](docker/README.md)
+## Important
+
+A runnable starter is not a complete production application. Add project-specific authorization, data access, observability, deployment, backups, restore tests and security verification before launch. Pin dependencies with lockfiles in each generated project.
