@@ -7,7 +7,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
 BEGIN;
 
-SELECT extensions.plan(10);
+SELECT extensions.plan(12);
 
 -- Deterministic test identities. Auth triggers create their profile rows.
 INSERT INTO auth.users (
@@ -113,6 +113,20 @@ SELECT extensions.ok(
 SELECT extensions.ok(
   NOT has_function_privilege('authenticated', 'public.notify_new_member()', 'EXECUTE'),
   'authenticated users cannot directly execute trigger-only functions'
+);
+
+SELECT extensions.ok(
+  has_schema_privilege('authenticated', 'app_private', 'USAGE')
+    AND has_function_privilege('authenticated', 'app_private.user_org_ids()', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'app_private.user_org_role(uuid)', 'EXECUTE'),
+  'authenticated users can execute the RLS helpers from the private schema'
+);
+
+SELECT extensions.ok(
+  NOT has_schema_privilege('anon', 'app_private', 'USAGE')
+    AND NOT has_function_privilege('anon', 'app_private.user_org_ids()', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'app_private.user_org_role(uuid)', 'EXECUTE'),
+  'anonymous users cannot access or execute the private RLS helpers'
 );
 
 SELECT extensions.lives_ok(
