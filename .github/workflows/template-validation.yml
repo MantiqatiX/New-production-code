@@ -44,17 +44,29 @@ jobs:
           npm run check
           npm test
 
-      - name: Build React + Vite
+      - name: Verify React + Vite lockfile
+        working-directory: templates/react-vite
+        run: test -s package-lock.json
+
+      - name: Install and build React + Vite from lockfile
         working-directory: templates/react-vite
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
 
-      - name: Build Next.js
+      - name: Verify Next.js lockfile
+        working-directory: templates/nextjs
+        run: test -s package-lock.json
+
+      - name: Install and build Next.js from lockfile
         working-directory: templates/nextjs
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
+
+      - name: Verify Node API lockfile
+        working-directory: templates/node-api
+        run: test -s package-lock.json
 
   python-api:
     name: Test Python API
@@ -70,11 +82,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install API dependencies
+      - name: Verify hash-pinned requirements lock
+        working-directory: templates/python-api
+        run: test -s requirements.lock
+
+      - name: Install API dependencies from hash-pinned lock
         working-directory: templates/python-api
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install --require-hashes -r requirements.lock
 
       - name: Run Python tests
         working-directory: templates/python-api
