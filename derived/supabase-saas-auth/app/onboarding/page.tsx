@@ -34,7 +34,8 @@ export default function OnboardingPage() {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'workspace'
-      const slug = baseSlug.slice(0, 60) + '-' + Date.now()
+      const slugBase = baseSlug.slice(0, 60).replace(/-+$/g, '') || 'workspace'
+      const slug = slugBase + '-' + Date.now()
 
       // The RPC creates the organization and its first owner in one transaction.
       const { data: createdOrgId, error: orgError } = await supabase.rpc('create_organization', {
