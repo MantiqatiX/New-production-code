@@ -186,33 +186,13 @@ export default async function OrgPage() {
         </div>
       </div>
 
-      {/* Danger zone — owners only */}
       {membership.role === 'owner' && (
-        <div className="bg-white rounded-xl border border-red-200 p-6">
-          <h2 className="text-base font-semibold text-red-700 mb-1">Danger zone</h2>
-          <p className="text-sm text-gray-500 mb-5">
-            Destructive actions that cannot be reversed.
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <h2 className="text-base font-semibold text-gray-900 mb-1">Additional organization controls</h2>
+          <p className="text-sm text-gray-500">
+            Ownership transfer and organization deletion are not implemented in this starter yet.
+            No destructive action is available from this screen.
           </p>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between py-3 border-b border-gray-100">
-              <div>
-                <p className="text-sm font-medium text-gray-800">Transfer ownership</p>
-                <p className="text-xs text-gray-500">Transfer owner role to another member.</p>
-              </div>
-              <button className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">
-                Transfer
-              </button>
-            </div>
-            <div className="flex items-center justify-between py-3">
-              <div>
-                <p className="text-sm font-medium text-gray-800">Delete organization</p>
-                <p className="text-xs text-gray-500">Permanently delete org, all data, and cancel subscriptions.</p>
-              </div>
-              <button className="px-3 py-1.5 bg-white border border-red-300 text-red-600 text-sm font-medium rounded-lg hover:bg-red-50 transition-colors">
-                Delete
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </div>
