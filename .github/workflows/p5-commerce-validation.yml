@@ -1,0 +1,38 @@
+name: P5 commerce contract validation
+
+on:
+  push:
+    branches: ["main", "work/p5-commerce-foundation-2026-12-03", "work/p5-commerce-foundation-2026-12-04"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p5-commerce-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  p5-contract:
+    name: P5 commerce safe-default and contract checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Validate the P5 commerce contract
+        run: node scripts/p5-commerce-check.mjs
+
+      - name: Test P5 contract failure conditions
+        run: node --test scripts/p5-commerce-check.test.mjs
+
+      - name: Test payment and refund runtime boundaries
+        run: node --test templates/commerce/tests/*.test.mjs
