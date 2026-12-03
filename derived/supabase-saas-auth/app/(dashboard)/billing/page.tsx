@@ -56,6 +56,7 @@ export default async function BillingPage({ searchParams }: BillingPageProps) {
     null
 
   const org = orgMember?.organizations as { id: string; name: string; plan: string } | null
+  const canManageBilling = ['owner', 'admin'].includes(orgMember?.role ?? '')
   const hasManageableSubscription = Boolean(
     subscription && MANAGEABLE_STATUSES.includes(subscription.status)
   )
@@ -91,7 +92,8 @@ export default async function BillingPage({ searchParams }: BillingPageProps) {
             <BillingClient
               orgId={org?.id ?? ''}
               mode="portal"
-              label="Manage subscription"
+              label={canManageBilling ? 'Manage subscription' : 'Contact an organization admin'}
+              disabled={!canManageBilling}
               className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
             />
           )}
@@ -139,12 +141,13 @@ export default async function BillingPage({ searchParams }: BillingPageProps) {
                     : 'Upgrade to ' + plan.name
               }
               disabled={
+                !canManageBilling ||
                 hasManageableSubscription ||
                 subscription?.plan === plan.name.toLowerCase() ||
                 !org?.id
               }
               className={'w-full py-2.5 text-sm font-medium rounded-lg transition-colors ' + (
-                hasManageableSubscription || subscription?.plan === plan.name.toLowerCase()
+                !canManageBilling || hasManageableSubscription || subscription?.plan === plan.name.toLowerCase()
                   ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
                   : plan.highlighted
                     ? 'bg-blue-600 text-white hover:bg-blue-700'
