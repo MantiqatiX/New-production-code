@@ -191,7 +191,7 @@ SELECT extensions.ok(
   'audit SECURITY DEFINER helper is not executable by authenticated users'
 );
 SELECT extensions.ok(
-  NOT has_function_privilege('anon', 'auth.user_org_ids()', 'EXECUTE'),
+  NOT has_function_privilege('anon', 'private.user_org_ids()', 'EXECUTE'),
   'organization membership helper is not executable by anonymous users'
 );
 
