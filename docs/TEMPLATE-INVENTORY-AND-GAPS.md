@@ -13,8 +13,8 @@
 | `static-site/` | HTML/CSS/JavaScript static site example under `site/`, with Node smoke tests | Template validation run 47113327682 passed 5/5 static checks | Still needs real browser, responsive and assistive-technology testing |
 | `react-vite/` | React entry point, package manifest, Vite config, environment example and UI source | Production Vite build passed in Template validation run 47112275656 | No committed lockfile or app-specific automated test suite identified |
 | `nextjs/` | Next App Router page/layout, package manifest, Next config and environment example | Production Next.js build passed in Template validation run 47112275656 | No committed lockfile or app-specific automated test suite identified |
-| `node-api/` | HTTP server, health/status routes, package manifest, env example, Node version file and Dockerfile | `npm run check` and `npm test` pass; 2 Node tests also passed in repository checks | No committed lockfile; expand tests for auth, validation, rate limits, persistence and operational shutdown |
-| `python-api/` | FastAPI app, requirements, pyproject, env example and unit test | Python 3.12 dependency install and health test passed in Template validation run 47112275656 | `requirements.txt` is not a complete hash-pinned dependency lock; expand tests beyond liveness |
+| `node-api/` | HTTP server, liveness and illustrative readiness/status routes, package manifest, env example, Node 26 version file and Dockerfile | `npm run check` and `npm test` pass; 2 Node tests passed. CI now reads the Node version from `.nvmrc` to honor the package engine. | No committed lockfile; readiness is a placeholder without dependency checks; expand tests for auth, validation, rate limits, persistence and operational shutdown |
+| `python-api/` | FastAPI app, requirements, pyproject, env example and unit tests | Python 3.12 dependency install and two unit tests cover liveness and root metadata | `requirements.txt` is not a complete hash-pinned dependency lock; add API-level and production configuration tests |
 
 ### Capability guidance (not complete runnable modules)
 
@@ -37,8 +37,8 @@ These folders are useful engineering guidance, but must not be described as comp
 - Static-site smoke tests: PASS, 5/5.
 - React/Vite production build: PASS.
 - Next.js production build: PASS.
-- Node API check and tests: PASS, 2/2.
-- Python API dependency installation and unit test: PASS, 1 health test.
+- Node API check and tests: PASS, 2/2 (the workflow now uses Node 26 from the starter `.nvmrc`).
+- Python API dependency installation and unit tests: PASS, 2 tests.
 - Separate MantiqatiX reference helper tests: PASS, 4/4.
 
 The four MantiqatiX helper tests belong to the separate project-specific reference folder. They do not certify the generic templates or transform that folder into a general-purpose starter.
