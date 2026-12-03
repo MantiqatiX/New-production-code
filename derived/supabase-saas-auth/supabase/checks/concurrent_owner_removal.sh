@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DB_CONTAINER="${1:-}"
+if [[ -z "$DB_CONTAINER" ]]; then
+  echo "Usage: $0 <supabase-db-container>" >&2
+  exit 2
+fi
+
+for isolation in "READ COMMITTED" "REPEATABLE READ"; do
+  if [[ "$isolation" == "READ COMMITTED" ]]; then
+    suffix="1"
+  else
+    suffix="2"
+  fi
+
+  owner_a="40000000-0000-0000-0000-00000000000${suffix}"
+  owner_b="40000000-0000-0000-0000-00000000001${suffix}"
+  org_id="50000000-0000-0000-0000-00000000000${suffix}"
+  email_a="owner-a-${suffix}@concurrency.example.test"
+  email_b="owner-b-${suffix}@concurrency.example.test"
+  log_a="$(mktemp)"
+  log_b="$(mktemp)"
+
+  cleanup() {
+    docker exec "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+      -c "DELETE FROM public.organizations WHERE id = '$org_id';" >/dev/null
+    docker exec "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+      -c "DELETE FROM auth.users WHERE id IN ('$owner_a', '$owner_b');" >/dev/null
+    rm -f "$log_a" "$log_b"
+  }
+
+  docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<SQL
+INSERT INTO auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES
+  ('$owner_a', 'authenticated', 'authenticated', '$email_a', '', now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now()),
+  ('$owner_b', 'authenticated', 'authenticated', '$email_b', '', now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now());
+
+INSERT INTO public.organizations (id, name, slug)
+VALUES ('$org_id', 'Owner Concurrency $suffix', 'owner-concurrency-$suffix');
+
+INSERT INTO public.organization_members (org_id, user_id, role)
+VALUES
+  ('$org_id', '$owner_a', 'owner'),
+  ('$org_id', '$owner_b', 'owner');
+SQL
+
+  run_demotion() {
+    local user_id="$1"
+    local logfile="$2"
+    docker exec "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+      -c "BEGIN;
+          SET TRANSACTION ISOLATION LEVEL $isolation;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub', '$user_id', true);
+          SELECT set_config('request.jwt.claims',
+            '{\"sub\":\"$user_id\",\"role\":\"authenticated\",\"aud\":\"authenticated\"}', true);
+          SELECT pg_sleep(0.4);
+          UPDATE public.organization_members
+             SET role = 'member'
+           WHERE org_id = '$org_id' AND user_id = '$user_id';
+          COMMIT;" >"$logfile" 2>&1
+  }
+
+  set +e
+  run_demotion "$owner_a" "$log_a" &
+  pid_a=$!
+  run_demotion "$owner_b" "$log_b" &
+  pid_b=$!
+  wait "$pid_a"
+  status_a=$?
+  wait "$pid_b"
+  status_b=$?
+  set -e
+
+  remaining="$(docker exec "$DB_CONTAINER" psql -U postgres -d postgres -At -v ON_ERROR_STOP=1 \
+    -c "SELECT count(*) FROM public.organization_members WHERE org_id = '$org_id' AND role = 'owner';")"
+
+  if [[ "$remaining" -lt 1 ]]; then
+    cat "$log_a" "$log_b" >&2
+    cleanup
+    echo "FAIL: concurrent owner demotions removed every owner under $isolation" >&2
+    exit 1
+  fi
+
+  if [[ "$status_a" -eq 0 && "$status_b" -eq 0 ]]; then
+    cleanup
+    echo "FAIL: both owner demotions committed under $isolation" >&2
+    exit 1
+  fi
+
+  if ! grep -Eqi '23514|40001|An organization must retain at least one owner|could not serialize' "$log_a" "$log_b"; then
+    cat "$log_a" "$log_b" >&2
+    cleanup
+    echo "FAIL: a concurrent demotion failed for an unexpected reason under $isolation" >&2
+    exit 1
+  fi
+
+  cleanup
+  echo "PASS: owner invariant preserved under $isolation (remaining owners: $remaining)"
+done
