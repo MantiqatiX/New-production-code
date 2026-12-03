@@ -213,8 +213,11 @@ export function Component() {
 1. User clicks "Upgrade" → `POST /api/billing/create-checkout`
 2. Redirect to Stripe Checkout (`client_reference_id` = orgId)
 3. Stripe fires `checkout.session.completed`
-4. Webhook upserts `subscriptions` table via service role
-5. RLS helper `auth.user_org_ids()` gates premium features automatically
+4. Webhook verifies the Stripe signature and retrieves the current subscription object for update events
+5. The webhook validates the organization UUID, configured price, customer ownership, and existing subscription-to-tenant association before persistence
+6. It recalculates `organizations.plan` from current active/trialing subscriptions; the plan column is not writable by authenticated tenant users
+7. Existing active/trialing/past-due/incomplete subscriptions are managed through the Billing Portal rather than creating a second Checkout subscription
+8. RLS helper `auth.user_org_ids()` gates tenant data access
 
 ---
 
