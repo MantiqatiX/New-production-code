@@ -29,16 +29,16 @@ export function useSubscription(orgId: string | null): SubscriptionState {
   useEffect(() => {
     let cancelled = false
 
-    if (!orgId) {
-      setState({ subscription: null, isPro: false, isEnterprise: false, loading: false })
-      return () => {
-        cancelled = true
-      }
-    }
-
-    const supabase = createClient()
-
     async function loadSubscription() {
+      await Promise.resolve()
+      if (cancelled) return
+
+      if (!orgId) {
+        setState({ subscription: null, isPro: false, isEnterprise: false, loading: false })
+        return
+      }
+
+      const supabase = createClient()
       const { data, error } = await supabase
         .from('subscriptions')
         .select('plan, status, current_period_end, cancel_at_period_end, created_at')
