@@ -79,6 +79,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > MAX_IMAGE_BYTES + 256 * 1024) {
+    return NextResponse.json({ error: "Upload request is too large" }, { status: 413 });
+  }
+
   try {
     const formData = await request.formData();
     const file = formData.get("file");
@@ -105,7 +110,7 @@ export async function POST(request: NextRequest) {
     }
 
     const asset = await sanityClient.assets.upload("image", file, {
-      filename: file.name.slice(0, 120) || "upload",
+      filename: file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "upload",
       contentType: file.type,
     });
     return NextResponse.json({ asset }, { status: 201 });
