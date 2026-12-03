@@ -1,10 +1,10 @@
 # Settlement Reconciliation Evidence
 
-**Project / provider:** NOT CONFIGURED  
-**Currency:** NOT RECORDED  
-**Settlement period:** NOT RECORDED  
-**Source report reference:** NOT RECORDED  
-**Internal ledger snapshot reference:** NOT RECORDED  
+**Project / provider:** NOT CONFIGURED
+**Currency:** NOT RECORDED
+**Settlement period:** NOT RECORDED
+**Source report reference:** NOT RECORDED
+**Internal ledger snapshot reference:** NOT RECORDED
 **Reconciliation owner / reviewer:** NOT RECORDED
 
 Use sanitized references only. Do not commit bank account details, customer data or raw financial exports.
