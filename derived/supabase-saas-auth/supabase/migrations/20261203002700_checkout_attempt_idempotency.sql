@@ -59,7 +59,7 @@ DECLARE
   v_idempotency_key TEXT;
 BEGIN
   IF p_org_id IS NULL
-     OR p_plan NOT IN ('starter', 'pro')
+     OR p_plan IS NULL OR p_plan NOT IN ('starter', 'pro')
      OR p_price_id IS NULL OR length(p_price_id) < 1 OR length(p_price_id) > 255
      OR p_lease_token IS NULL THEN
     RAISE EXCEPTION 'Invalid checkout attempt parameters'
