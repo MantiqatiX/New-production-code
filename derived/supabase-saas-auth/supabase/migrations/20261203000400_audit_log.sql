@@ -22,7 +22,7 @@ CREATE POLICY "Admins can view audit logs"
   ON audit_logs FOR SELECT
   USING (
     org_id IS NOT NULL
-    AND auth.user_org_role(org_id) IN ('owner', 'admin')
+    AND private.user_org_role(org_id) IN ('owner', 'admin')
   );
 
 -- Only the service role (admin client) can insert — never the user directly
