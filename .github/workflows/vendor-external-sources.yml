@@ -1,0 +1,100 @@
+name: Vendor complete external repositories
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/vendor-external-sources.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vendor-external-sources
+  cancel-in-progress: false
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout destination repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare Git LFS
+        run: |
+          git lfs install
+
+      - name: Clone exact external source revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/external-source-clones external-vendor
+          clone_at() {
+            local url="$1" sha="$2" name="$3"
+            local dir="/tmp/external-source-clones/$name"
+            git clone --no-checkout "$url" "$dir"
+            git -C "$dir" checkout --detach "$sha"
+            git -C "$dir" submodule update --init --recursive
+            git -C "$dir" lfs pull || true
+            rm -rf "external-vendor/$name"
+            mkdir -p "external-vendor/$name"
+            rsync -a --delete --exclude='.git' "$dir/" "external-vendor/$name/"
+            printf '%s\n' "$sha" > "external-vendor/$name/.SOURCE-COMMIT"
+          }
+          clone_at https://github.com/MkThingsHQ/mkdirs.git 5ba423d494f82135b4177252b238e0a1f148618c mkdirs
+          clone_at https://github.com/Edraid/nextjs-supabase-saas-starter.git f92b8a894d237bc16d839f13b342e89b9a4a6dc7 supabase-saas-auth
+          clone_at https://github.com/mercurjs/mercur.git 4d643f4c278fb1f0e9828168a41eb0aa4a5c3987 mercur
+
+      - name: Verify snapshot completeness and GitHub file-size limits
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f external-vendor/mkdirs/LICENSE
+          test -f external-vendor/supabase-saas-auth/LICENSE
+          test -f external-vendor/mercur/LICENSE
+          find external-vendor -type f -size +100M -print -quit | grep -q . && {
+            echo "A file exceeds GitHub's 100 MB regular Git file limit. Use Git LFS or a separate release artifact for that file."
+            exit 1
+          } || true
+          find external-vendor -type f | sort > /tmp/vendor-file-list.txt
+          printf 'Vendored files: '
+          wc -l < /tmp/vendor-file-list.txt
+          du -sh external-vendor
+
+      - name: Record source provenance
+        run: |
+          mkdir -p docs
+          cat > external-vendor/README.md <<'EOF'
+          # Complete external source snapshots
+
+          These directories are full working-tree snapshots of third-party public repositories at fixed commits.
+          They are kept separate and unmodified. Their original LICENSE, NOTICE, README, configuration,
+          tests, assets, and other tracked files are retained. Git metadata is intentionally excluded;
+          see each .SOURCE-COMMIT file for the exact upstream revision.
+          
+          - mkdirs: https://github.com/MkThingsHQ/mkdirs
+          - supabase-saas-auth: https://github.com/Edraid/nextjs-supabase-saas-starter
+          - mercur: https://github.com/mercurjs/mercur
+          
+          These are source archives for later evaluation, not yet integrated into MantiqatiX.
+          EOF
+
+      - name: Commit complete source snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add external-vendor
+          if git diff --cached --quiet; then
+            echo "No source snapshot changes."
+            exit 0
+          fi
+          git commit -m "Vendor complete external GitHub source snapshots"
+          git push origin HEAD:main
