@@ -97,11 +97,15 @@ npx supabase db push
 # 009_atomic_organization_onboarding.sql
 # 010_membership_role_guard.sql
 # 011_organization_settings_admin_access.sql
+# 012_invitation_and_webhook_access.sql
 #
 # 002_onboarding.sql is documentation only and adds no database objects.
-# Do not skip migrations 005–011: they complete invitation acceptance,
+# Do not skip migrations 005–012: they complete invitation acceptance,
 # notification compatibility, security hardening, team profile joins,
-# atomic first-owner onboarding, organization-role safeguards, and organization settings RLS.
+# atomic first-owner onboarding, organization-role safeguards, organization settings RLS,
+# invitation role constraints, and server-only webhook signing-secret access.
+# Migration 012 adds its invitation role constraint as NOT VALID so existing rows
+# remain available for review; validate it after checking legacy invitation data.
 ```
 
 ### 4. Configure Supabase Auth
