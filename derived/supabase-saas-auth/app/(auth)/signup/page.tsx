@@ -20,7 +20,7 @@ export default function SignupPage() {
       !requested.startsWith('//') &&
       !requested.includes('\\')
       ? requested
-      : '/dashboard'
+      : '/onboarding'
   }
 
   async function handleSignup(e: React.FormEvent) {
