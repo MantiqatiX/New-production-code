@@ -78,7 +78,7 @@ CREATE POLICY "org_members: owner or admin delete"
 CREATE OR REPLACE FUNCTION public.guard_organization_member_changes()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = ''
 AS $$
 DECLARE
@@ -269,6 +269,7 @@ REVOKE INSERT, DELETE ON public.notifications FROM PUBLIC, anon, authenticated;
 CREATE OR REPLACE FUNCTION public.guard_notification_updates()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY INVOKER
 SET search_path = ''
 AS $$
 BEGIN
@@ -288,7 +289,9 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$;
+
+REVOKE ALL ON FUNCTION public.guard_notification_updates() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS tr_guard_notification_updates ON public.notifications;
 CREATE TRIGGER tr_guard_notification_updates
