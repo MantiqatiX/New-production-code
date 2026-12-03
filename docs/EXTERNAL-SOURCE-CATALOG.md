@@ -42,6 +42,9 @@ The snapshots are preserved as source material. They have not been dependency-in
 - `src/sanity/sanity-adapter.ts` — Sanity-backed Auth.js adapter.
 - `sanity.config.ts` — Sanity Studio configuration.
 - `.env.example` — required integrations and environment variable names.
+- Public website routes cover the home page, search, categories, collections, tags, item detail, blog, and pricing.
+- Protected routes cover dashboard, listing submission, editing, payment, publishing, and account settings. API routes include Auth.js, Stripe webhooks, image upload, email, preview/draft mode, and Open Graph images.
+- The Sanity `item` document includes listing name/slug, featured flag, links, description/introduction, collections, categories, tags, submitter, images, publish date, plan selection, and separate free/pro/sponsor workflow statuses.
 
 ### Setup dependencies
 
@@ -73,6 +76,7 @@ These are review findings, not modifications to the upstream snapshot.
 - Stripe Checkout/Billing Portal and webhook handling.
 - Resend and React Email.
 - Middleware refreshes sessions with `supabase.auth.getUser()` and protects dashboard routes.
+- App routes cover authentication, onboarding, dashboard, team invitations, billing, analytics, API-key management, audit logs, organization settings, profiles, notifications, and Stripe webhooks.
 - Four SQL migration files are present.
 
 ### Database migration inventory
@@ -120,23 +124,19 @@ These findings come from reading the pinned SQL and application files. No migrat
 - `packages/cli`, `packages/create-mercur-app` — CLI and app scaffolding.
 - `packages/plugins/stripe-connector` — Stripe Connect and payout integration.
 - `packages/plugins/magento2-connector` — Magento connector.
-- `integration-tests`, `e2e-tests` — automated test suites.
+- `integration-tests`, `e2e-tests` — automated test suites. The integration suite contains HTTP tests across sellers, offers, commissions, payouts, orders, product edits, product attributes, reviews, permissions, Magento webhooks, and Stripe/payment flows; Playwright E2E tooling is included separately.
 - `templates`, `registry`, `static` — starter templates and registry assets.
 
 ### Core marketplace modules found
 
 The core module tree contains:
-- seller and vendor UI
-- commissions
-- offers
-- payouts
-- product attributes and product edits
-- media
-- custom fields
-- promotion costs
-- reviews
-- telemetry
-- code generation and admin UI support
+- seller and vendor UI (seller status, members, invitations, professional/payment details, seller addresses)
+- commissions (commission rates, values, rules, and providers)
+- offers (seller-specific product/variant offers, SKU/EAN/UPC, inventory controls, shipping profiles, offer conditions)
+- payouts (payout accounts, payout/reversal records, provider abstraction)
+- product attributes and product edits (including review/approval flows)
+- media, custom fields, promotion costs, and reviews
+- telemetry, code generation, and admin UI support
 
 ### Runtime and infrastructure
 
