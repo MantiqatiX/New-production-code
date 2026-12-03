@@ -3,9 +3,17 @@ import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 import { createHash, randomBytes } from 'crypto'
 
+const ApiKeyScopeSchema = z.enum([
+  'identity:read',
+  'team:read',
+  'billing:read',
+  'api_keys:manage',
+])
+
 const CreateKeySchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80),
   org_id: z.string().uuid(),
+  scopes: z.array(ApiKeyScopeSchema).min(1).max(4).default(['identity:read']),
   expires_in_days: z.number().int().min(1).max(365).optional(),
 })
 
@@ -26,7 +34,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await supabase
     .from('api_keys')
-    .select('id, user_id, name, key_prefix, last_used_at, expires_at, revoked_at, created_at')
+    .select('id, user_id, name, key_prefix, scopes, last_used_at, expires_at, revoked_at, created_at')
     .eq('org_id', orgId)
     .is('revoked_at', null)
     .order('created_at', { ascending: false })
@@ -56,7 +64,7 @@ export async function POST(request: Request) {
     return noStoreJson({ error: 'Validation failed', details: parsed.error.flatten().fieldErrors }, { status: 422 })
   }
 
-  const { name, org_id, expires_in_days } = parsed.data
+  const { name, org_id, scopes, expires_in_days } = parsed.data
 
   const { data: membership, error: membershipError } = await supabase
     .from('organization_members')
@@ -86,8 +94,8 @@ export async function POST(request: Request) {
   // RLS is enforced at insert time, even if membership changes after the lookup.
   const { data, error } = await supabase
     .from('api_keys')
-    .insert({ org_id, user_id: user.id, name, key_hash: keyHash, key_prefix: keyPrefix, expires_at: expiresAt })
-    .select('id, name, key_prefix, expires_at, created_at')
+    .insert({ org_id, user_id: user.id, name, key_hash: keyHash, key_prefix: keyPrefix, scopes, expires_at: expiresAt })
+    .select('id, name, key_prefix, scopes, expires_at, created_at')
     .single()
 
   if (error) {
