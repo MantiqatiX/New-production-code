@@ -11,6 +11,7 @@ Format: [version] — date — description
 ### P0 checkout concurrency protection
 - Added migration 027 with a service-role-only, RLS-protected Checkout attempt ledger.
 - Checkout attempts are serialized by organization row locks; concurrent requests cannot create parallel active sessions for the same organization.
+- The original Stripe customer and success/cancel URLs are persisted with the attempt, so retries replay identical Stripe request parameters.
 - A three-minute processing lease can be reclaimed after a crashed or timed-out request while preserving the original Stripe idempotency key.
 - Completed Checkout URLs are reused until the Stripe Session expires; a different plan cannot replace an active attempt, and an expired Session permits a new attempt.
 - Updated the Checkout route to retain the existing owner/admin authorization, active-subscription Billing Portal guard, and Stripe customer reuse behavior.
