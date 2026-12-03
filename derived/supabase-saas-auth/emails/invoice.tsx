@@ -1,7 +1,7 @@
 import {
   Body, Button, Container, Head, Heading,
   Hr, Html, Preview, Row, Column, Section, Text,
-} from '@react-email/components'
+} from 'react-email'
 
 interface InvoiceEmailProps {
   customerName: string
@@ -29,13 +29,10 @@ export function InvoiceEmail({
       <Body style={main}>
         <Container style={container}>
           <Heading style={h1}>Payment receipt</Heading>
-
           <Text style={text}>Hi {customerName},</Text>
           <Text style={text}>
             Thanks for your payment. Here's your receipt for the {planName} plan.
           </Text>
-
-          {/* Invoice summary */}
           <Section style={invoiceBox}>
             <Row>
               <Column><Text style={label}>Invoice</Text></Column>
@@ -55,13 +52,9 @@ export function InvoiceEmail({
               <Column align="right"><Text style={{ ...value, fontWeight: '700', fontSize: '16px', color: '#111827' }}>{amount}</Text></Column>
             </Row>
           </Section>
-
           <Section style={{ margin: '24px 0' }}>
-            <Button href={invoiceUrl} style={button}>
-              Download invoice PDF →
-            </Button>
+            <Button href={invoiceUrl} style={button}>Download invoice PDF →</Button>
           </Section>
-
           <Hr style={hr} />
           <Text style={footer}>
             Questions about this charge? Reply to this email and we'll help you out.

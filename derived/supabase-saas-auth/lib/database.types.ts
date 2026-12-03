@@ -14,7 +14,11 @@ type Relationship = {
   referencedColumns: string[]
 }
 
-type Table<Row, Required extends keyof Row = never, Relations extends Relationship[] = []> = {
+type Table<
+  Row extends Record<string, unknown>,
+  Required extends keyof Row = never,
+  Relations extends Relationship[] = [],
+> = {
   Row: Row
   Insert: Pick<Row, Required> & Partial<Omit<Row, Required>>
   Update: Partial<Row>
