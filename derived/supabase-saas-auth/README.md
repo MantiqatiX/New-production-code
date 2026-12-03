@@ -171,6 +171,25 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 
 ---
 
+### App Router URL map
+
+The `(dashboard)` directory is a Next.js route group and does not become part of the URL:
+
+| Page file | Public route |
+|---|---|
+| `app/(dashboard)/dashboard/page.tsx` | `/dashboard` |
+| `app/(dashboard)/team/page.tsx` | `/team` |
+| `app/(dashboard)/analytics/page.tsx` | `/analytics` |
+| `app/(dashboard)/billing/page.tsx` | `/billing` |
+| `app/(dashboard)/settings/page.tsx` | `/settings` |
+| `app/(dashboard)/org/page.tsx` | `/org` |
+| `app/(dashboard)/api-keys/page.tsx` | `/api-keys` |
+| `app/(dashboard)/audit-log/page.tsx` | `/audit-log` |
+
+The bundled quality workflow is at `.github/workflows/ci.yml`. It is intended to run when this starter folder is extracted as the root of its own repository. While the starter is nested inside New-production-code, GitHub does not execute nested workflow files.
+
+---
+
 ## Auth patterns
 
 ### Server Component
