@@ -1,7 +1,7 @@
 # External Vendor Build Validation — 2026-12-03
 
 **Destination:** `MantiqatiX/New-production-code`  
-**Validation run:** [External vendor build validation #47116372885](https://github.com/MantiqatiX/New-production-code/actions/runs/47116372885)  
+**Validation run:** [External vendor build validation #47116372885](https://github.com/MantiqatiX/New-production-code/actions/runs/47116372885) — completed with expected validation failures.  
 **Method:** each source is copied into a disposable `RUNNER_TEMP` directory; the committed `external-vendor/` snapshots are not edited. All environment values are non-production placeholders.
 
 ## Current results
@@ -9,7 +9,7 @@
 | Source | Install | Static/type check | Production build | Result |
 |---|---|---|---|---|
 | Mercur | Not repeated here | Not repeated here | Not repeated here | Exact pinned SHA has successful upstream CI evidence; see the source completeness audit |
-| Mkdirs | Frozen pnpm install passed | Read-only Biome check failed: 93 errors and 3 warnings; no files were rewritten | Pending in run #47116372885 at the time of this report | Not certified |
+| Mkdirs | Frozen pnpm install passed | Read-only Biome check failed: 93 errors and 3 warnings; no files were rewritten | JavaScript compilation and static generation reached 31/31 pages; export failed at `/sitemap.xml` because the dummy Sanity token returned HTTP 401 | Not certified |
 | Supabase SaaS Auth | pnpm install completed without a lockfile; peer-dependency warnings | TypeScript failed | Next.js compiled JavaScript, then failed during type validation | Not certified |
 
 ## Supabase SaaS Auth — confirmed validation failures
@@ -32,7 +32,7 @@ The upstream frozen pnpm lockfile installed successfully in the disposable worki
 
 The read-only command `pnpm exec biome check .` inspected 346 files and reported 93 errors and 3 warnings, including formatter differences and invalid-use-before-declaration diagnostics in generated Sanity types. It made no changes. The upstream `lint` script is deliberately not invoked because it includes `--write` and would mutate the vendor source.
 
-The production build was still running when this report was first written. Its final result must be added from run #47116372885 before claiming build status.
+The Next.js production build compiled the application and generated 31/31 static pages. The static export then failed while building `/sitemap.xml`: the Sanity query used the deliberately dummy CI token and received HTTP 401 (`Session not found`). This does not prove the same query will fail with a valid project/dataset/token, but it means the production build has not been verified. Repeat in a derived copy using a real, least-privilege non-production Sanity project or a controlled fixture/mocked data source. The 93 Biome diagnostics remain unresolved; no source files were rewritten.
 
 ## Required remediation — derived copies only
 
