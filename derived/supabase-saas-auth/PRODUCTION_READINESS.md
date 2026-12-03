@@ -22,9 +22,10 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Migration 021 prevents browser reads of stored API-key digests.
 - [x] Migration 022 preserves pending invitations when an existing member tries to accept.
 - [x] Migration 023 serializes owner demotion/removal through the parent organization row.
+- [x] Migration 024 moves tenant RLS helpers into the non-exposed `private` schema and updates the policies that call them.
 - [x] Supabase CLI timestamp naming is used for the complete migration chain.
-- [x] A successful CI run replayed migrations 001–021 before migrations 022–023 were added.
-- [ ] Replay all 23 migrations on the latest branch head.
+- [x] A successful CI run replayed migrations 001–021 before migrations 022–024 were added.
+- [ ] Replay all 24 migrations on the latest branch head.
 - [ ] Verify organization deletion cascades with the owner guard enabled.
 - [ ] Validate legacy invitation role constraints after reviewing existing data.
 
@@ -108,7 +109,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 
 | Gate | State | Evidence required |
 |---|---|---|
-| Schema/migrations | In progress | All 23 migrations replay cleanly on latest head |
+| Schema/migrations | In progress | All 24 migrations replay cleanly on latest head |
 | RLS/privileges | In progress | Privilege and functional SQL suites pass on latest head |
 | Owner concurrency | In progress | Two-session tests pass at READ COMMITTED and REPEATABLE READ |
 | Authentication | Pending | End-to-end auth lifecycle tests pass |
