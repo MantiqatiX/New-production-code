@@ -53,6 +53,20 @@ export async function POST(request: Request) {
   }
 
   const supabase = createAdminClient()
+  const { data: claimed, error: claimError } = await supabase.rpc(
+    'claim_stripe_webhook_event',
+    { p_event_id: event.id, p_event_type: event.type }
+  )
+
+  if (claimError) {
+    console.error('Unable to claim Stripe webhook event:', claimError)
+    return noStoreJson({ error: 'Unable to claim webhook event' }, { status: 500 })
+  }
+
+  if (claimed !== true) {
+    // A processed event or an event with an active processing lease is a duplicate.
+    return noStoreJson({ received: true, duplicate: true })
+  }
 
   try {
     switch (event.type) {
@@ -136,7 +150,26 @@ export async function POST(request: Request) {
         // Unknown event types do not affect this application's billing records.
         break
     }
+
+    const { data: completed, error: completionError } = await supabase.rpc(
+      'complete_stripe_webhook_event',
+      { p_event_id: event.id }
+    )
+    if (completionError || completed !== true) {
+      throw completionError ?? new Error('Stripe webhook event could not be marked processed')
+    }
   } catch (error) {
+    const failureMessage = error instanceof Error
+      ? error.message
+      : 'Unknown Stripe webhook processing error'
+    const { error: failureUpdateError } = await supabase.rpc(
+      'fail_stripe_webhook_event',
+      { p_event_id: event.id, p_error: failureMessage }
+    )
+    if (failureUpdateError) {
+      console.error('Unable to persist Stripe webhook failure:', failureUpdateError)
+    }
+
     console.error('Error processing Stripe event ' + event.type + ':', error)
     return noStoreJson({ error: 'Webhook processing failed' }, { status: 500 })
   }

@@ -371,6 +371,39 @@ export type Database = {
           },
         ]
       }
+      stripe_webhook_events: {
+        Row: {
+          attempt_count: number
+          event_id: string
+          event_type: string
+          last_error: string | null
+          locked_at: string | null
+          processed_at: string | null
+          received_at: string
+          status: string
+        }
+        Insert: {
+          attempt_count?: number
+          event_id: string
+          event_type: string
+          last_error?: string | null
+          locked_at?: string | null
+          processed_at?: string | null
+          received_at?: string
+          status: string
+        }
+        Update: {
+          attempt_count?: number
+          event_id?: string
+          event_type?: string
+          last_error?: string | null
+          locked_at?: string | null
+          processed_at?: string | null
+          received_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
       webhooks: {
         Row: {
           created_at: string
@@ -423,12 +456,32 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_stripe_webhook_event: {
+        Args: {
+          p_event_id: string
+          p_event_type: string
+        }
+        Returns: boolean
+      }
+      complete_stripe_webhook_event: {
+        Args: {
+          p_event_id: string
+        }
+        Returns: boolean
+      }
       create_organization: {
         Args: {
           p_name: string
           p_slug: string
         }
         Returns: string
+      }
+      fail_stripe_webhook_event: {
+        Args: {
+          p_error: string
+          p_event_id: string
+        }
+        Returns: boolean
       }
       log_audit_event: {
         Args: {

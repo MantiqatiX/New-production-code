@@ -15,7 +15,8 @@ BEGIN
     'notifications',
     'api_keys',
     'webhooks',
-    'audit_logs'
+    'audit_logs',
+    'stripe_webhook_events'
   ]
   LOOP
     SELECT relrowsecurity
@@ -149,6 +150,36 @@ BEGIN
 
   IF NOT has_function_privilege('service_role', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute the audit insertion function';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.stripe_webhook_events', 'SELECT')
+     OR has_table_privilege('anon', 'public.stripe_webhook_events', 'INSERT')
+     OR has_table_privilege('anon', 'public.stripe_webhook_events', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.stripe_webhook_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.stripe_webhook_events', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.stripe_webhook_events', 'UPDATE') THEN
+    RAISE EXCEPTION 'Browser-facing roles can access the Stripe webhook event ledger';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.stripe_webhook_events', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.stripe_webhook_events', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.stripe_webhook_events', 'UPDATE') THEN
+    RAISE EXCEPTION 'service_role lost access to the Stripe webhook event ledger';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.claim_stripe_webhook_event(text,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.claim_stripe_webhook_event(text,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.complete_stripe_webhook_event(text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.complete_stripe_webhook_event(text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.fail_stripe_webhook_event(text,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.fail_stripe_webhook_event(text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Browser-facing roles can execute a Stripe webhook event ledger function';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'public.claim_stripe_webhook_event(text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.complete_stripe_webhook_event(text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.fail_stripe_webhook_event(text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role cannot execute the Stripe webhook event ledger functions';
   END IF;
 
   IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
