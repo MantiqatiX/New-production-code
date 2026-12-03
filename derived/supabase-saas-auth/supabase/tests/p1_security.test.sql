@@ -374,4 +374,22 @@ BEGIN
 END;
 $p1test$;
 
+
+-- Owner demotion/removal must serialize on the organization row before
+-- counting owners, preventing concurrent requests from orphaning a tenant.
+DO $p1test$
+DECLARE
+  v_definition TEXT;
+BEGIN
+  v_definition := pg_get_functiondef(
+    'public.guard_organization_member_changes()'::regprocedure
+  );
+  IF v_definition NOT ILIKE '%FROM public.organizations%'
+     OR v_definition NOT ILIKE '%FOR UPDATE%'
+     OR v_definition NOT ILIKE '%v_owner_count%' THEN
+    RAISE EXCEPTION 'Last-owner guard is missing its per-organization serialization lock';
+  END IF;
+END;
+$p1test$;
+
 ROLLBACK;
