@@ -398,6 +398,32 @@ BEGIN
     RAISE EXCEPTION 'API-key verifier read denial did not execute';
   END IF;
 
+  -- API key creation is performed only by the authenticated server route
+  -- using the service-role client; browser roles cannot insert key rows.
+  v_blocked := FALSE;
+  BEGIN
+    INSERT INTO public.api_keys (
+      org_id, user_id, name, key_hash, key_prefix
+    ) VALUES (
+      '20000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000001',
+      'Browser-created key',
+      repeat('e', 64),
+      'sk_browser_'
+    );
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: authenticated client inserted an API key';
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Browser-side API-key creation denial did not execute';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.api_keys', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'INSERT') THEN
+    RAISE EXCEPTION 'Authenticated users retain direct API-key insert privileges';
+  END IF;
+
   IF has_table_privilege('authenticated', 'public.webhooks', 'SELECT')
      OR has_table_privilege('authenticated', 'public.webhooks', 'INSERT')
      OR has_table_privilege('authenticated', 'public.webhooks', 'UPDATE')
