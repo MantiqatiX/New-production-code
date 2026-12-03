@@ -65,12 +65,12 @@ export default async function InvitePage({ params }: Props) {
 
         {user ? (
           // User is logged in — accept directly
-          <AcceptInviteButton token={params.token} />
+          <AcceptInviteButton token={token} />
         ) : (
           // Not logged in — redirect to signup with redirect back
           <div className="space-y-3">
             <a
-              href={`/signup?redirectTo=/invite/${params.token}`}
+              href={`/signup?redirectTo=/invite/${token}`}
               className="block w-full py-2.5 text-center bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
             >
               Create account to accept
