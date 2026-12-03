@@ -15,10 +15,19 @@ export default function LoginPage() {
 
   function getSafeRedirectPath() {
     const requested = new URLSearchParams(window.location.search).get('redirectTo')
+    const isAuthRoute = requested
+      ? ['/login', '/signup', '/auth/callback'].some((route) =>
+          requested === route ||
+          requested.startsWith(route + '/') ||
+          requested.startsWith(route + '?')
+        )
+      : false
+
     return requested &&
       requested.startsWith('/') &&
       !requested.startsWith('//') &&
-      !requested.includes('\\')
+      !requested.includes('\\') &&
+      !isAuthRoute
       ? requested
       : '/dashboard'
   }
