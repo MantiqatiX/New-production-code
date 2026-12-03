@@ -8,6 +8,12 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### Invitation and ownership invariants
+- Keep pending invitations unconsumed when the accepting user is already a member of the target organization.
+- Handle a concurrent duplicate membership insert without consuming the invitation.
+- Serialize owner demotions and removals through a write to the parent organization row, with an explicit path for organization-delete cascades.
+- Extend local functional and privilege regression checks for both invariants.
+
 ### Dependency security and tooling
 - Pinned Next.js and eslint-config-next to 15.5.29, the patched Next.js 15 maintenance release available at this audit date.
 - Replaced the deprecated `next lint` script with the ESLint CLI.
