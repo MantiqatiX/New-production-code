@@ -116,11 +116,11 @@ LANGUAGE SQL
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
   SELECT org_id
   FROM public.organization_members
   WHERE user_id = (SELECT auth.uid())
-$;
+$fn$;
 
 CREATE OR REPLACE FUNCTION private.user_org_role(check_org_id UUID)
 RETURNS TEXT
@@ -128,12 +128,12 @@ LANGUAGE SQL
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
   SELECT role
   FROM public.organization_members
   WHERE org_id = check_org_id
     AND user_id = (SELECT auth.uid())
-$;
+$fn$;
 
 REVOKE ALL ON FUNCTION private.user_org_ids() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.user_org_role(UUID) FROM PUBLIC, anon, authenticated;
