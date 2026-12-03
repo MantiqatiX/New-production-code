@@ -12,6 +12,7 @@ export type ResolvedPaidPlan = {
 
 export type CheckoutSessionLike = {
   id: string;
+  client_reference_id?: string | null;
   mode?: string | null;
   status?: string | null;
   payment_status?: string | null;
@@ -118,6 +119,7 @@ export function validateMkdirsCheckoutPayment(input: {
   if (
     metadata.userId !== user._id ||
     metadata.itemId !== item._id ||
+    session.client_reference_id !== item._id ||
     metadata.pricePlan !== expected.plan ||
     metadata.priceId !== expected.priceId
   ) {
