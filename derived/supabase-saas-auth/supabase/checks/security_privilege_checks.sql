@@ -1,4 +1,5 @@
--- Run manually in the Supabase SQL Editor after applying migrations 001 and 003-019.
+-- Run against a disposable local database after applying the full timestamped migration chain.
+-- CLI v3 example: supabase db query --file supabase/checks/security_privilege_checks.sql
 -- Raises an exception if a sensitive privilege regresses.
 
 DO $$
