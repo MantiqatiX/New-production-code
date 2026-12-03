@@ -1,9 +1,0 @@
-[submodule "external-sources/mercur"]
-	path = external-sources/mercur
-	url = https://github.com/mercurjs/mercur.git
-[submodule "external-sources/mkdirs"]
-	path = external-sources/mkdirs
-	url = https://github.com/MkThingsHQ/mkdirs.git
-[submodule "external-sources/supabase-saas-auth"]
-	path = external-sources/supabase-saas-auth
-	url = https://github.com/Edraid/nextjs-supabase-saas-starter.git
