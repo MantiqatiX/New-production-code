@@ -77,6 +77,7 @@ jobs:
       STRIPE_WEBHOOK_SECRET: whsec_placeholder
       STRIPE_PRO_PRICE_ID: price_pro_ci123456
       STRIPE_SPONSOR_PRICE_ID: price_sponsor_ci123456
+      RATE_LIMIT_TRUSTED_IP_HEADER: x-ci-client-ip
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -122,7 +123,12 @@ jobs:
           src/lib/identity-security.ts
           src/lib/mail.ts
           src/lib/payment-security.ts
+          src/lib/rate-limit-key.mjs
+          src/lib/rate-limit-key.test.mjs
+          src/lib/rate-limit.ts
           src/lib/submission.ts
+          scripts/cleanup-rate-limit-buckets.ts
+          src/sanity/schemas/documents/rate-limit-bucket.ts
           src/lib/token-security.ts
           src/lib/utils.ts
           src/lib/workflow-security.mjs
