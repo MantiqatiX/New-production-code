@@ -103,6 +103,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [ ] Commit and verify a lockfile, then replace `npm install` with `npm ci`.
 - [ ] Resolve GitHub Dependency Review API access; npm audit fallback is configured.
 - [ ] Verify clean deployment configuration in a separate repository.
+- [ ] Verify the remote Supabase Project Settings → API Exposed schemas excludes `private`; local `config.toml` does not change remote dashboard settings.
 - [ ] Resolve all dependency, secret, and CodeQL findings.
 
 ## Level 2 — Release gates
