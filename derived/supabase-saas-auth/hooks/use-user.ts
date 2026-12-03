@@ -15,17 +15,39 @@ export function useUser(): UserState {
   const supabase = createClient()
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setState({ user, loading: false })
-    })
+    let active = true
+    let authEventObserved = false
 
-    // Listen for auth changes
+    // Subscribe before the initial lookup so a login/logout event cannot be
+    // overwritten by a slower getUser() response.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setState({ user: session?.user ?? null, loading: false })
+      authEventObserved = true
+      if (active) {
+        setState({ user: session?.user ?? null, loading: false })
+      }
     })
 
-    return () => subscription.unsubscribe()
+    void supabase.auth.getUser()
+      .then(({ data: { user }, error }) => {
+        if (!active || authEventObserved) return
+
+        if (error) {
+          console.error('Unable to load the current user:', error.message)
+        }
+
+        setState({ user: error ? null : user, loading: false })
+      })
+      .catch((error: unknown) => {
+        if (!active || authEventObserved) return
+
+        console.error('Unable to load the current user:', error)
+        setState({ user: null, loading: false })
+      })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
   }, [supabase])
 
   return state
