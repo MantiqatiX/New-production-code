@@ -6,6 +6,21 @@ Format: [version] — date — description
 
 ---
 
+## [Unreleased] — 2026-12-03
+
+### Security and reliability hardening
+- Added atomic organization onboarding and invite-acceptance onboarding completion.
+- Hardened organization role changes and last-owner protection.
+- Restricted authenticated reads of webhook signing secrets and invitation bearer tokens.
+- Moved invitation token retrieval to server-side email delivery only.
+- Hardened Stripe signature verification, subscription-to-tenant association, and organization plan synchronization.
+- Hardened API-key creation/revocation and one-time key responses.
+- Added explicit middleware handling for signed webhooks, invitation pages, password recovery, and unauthenticated API requests.
+- Corrected App Router links and preserved invitation return paths through login and OAuth.
+- Added migration and staging acceptance guidance; production certification remains pending successful CI, database, and Stripe test-mode verification.
+
+---
+
 ## [1.0.0] — 2026-05-20
 
 ### Initial release
