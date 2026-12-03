@@ -102,6 +102,35 @@ export type Database = {
           },
         ]
       }
+      api_key_rate_limits: {
+        Row: {
+          api_key_id: string
+          request_count: number
+          updated_at: string
+          window_started_at: string
+        }
+        Insert: {
+          api_key_id: string
+          request_count?: number
+          updated_at?: string
+          window_started_at?: string
+        }
+        Update: {
+          api_key_id?: string
+          request_count?: number
+          updated_at?: string
+          window_started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_key_rate_limits_api_key_id_fkey"
+            columns: ["api_key_id"]
+            isOneToOne: true
+            referencedRelation: "api_keys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       api_keys: {
         Row: {
           created_at: string
@@ -548,6 +577,14 @@ export type Database = {
           p_session_id: string
         }
         Returns: boolean
+      }
+      consume_api_key_rate_limit: {
+        Args: {
+          p_api_key_id: string
+          p_limit: number
+          p_window_seconds: number
+        }
+        Returns: Json
       }
       claim_stripe_webhook_event: {
         Args: {
