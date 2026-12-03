@@ -1,19 +1,17 @@
--- P1 database regression tests. Run with: supabase test db
+-- P1 security regression tests for the derived Supabase SaaS starter.
+-- Plain PostgreSQL SQL so this file runs in the repository's disposable CI database.
+\set ON_ERROR_STOP on
 BEGIN;
 
-CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(18);
-
--- Disposable fixtures. The surrounding transaction rolls all data back.
 INSERT INTO auth.users (
-  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  id, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
 ) VALUES
-  ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'p1-owner@example.test', 'test-only', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
-  ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'p1-admin@example.test', 'test-only', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
-  ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'p1-invitee@example.test', 'test-only', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
-  ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'p1-other@example.test', 'test-only', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
-  ('00000000-0000-0000-0000-000000000000', '10000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'p1-unverified@example.test', 'test-only', NULL, '{"provider":"email","providers":["email"]}', '{}', now(), now())
+  ('10000000-0000-4000-8000-000000000001', 'p1-owner@example.test', 'test-only', now(), '{"provider":"email"}', '{}', now(), now()),
+  ('10000000-0000-4000-8000-000000000002', 'p1-admin@example.test', 'test-only', now(), '{"provider":"email"}', '{}', now(), now()),
+  ('10000000-0000-4000-8000-000000000003', 'p1-invitee@example.test', 'test-only', now(), '{"provider":"email"}', '{}', now(), now()),
+  ('10000000-0000-4000-8000-000000000004', 'p1-other@example.test', 'test-only', now(), '{"provider":"email"}', '{}', now(), now()),
+  ('10000000-0000-4000-8000-000000000005', 'p1-unverified@example.test', 'test-only', NULL, '{"provider":"email"}', '{}', now(), now())
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.organizations (id, name, slug)
@@ -42,119 +40,6 @@ VALUES (
   'sk_test_'
 );
 
--- Invitation acceptance: correct user can join, and the operation is idempotent.
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
-SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-
-SELECT extensions.is(
-  public.accept_invitation(repeat('a', 64))->>'org_id',
-  '20000000-0000-4000-8000-000000000001',
-  'matching authenticated invitee accepts invitation'
-);
-SELECT extensions.is(
-  (SELECT om.role FROM public.organization_members AS om
-   WHERE om.org_id = '20000000-0000-4000-8000-000000000001'
-     AND om.user_id = '10000000-0000-4000-8000-000000000003'),
-  'member',
-  'accepted invitation creates the invited membership role'
-);
-RESET ROLE;
-
-SELECT extensions.ok(
-  (SELECT i.accepted_at IS NOT NULL FROM public.invitations AS i WHERE i.token = repeat('a', 64)),
-  'successful acceptance consumes the invitation'
-);
-
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
-SELECT extensions.is(
-  public.accept_invitation(repeat('a', 64))->>'already_member',
-  'true',
-  'repeated acceptance for the same member is idempotent'
-);
-RESET ROLE;
-
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
-SELECT extensions.is(
-  public.accept_invitation(repeat('b', 64))->>'error',
-  'invitation_email_mismatch',
-  'invitation cannot be accepted by a different email'
-);
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
-SELECT extensions.is(
-  public.accept_invitation(repeat('c', 64))->>'error',
-  'invitation_expired',
-  'expired invitation is rejected'
-);
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
-SELECT extensions.is(
-  public.accept_invitation(repeat('f', 64))->>'error',
-  'email_not_verified',
-  'unverified email cannot accept an organization invitation'
-);
-RESET ROLE;
-
--- An admin cannot invite a second administrator through direct table access.
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
-SELECT throws_ok(
-  $$INSERT INTO public.invitations (org_id, email, token, role, invited_by)
-    VALUES ('20000000-0000-4000-8000-000000000001', 'p1-new-admin@example.test', repeat('e', 64), 'admin', '10000000-0000-4000-8000-000000000002')$$,
-  '42501',
-  'Only an owner can invite an admin',
-  'admin cannot invite another admin'
-);
-
--- An admin cannot assign the owner role by writing directly to memberships.
-SELECT throws_ok(
-  $$INSERT INTO public.organization_members (org_id, user_id, role)
-    VALUES ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004', 'owner')$$,
-  '42501',
-  'Owner role cannot be assigned through member insertion',
-  'admin cannot create an owner membership'
-);
-RESET ROLE;
-
--- An active member can revoke their own key but cannot rewrite key identity or restore it.
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
-SELECT throws_ok(
-  $$UPDATE public.api_keys SET key_hash = repeat('f', 64)
-    WHERE id = '30000000-0000-4000-8000-000000000001'$$,
-  '42501',
-  'API key records are immutable except for revocation',
-  'member cannot change API key hash'
-);
-SELECT lives_ok(
-  $$UPDATE public.api_keys SET revoked_at = now()
-    WHERE id = '30000000-0000-4000-8000-000000000001'$$,
-  'member can revoke their own API key'
-);
-SELECT throws_ok(
-  $$UPDATE public.api_keys SET revoked_at = NULL
-    WHERE id = '30000000-0000-4000-8000-000000000001'$$,
-  '42501',
-  'API keys may only be revoked',
-  'revoked API key cannot be reactivated by member'
-);
-RESET ROLE;
-
--- Last-owner protection and least-privilege function grants.
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-SELECT throws_ok(
-  $$DELETE FROM public.organization_members
-    WHERE org_id = '20000000-0000-4000-8000-000000000001'
-      AND user_id = '10000000-0000-4000-8000-000000000001'$$,
-  '23514',
-  'The last organization owner cannot be removed',
-  'last owner cannot remove themselves and orphan the organization'
-);
-RESET ROLE;
-
--- Notification payload is server-owned; users may only mark their own rows read.
 INSERT INTO public.notifications (user_id, org_id, type, title, body, data)
 VALUES (
   '10000000-0000-4000-8000-000000000001',
@@ -165,35 +50,222 @@ VALUES (
   '{"safe":true}'
 );
 
+-- A verified invited user accepts the invitation exactly once.
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-SELECT throws_ok(
-  $UPDATE public.notifications SET title = 'Forged title'
-    WHERE user_id = '10000000-0000-4000-8000-000000000001' AND type = 'p1_test'$,
-  '42501',
-  'Notification fields are immutable; only read_at may be set',
-  'user cannot forge notification content'
-);
-SELECT lives_ok(
-  $UPDATE public.notifications SET read_at = now()
-    WHERE user_id = '10000000-0000-4000-8000-000000000001' AND type = 'p1_test'$,
-  'user can mark their own notification as read'
-);
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+DO $$
+DECLARE
+  v_result JSONB;
+BEGIN
+  v_result := public.accept_invitation(repeat('a', 64));
+  IF v_result ->> 'org_id' <> '20000000-0000-4000-8000-000000000001' THEN
+    RAISE EXCEPTION 'Matching invitee failed to accept invitation: %', v_result;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.organization_members
+     WHERE org_id = '20000000-0000-4000-8000-000000000001'
+       AND user_id = '10000000-0000-4000-8000-000000000003'
+       AND role = 'member'
+  ) THEN
+    RAISE EXCEPTION 'Accepted invitation did not create the expected membership';
+  END IF;
+END;
+$$;
 RESET ROLE;
 
-SELECT extensions.ok(
-  NOT has_table_privilege('authenticated', 'public.notifications', 'DELETE'),
-  'authenticated users cannot delete notification rows directly'
-);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.invitations
+     WHERE token = repeat('a', 64) AND accepted_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Successful invitation was not consumed';
+  END IF;
+END;
+$$;
 
-SELECT extensions.ok(
-  NOT has_function_privilege('authenticated', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE'),
-  'audit SECURITY DEFINER helper is not executable by authenticated users'
-);
-SELECT extensions.ok(
-  NOT has_function_privilege('anon', 'private.user_org_ids()', 'EXECUTE'),
-  'organization membership helper is not executable by anonymous users'
-);
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+DO $$
+DECLARE
+  v_result JSONB;
+BEGIN
+  v_result := public.accept_invitation(repeat('a', 64));
+  IF v_result ->> 'already_member' <> 'true' THEN
+    RAISE EXCEPTION 'Repeated invitation acceptance was not idempotent: %', v_result;
+  END IF;
+END;
+$$;
 
-SELECT * FROM extensions.finish();
+-- A different email and an unverified email must not consume a token.
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
+DO $$
+DECLARE
+  v_result JSONB;
+BEGIN
+  v_result := public.accept_invitation(repeat('b', 64));
+  IF v_result ->> 'error' <> 'invitation_email_mismatch' THEN
+    RAISE EXCEPTION 'Mismatched email was not rejected: %', v_result;
+  END IF;
+END;
+$$;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
+DO $$
+DECLARE
+  v_result JSONB;
+BEGIN
+  v_result := public.accept_invitation(repeat('f', 64));
+  IF v_result ->> 'error' <> 'email_not_verified' THEN
+    RAISE EXCEPTION 'Unverified email was not rejected: %', v_result;
+  END IF;
+END;
+$$;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+DO $$
+DECLARE
+  v_result JSONB;
+BEGIN
+  v_result := public.accept_invitation(repeat('c', 64));
+  IF v_result ->> 'error' <> 'invitation_expired' THEN
+    RAISE EXCEPTION 'Expired invitation was not rejected: %', v_result;
+  END IF;
+END;
+$$;
+RESET ROLE;
+
+-- Admins cannot invite another admin or assign owner privileges.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.invitations (org_id, email, token, role, invited_by)
+    VALUES (
+      '20000000-0000-4000-8000-000000000001',
+      'p1-new-admin@example.test',
+      repeat('e', 64),
+      'admin',
+      '10000000-0000-4000-8000-000000000002'
+    );
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: admin invited another admin';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      IF SQLERRM <> 'Only an owner can invite an admin' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    INSERT INTO public.organization_members (org_id, user_id, role)
+    VALUES (
+      '20000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000004',
+      'owner'
+    );
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: admin created an owner';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      IF SQLERRM <> 'Owner role cannot be assigned through member insertion' THEN RAISE; END IF;
+  END;
+END;
+$$;
+RESET ROLE;
+
+-- The active member may revoke their own key but cannot alter key material or restore it.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.api_keys
+       SET key_hash = repeat('f', 64)
+     WHERE id = '30000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: API-key hash changed';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      IF SQLERRM <> 'API key records are immutable except for revocation' THEN RAISE; END IF;
+  END;
+
+  UPDATE public.api_keys
+     SET revoked_at = now()
+   WHERE id = '30000000-0000-4000-8000-000000000001';
+
+  BEGIN
+    UPDATE public.api_keys
+       SET revoked_at = NULL
+     WHERE id = '30000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: revoked API key was reactivated';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      IF SQLERRM <> 'API keys may only be revoked' THEN RAISE; END IF;
+  END;
+END;
+$$;
+RESET ROLE;
+
+-- A tenant cannot orphan its organization by removing its last owner.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+DO $$
+BEGIN
+  BEGIN
+    DELETE FROM public.organization_members
+     WHERE org_id = '20000000-0000-4000-8000-000000000001'
+       AND user_id = '10000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: last owner was deleted';
+  EXCEPTION
+    WHEN SQLSTATE '23514' THEN
+      IF SQLERRM <> 'The last organization owner cannot be removed' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    UPDATE public.notifications
+       SET title = 'Forged title'
+     WHERE user_id = '10000000-0000-4000-8000-000000000001'
+       AND type = 'p1_test';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: notification content was changed';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      IF SQLERRM <> 'Notification fields are immutable; only read_at may be set' THEN RAISE; END IF;
+  END;
+
+  UPDATE public.notifications
+     SET read_at = now()
+   WHERE user_id = '10000000-0000-4000-8000-000000000001'
+     AND type = 'p1_test';
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.notifications
+     WHERE user_id = '10000000-0000-4000-8000-000000000001'
+       AND type = 'p1_test'
+       AND read_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'User could not mark their own notification as read';
+  END IF;
+END;
+$$;
+RESET ROLE;
+
+-- Trusted function privileges and direct notification deletion are restricted.
+DO $$
+BEGIN
+  IF has_table_privilege('authenticated', 'public.notifications', 'DELETE') THEN
+    RAISE EXCEPTION 'Authenticated users can delete notifications';
+  END IF;
+  IF has_function_privilege(
+    'authenticated',
+    'public.log_audit_event(uuid,uuid,text,text,text,jsonb)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Authenticated users can execute the privileged audit function';
+  END IF;
+  IF has_function_privilege('anon', 'private.user_org_ids()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous users can execute tenant helper functions';
+  END IF;
+END;
+$$;
+
 ROLLBACK;
