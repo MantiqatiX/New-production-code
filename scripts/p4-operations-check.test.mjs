@@ -138,3 +138,94 @@ test("requires verified development and preview, but not verified production, fo
   const errors = validateP4Contract(contract);
   assert.ok(errors.some((error) => error.includes("verified development and preview")));
 });
+
+test("rejects a restore drill with a non-UTC or invalid calendar timestamp", () => {
+  const contract = clone();
+  contract.backup_restore.rpo_target_minutes = 10;
+  contract.backup_restore.rto_target_minutes = 60;
+  Object.assign(contract.backup_restore.restore_drill, {
+    status: "PASS",
+    evidence_ref: "evidence://restore",
+    backup_ref: "backup://snapshot",
+    restored_at_utc: "2026-02-31T10:00:00.000Z",
+    restore_environment: "isolated-preview",
+    measured_rpo_minutes: 2,
+    measured_rto_minutes: 20,
+    integrity_checks_passed: true,
+  });
+  assert.ok(validateP4Contract(contract).some((error) => error.includes("valid ISO-8601 UTC restored_at_utc")));
+});
+
+test("rejects an alert delivery drill with a local-offset timestamp", () => {
+  const contract = clone();
+  Object.assign(contract.observability.alert_delivery_drill, {
+    status: "PASS",
+    evidence_ref: "evidence://alert",
+    tested_at_utc: "2026-12-04T12:00:00+02:00",
+    alert_received_by: "on-call",
+    synthetic_signal: "test-alert",
+    recovery_confirmed: true,
+  });
+  assert.ok(validateP4Contract(contract).some((error) => error.includes("alert delivery drill requires evidence, timestamp")));
+});
+
+test("rejects an incident tabletop drill with a malformed completion timestamp", () => {
+  const contract = clone();
+  Object.assign(contract.incident_response.tabletop_drill, {
+    status: "PASS",
+    evidence_ref: "evidence://incident-tabletop",
+    completed_at_utc: "yesterday",
+    actions_tracked: true,
+  });
+  assert.ok(validateP4Contract(contract).some((error) => error.includes("tabletop drill requires evidence, completion time")));
+});
+
+test("rejects a rollback drill with a timestamp lacking the UTC marker", () => {
+  const contract = clone();
+  Object.assign(contract.rollback.drill, {
+    status: "PASS",
+    evidence_ref: "evidence://rollback",
+    previous_artifact_ref: "artifact://previous",
+    completed_at_utc: "2026-12-04T10:00:00",
+    health_checks_passed: true,
+  });
+  assert.ok(validateP4Contract(contract).some((error) => error.includes("rollback drill requires evidence, previous artifact, completion time")));
+});
+
+test("accepts valid ISO-8601 UTC drill timestamps with or without milliseconds", () => {
+  const contract = clone();
+  contract.backup_restore.rpo_target_minutes = 10;
+  contract.backup_restore.rto_target_minutes = 60;
+  Object.assign(contract.backup_restore.restore_drill, {
+    status: "PASS",
+    evidence_ref: "evidence://restore",
+    backup_ref: "backup://snapshot",
+    restored_at_utc: "2026-12-04T10:00:00Z",
+    restore_environment: "isolated-preview",
+    measured_rpo_minutes: 2,
+    measured_rto_minutes: 20,
+    integrity_checks_passed: true,
+  });
+  Object.assign(contract.observability.alert_delivery_drill, {
+    status: "PASS",
+    evidence_ref: "evidence://alert",
+    tested_at_utc: "2026-12-04T10:00:00.125Z",
+    alert_received_by: "on-call",
+    synthetic_signal: "test-alert",
+    recovery_confirmed: true,
+  });
+  Object.assign(contract.incident_response.tabletop_drill, {
+    status: "PASS",
+    evidence_ref: "evidence://incident-tabletop",
+    completed_at_utc: "2026-12-04T10:00:00.250Z",
+    actions_tracked: true,
+  });
+  Object.assign(contract.rollback.drill, {
+    status: "PASS",
+    evidence_ref: "evidence://rollback",
+    previous_artifact_ref: "artifact://previous",
+    completed_at_utc: "2026-12-04T10:00:00.500Z",
+    health_checks_passed: true,
+  });
+  assert.deepEqual(validateP4Contract(contract), []);
+});
