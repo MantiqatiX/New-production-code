@@ -1,9 +1,9 @@
 name: Vendor complete external repositories
-# Runs on this workflow's next push so the initial snapshot is populated automatically.
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -16,8 +16,6 @@ concurrency:
 jobs:
   vendor:
     runs-on: ubuntu-latest
-    env:
-      GITHUB_TOKEN: ${{ github.token }}
     timeout-minutes: 90
     steps:
       - name: Checkout destination repository
@@ -25,176 +23,114 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: \${{ secrets.GITHUB_TOKEN }}
 
-      - name: Prepare Git LFS
+      - name: Install and prepare Git LFS
         run: |
+          set -euo pipefail
           git lfs install
 
-      - name: Clone exact external source revisions
+      - name: Download pinned public source repositories
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p /tmp/external-source-clones external-vendor
+
           clone_at() {
-            local url="$1" sha="$2" name="$3" upstream="$4"
+            local url="$1"
+            local sha="$2"
+            local name="$3"
             local dir="/tmp/external-source-clones/$name"
+
             git clone --no-checkout "$url" "$dir"
-            git -C "$dir" config core.sparseCheckout false
-            git -C "$dir" sparse-checkout disable || true
             git -C "$dir" checkout --detach "$sha"
             git -C "$dir" reset --hard "$sha"
             git -C "$dir" clean -fdx
-            git -C "$dir" submodule update --init --recursive
-            git -C "$dir" lfs pull || true
-            git -C "$dir" lfs checkout || true
+            git -C "$dir" lfs pull
+            git -C "$dir" lfs checkout
+
             rm -rf "external-vendor/$name"
             mkdir -p "external-vendor/$name"
             rsync -a --delete --exclude='.git' "$dir/" "external-vendor/$name/"
             printf '%s\n' "$sha" > "external-vendor/$name/.SOURCE-COMMIT"
-            curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${upstream}/git/trees/${sha}?recursive=1" | jq -r '.tree[] | select(.type == "blob") | .path' | LC_ALL=C sort > "/tmp/$name.upstream"
-            git -C "$dir" ls-tree -r --name-only "$sha" | LC_ALL=C sort > "/tmp/$name.expected"
-            (cd "external-vendor/$name" && find . \( -type f -o -type l \) -printf '%P\n' | grep -v '^\.SOURCE-COMMIT$' | LC_ALL=C sort) > "/tmp/$name.actual"
-            echo "GitHub API files: $(wc -l < "/tmp/$name.upstream"); cloned tree files: $(wc -l < "/tmp/$name.expected"); copied files: $(wc -l < "/tmp/$name.actual")"
-            if ! diff -u "/tmp/$name.upstream" "/tmp/$name.expected"; then
-              echo "The local clone does not contain the complete upstream GitHub tree for $name"
+
+            git -C "$dir" ls-tree -r --name-only "$sha" | LC_ALL=C sort > "/tmp/$name.expected-paths"
+            (
+              cd "external-vendor/$name"
+              find . \( -type f -o -type l \) -printf '%P\n' \
+                | grep -v '^\.SOURCE-COMMIT$' \
+                | LC_ALL=C sort
+            ) > "/tmp/$name.actual-paths"
+
+            if ! diff -u "/tmp/$name.expected-paths" "/tmp/$name.actual-paths"; then
+              echo "The copied working tree is incomplete for $name"
               exit 1
             fi
-            if ! diff -u "/tmp/$name.upstream" "/tmp/$name.actual"; then
-              echo "The copied snapshot does not match the complete upstream GitHub tree for $name"
-              exit 1
-            fi
-            echo "Upstream-to-clone-to-copy verification passed for $name"
+
+            echo "$name: copied all $(wc -l < "/tmp/$name.expected-paths") upstream paths"
           }
-          clone_at https://github.com/MkThingsHQ/mkdirs.git 5ba423d494f82135b4177252b238e0a1f148618c mkdirs MkThingsHQ/mkdirs
-          clone_at https://github.com/Edraid/nextjs-supabase-saas-starter.git f92b8a894d237bc16d839f13b342e89b9a4a6dc7 supabase-saas-auth Edraid/nextjs-supabase-saas-starter
-          clone_at https://github.com/mercurjs/mercur.git 4d643f4c278fb1f0e9828168a41eb0aa4a5c3987 mercur mercurjs/mercur
 
-      - name: Verify snapshot completeness and GitHub file-size limits
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f external-vendor/mkdirs/LICENSE
-          test -f external-vendor/supabase-saas-auth/LICENSE
-          test -f external-vendor/mercur/LICENSE
-          find external-vendor -type f -size +100M -print -quit | grep -q . && {
-            echo "A file exceeds GitHub's 100 MB regular Git file limit. Use Git LFS or a separate release artifact for that file."
-            exit 1
-          } || true
-          find external-vendor -type f | sort > /tmp/vendor-file-list.txt
-          printf 'Vendored files: '
-          wc -l < /tmp/vendor-file-list.txt
-          du -sh external-vendor
-
-      - name: Record source provenance
-        run: |
-          mkdir -p docs
-          cat > external-vendor/README.md <<'EOF'
-          # Complete external source snapshots
-
-          These directories are full working-tree snapshots of third-party public repositories at fixed commits.
-          They are kept separate and unmodified. Their original LICENSE, NOTICE, README, configuration,
-          tests, assets, and other tracked files are retained. Git metadata is intentionally excluded;
-          see each .SOURCE-COMMIT file for the exact upstream revision.
-          
-          - mkdirs: https://github.com/MkThingsHQ/mkdirs
-          - supabase-saas-auth: https://github.com/Edraid/nextjs-supabase-saas-starter
-          - mercur: https://github.com/mercurjs/mercur
-          
-          These are source archives for later evaluation, not yet integrated into MantiqatiX.
-          EOF
-
-      - name: Commit complete source snapshots
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Force-add vendor snapshots so upstream files hidden by destination .gitignore rules are committed.
-          git add -f external-vendor
-
-          # Verify the actual Git index tree against each pinned upstream Git tree (paths, modes, and blob SHAs).
-          index_tree="$(git write-tree)"
-          for name in mkdirs supabase-saas-auth mercur; do
-            sha="$(cat "external-vendor/$name/.SOURCE-COMMIT")"
-            source_dir="/tmp/external-source-clones/$name"
-            git -C "$source_dir" ls-tree -r "$sha" | LC_ALL=C sort > "/tmp/$name.expected-index-tree"
-            git ls-tree -r "$index_tree" -- "external-vendor/$name" \
-              | sed "s#\texternal-vendor/$name/#\t#" \
-              | LC_ALL=C sort > "/tmp/$name.actual-index-tree"
-            if ! diff -u "/tmp/$name.expected-index-tree" "/tmp/$name.actual-index-tree"; then
-              echo "Committed Git index does not exactly match upstream for $name"
-              exit 1
-            fi
-            echo "Git index tree matches upstream for $name"
-          done
-
-          if git diff --cached --quiet; then
-            echo "No source snapshot changes."
-            exit 0
-          fi
-          git commit -m "Vendor complete external GitHub source snapshots"
-          git push origin HEAD:main
- | LC_ALL=C sort) > "/tmp/$name.actual"
-            echo "GitHub API files: $(wc -l < "/tmp/$name.upstream"); cloned tree files: $(wc -l < "/tmp/$name.expected"); copied files: $(wc -l < "/tmp/$name.actual")"
-            if ! diff -u "/tmp/$name.upstream" "/tmp/$name.expected"; then
-              echo "The local clone does not contain the complete upstream GitHub tree for $name"
-              exit 1
-            fi
-            if ! diff -u "/tmp/$name.upstream" "/tmp/$name.actual"; then
-              echo "The copied snapshot does not match the complete upstream GitHub tree for $name"
-              exit 1
-            fi
-            echo "Upstream-to-clone-to-copy verification passed for $name"
-          }
           clone_at https://github.com/MkThingsHQ/mkdirs.git 5ba423d494f82135b4177252b238e0a1f148618c mkdirs
           clone_at https://github.com/Edraid/nextjs-supabase-saas-starter.git f92b8a894d237bc16d839f13b342e89b9a4a6dc7 supabase-saas-auth
           clone_at https://github.com/mercurjs/mercur.git 4d643f4c278fb1f0e9828168a41eb0aa4a5c3987 mercur
 
-      - name: Verify snapshot completeness and GitHub file-size limits
+      - name: Stage all source files and verify Git object trees
         shell: bash
         run: |
           set -euo pipefail
+
           test -f external-vendor/mkdirs/LICENSE
           test -f external-vendor/supabase-saas-auth/LICENSE
           test -f external-vendor/mercur/LICENSE
-          find external-vendor -type f -size +100M -print -quit | grep -q . && {
-            echo "A file exceeds GitHub's 100 MB regular Git file limit. Use Git LFS or a separate release artifact for that file."
+
+          if find external-vendor -type f -size +100M -print -quit | grep -q .; then
+            echo "A regular file exceeds GitHub's 100 MB file limit."
             exit 1
-          } || true
-          find external-vendor -type f | sort > /tmp/vendor-file-list.txt
-          printf 'Vendored files: '
-          wc -l < /tmp/vendor-file-list.txt
+          fi
+
+          # Force-add files that may be excluded by this repository's .gitignore rules.
+          git add -f external-vendor
+          index_tree="$(git write-tree)"
+
+          for name in mkdirs supabase-saas-auth mercur; do
+            sha="$(cat "external-vendor/$name/.SOURCE-COMMIT")"
+            source_dir="/tmp/external-source-clones/$name"
+
+            git -C "$source_dir" ls-tree -r "$sha" \
+              | LC_ALL=C sort > "/tmp/$name.expected-tree"
+
+            git ls-tree -r "$index_tree" -- "external-vendor/$name" \
+              | sed "s#	external-vendor/$name/#	#" \
+              | grep -v "$(printf '\t')\\.SOURCE-COMMIT$" \
+              | LC_ALL=C sort > "/tmp/$name.index-tree"
+
+            if ! diff -u "/tmp/$name.expected-tree" "/tmp/$name.index-tree"; then
+              echo "Git index paths, modes, or blob SHAs differ from upstream for $name"
+              exit 1
+            fi
+
+            echo "$name: staged Git tree exactly matches upstream commit $sha"
+          done
+
+          if find external-vendor -type f -size +100M -print -quit | grep -q .; then
+            echo "A file exceeds GitHub's regular Git file size limit."
+            exit 1
+          fi
+
+          echo "Total source snapshot size:"
           du -sh external-vendor
 
-      - name: Record source provenance
-        run: |
-          mkdir -p docs
-          cat > external-vendor/README.md <<'EOF'
-          # Complete external source snapshots
-
-          These directories are full working-tree snapshots of third-party public repositories at fixed commits.
-          They are kept separate and unmodified. Their original LICENSE, NOTICE, README, configuration,
-          tests, assets, and other tracked files are retained. Git metadata is intentionally excluded;
-          see each .SOURCE-COMMIT file for the exact upstream revision.
-          
-          - mkdirs: https://github.com/MkThingsHQ/mkdirs
-          - supabase-saas-auth: https://github.com/Edraid/nextjs-supabase-saas-starter
-          - mercur: https://github.com/mercurjs/mercur
-          
-          These are source archives for later evaluation, not yet integrated into MantiqatiX.
-          EOF
-
-      - name: Commit complete source snapshots
+      - name: Commit verified source snapshots
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add external-vendor
+
           if git diff --cached --quiet; then
-            echo "No source snapshot changes."
+            echo "All snapshots are already complete and verified."
             exit 0
           fi
-          git commit -m "Vendor complete external GitHub source snapshots"
+
+          git commit -m "Complete pinned external GitHub source snapshots"
           git push origin HEAD:main
