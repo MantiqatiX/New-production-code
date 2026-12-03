@@ -73,6 +73,35 @@ export const itemSimpleFields = /* groq */ `
   tags[]->,
 `;
 
+export const itemPublicFields = /* groq */ `
+  _id,
+  _createdAt,
+  name,
+  slug,
+  description,
+  link,
+  affiliateLink,
+  sponsor,
+  sponsorStartDate,
+  sponsorEndDate,
+  featured,
+  icon {
+    ...,
+    "blurDataURL": asset->metadata.lqip,
+    "imageColor": asset->metadata.palette.dominant.background,
+  },
+  image {
+    ...,
+    "blurDataURL": asset->metadata.lqip,
+    "imageColor": asset->metadata.palette.dominant.background,
+  },
+  publishDate,
+  submitter->{ _id, name, image, link },
+  collections[]->,
+  categories[]->,
+  tags[]->,
+`;
+
 const itemFields = /* groq */ `
   ${itemSimpleFields}
   introduction,
@@ -86,18 +115,18 @@ const itemFieldsWithRelated = /* groq */ `
     && forceHidden != true
     && sponsor != true
     && count(categories[@._ref in ^.^.categories[]._ref]) > 0 && _id != ^._id] 
-    | order(publishedDate desc, _createdAt desc) [0...3] {
-      ${itemSimpleFields}
+    | order(publishDate desc, _createdAt desc) [0...3] {
+      ${itemPublicFields}
   },
-  ${itemSimpleFields}
+  ${itemPublicFields}
 `;
 
 export const itemByIdQuery = defineQuery(`*[_type == "item" && _id == $id][0] {
   ${itemSimpleFields}
 }`);
 
-export const itemInfoBySlugQuery = defineQuery(`*[_type == "item" && slug.current == $slug][0] {
-  ${itemSimpleFields}
+export const itemInfoBySlugQuery = defineQuery(`*[_type == "item" && slug.current == $slug && forceHidden != true][0] {
+  ${itemPublicFields}
 }`);
 
 export const itemFullInfoByIdQuery = defineQuery(`*[_type == "item" && _id == $id][0] {
@@ -119,7 +148,7 @@ export const itemListQuery = defineQuery(`*[_type == "item" && defined(slug.curr
   && forceHidden != true
   && sponsor != true]
   | order(coalesce(featured, false) desc, publishDate desc) {
-    ${itemSimpleFields}
+    ${itemPublicFields}
 }`);
 
 // get sponsor items
@@ -130,7 +159,7 @@ export const sponsorItemListQuery = defineQuery(`*[_type == "item" && defined(sl
   && sponsorStartDate <= now()
   && sponsorEndDate >= now()] 
   | order(coalesce(featured, false) desc, publishDate desc) {
-    ${itemSimpleFields}
+    ${itemPublicFields}
 }`);
 
 export const itemListOfFeaturedQuery = defineQuery(`*[_type == "item" && defined(slug.current) 
@@ -139,7 +168,7 @@ export const itemListOfFeaturedQuery = defineQuery(`*[_type == "item" && defined
   && sponsor != true
   && featured == true] 
   | order(coalesce(featured, false) desc, publishDate desc) [0...$count] {
-    ${itemSimpleFields}
+    ${itemPublicFields}
 }`);
 
 export const itemListOfLatestQuery = defineQuery(`*[_type == "item" && defined(slug.current) 
@@ -147,7 +176,7 @@ export const itemListOfLatestQuery = defineQuery(`*[_type == "item" && defined(s
   && forceHidden != true
   && sponsor != true] 
   | order(coalesce(featured, false) desc, publishDate desc) [0...$count] {
-    ${itemSimpleFields}
+    ${itemPublicFields}
 }`);
 
 export const collectionListQuery = defineQuery(`*[_type == "collection" && defined(slug.current)] 
