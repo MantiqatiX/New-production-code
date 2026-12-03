@@ -147,7 +147,11 @@ export async function edit(
     };
 
     // console.log("edit, data:", data);
-    const res = await sanityClient.patch(id).set(data).commit();
+    const res = await sanityClient
+      .patch(id)
+      .ifRevisionId(item._rev)
+      .set(data)
+      .commit();
     if (!res) {
       console.log("edit, fail");
       return { status: "error", message: "Failed to update item" };
