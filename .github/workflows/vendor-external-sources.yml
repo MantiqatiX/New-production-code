@@ -4,8 +4,6 @@ name: Vendor complete external repositories
 on:
   push:
     branches: [main]
-    paths:
-      - .github/workflows/vendor-external-sources.yml
   workflow_dispatch:
 
 permissions:
