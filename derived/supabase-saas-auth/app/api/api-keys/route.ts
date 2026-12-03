@@ -26,7 +26,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await supabase
     .from('api_keys')
-    .select('id, name, key_prefix, last_used_at, expires_at, revoked_at, created_at')
+    .select('id, user_id, name, key_prefix, last_used_at, expires_at, revoked_at, created_at')
     .eq('org_id', orgId)
     .is('revoked_at', null)
     .order('created_at', { ascending: false })
