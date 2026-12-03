@@ -1,8 +1,8 @@
 # P2 — Supabase SaaS Derived Starter Validation
 
-**Scope:** `derived/supabase-saas-auth/` only.  
-**Change:** migration `005_p2_integrity_hardening.sql`.  
-**Upstream preservation:** `external-vendor/supabase-saas-auth/` remains untouched.  
+**Scope:** `derived/supabase-saas-auth/` only.
+**Change:** migration `005_p2_integrity_hardening.sql`.
+**Upstream preservation:** `external-vendor/supabase-saas-auth/` remains untouched.
 **Production impact:** none. This change has not been applied to any live Supabase project.
 
 ## Included changes
