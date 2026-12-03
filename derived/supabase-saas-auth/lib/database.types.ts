@@ -49,6 +49,9 @@ export type Database = {
           session_expires_at: string | null
           status: string
           stripe_session_id: string | null
+          stripe_customer_id: string | null
+          success_url: string
+          cancel_url: string
           updated_at: string
         }
         Insert: {
@@ -65,6 +68,9 @@ export type Database = {
           session_expires_at?: string | null
           status: string
           stripe_session_id?: string | null
+          stripe_customer_id?: string | null
+          success_url: string
+          cancel_url: string
           updated_at?: string
         }
         Update: {
@@ -81,6 +87,9 @@ export type Database = {
           session_expires_at?: string | null
           status?: string
           stripe_session_id?: string | null
+          stripe_customer_id?: string | null
+          success_url?: string
+          cancel_url?: string
           updated_at?: string
         }
         Relationships: [
@@ -520,10 +529,13 @@ export type Database = {
       }
       claim_checkout_attempt: {
         Args: {
+          p_cancel_url: string
           p_lease_token: string
           p_org_id: string
           p_plan: string
           p_price_id: string
+          p_stripe_customer_id: string | null
+          p_success_url: string
         }
         Returns: Json
       }
