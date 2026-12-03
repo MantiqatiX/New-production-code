@@ -1,6 +1,6 @@
 # Supply-chain and framework security audit
 
-Audit date: 2026-12-03  
+Audit date: 2026-12-03
 Scope: `derived/supabase-saas-auth/` and its GitHub Actions workflows.
 
 ## 1. Framework version finding
