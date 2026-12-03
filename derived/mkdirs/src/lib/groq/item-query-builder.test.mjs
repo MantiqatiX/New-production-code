@@ -51,7 +51,7 @@ test("bounds page offsets, page size, search text and tag count", () => {
   );
   assert.equal(result.params.searchPattern.length, 122);
   assert.equal(result.params.tagList.length, 20);
-  assert.match(result.dataQuery, /\[119988\.\.\.120038\]/);
+  assert.match(result.dataQuery, /\[499950\.\.\.500000\]/);
 });
 
 test("unknown filters are ignored and default sorting remains stable", () => {
