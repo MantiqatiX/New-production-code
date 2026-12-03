@@ -73,6 +73,32 @@ BEGIN
      OR has_column_privilege('authenticated', 'public.profiles', 'id', 'UPDATE') THEN
     RAISE EXCEPTION 'authenticated role can mutate protected profile fields';
   END IF;
+  
+  IF has_column_privilege('authenticated', 'public.profiles', 'id', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.profiles', 'DELETE') THEN
+    RAISE EXCEPTION 'authenticated role can directly create or delete profile rows';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.notifications', 'title', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.notifications', 'message', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.notifications', 'data', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.notifications', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.notifications', 'DELETE') THEN
+    RAISE EXCEPTION 'authenticated role can modify notification content or create/delete notifications';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.notifications', 'read', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role cannot mark its notifications as read';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'untrusted roles can execute the audit insertion function';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'public.log_audit_event(uuid,uuid,text,text,text,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role cannot execute the audit insertion function';
+  END IF;
 
   IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
     RAISE EXCEPTION 'authenticated role cannot update its profile display name';
