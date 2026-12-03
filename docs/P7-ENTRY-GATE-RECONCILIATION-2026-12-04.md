@@ -14,7 +14,7 @@ This audit records the actual blockers and defines the safe order for continuing
 
 | Phase | Pull request | Head | State at audit | Gate |
 |---|---|---|---|---|
-| P1 | [#16](https://github.com/MantiqatiX/New-production-code/pull/16) | `fix/supabase-integrated-ci` predecessor stack | Open / Draft | Not certified |
+| P1 | [#16](https://github.com/MantiqatiX/New-production-code/pull/16) | `phase/p1-reusable-foundation` | Open / Draft | Not certified |
 | P2 | [#18](https://github.com/MantiqatiX/New-production-code/pull/18) | `p2/supabase-invitation-notification-hardening` | Open / Draft | Not certified |
 | P3 | [#17](https://github.com/MantiqatiX/New-production-code/pull/17) | `eee0b81bd6e23fde0c596a46a19ad5a1319ab956` | Open / Draft | Latest CI queued |
 | P4 | [#19](https://github.com/MantiqatiX/New-production-code/pull/19) | `e99e8922c6fd9b70c512756c4e13145b928968a0` | Open / Draft; mergeable=false | Stack stale |
@@ -24,9 +24,27 @@ The default branch remains `main`. Searches for phase-specific branches and PRs 
 
 ## Confirmed ancestry problems
 
-### P4 is not based on the latest P3 head
+### P3 includes the latest main branch; P4 does not
 
-The P4 PR records base SHA `1513e59b0d5a66ca00b19bae58a36d0050acae3e`, while the current P3 head is `eee0b81bd6e23fde0c596a46a19ad5a1319ab956`.
+The main head observed during this audit was `97ab9f6bd56fabce97e6082cf61b8b56f9ada579`.
+
+GitHub compare result for main head → P3 head:
+
+- Status: `ahead`
+- P3-only commits: 38
+- Main-only commits missing from P3: 0
+- Merge base: `97ab9f6bd56fabce97e6082cf61b8b56f9ada579`
+
+P3 is therefore based on the current main history.
+
+GitHub compare result for main head → P4 head:
+
+- Status: `diverged`
+- P4-only commits: 18
+- Main-only commits missing from P4: 5
+- Merge base: `b71ececf9a54a794c8b2b7c46ed9981a92c6f88d`
+
+The P4 PR also records base SHA `1513e59b0d5a66ca00b19bae58a36d0050acae3e`, while the current P3 head is `eee0b81bd6e23fde0c596a46a19ad5a1319ab956`.
 
 GitHub compare result for current P3 head → P4 head:
 
