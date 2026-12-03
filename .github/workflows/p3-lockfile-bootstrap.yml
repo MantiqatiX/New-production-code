@@ -63,15 +63,41 @@ jobs:
             echo "Refusing to write lockfiles outside the dedicated P3 branch."
             exit 1
           fi
+
+          GENERATED_DIR="${RUNNER_TEMP}/p3-generated-lockfiles"
+          mkdir -p "${GENERATED_DIR}"
+          cp templates/react-vite/package-lock.json "${GENERATED_DIR}/react-vite-package-lock.json"
+          cp templates/nextjs/package-lock.json "${GENERATED_DIR}/nextjs-package-lock.json"
+          cp templates/node-api/package-lock.json "${GENERATED_DIR}/node-api-package-lock.json"
+          cp templates/python-api/requirements.lock "${GENERATED_DIR}/python-requirements.lock"
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add templates/react-vite/package-lock.json templates/nextjs/package-lock.json templates/node-api/package-lock.json templates/python-api/requirements.lock
-          if git diff --cached --quiet; then
-            echo "Lockfiles are already current."
-            exit 0
-          fi
-          git commit -m "build: add reproducible npm lockfiles for starters"
-          git push origin "HEAD:${TARGET_BRANCH}"
+
+          for attempt in 1 2 3; do
+            git fetch origin "${TARGET_BRANCH}"
+            git reset --hard FETCH_HEAD
+
+            cp "${GENERATED_DIR}/react-vite-package-lock.json" templates/react-vite/package-lock.json
+            cp "${GENERATED_DIR}/nextjs-package-lock.json" templates/nextjs/package-lock.json
+            cp "${GENERATED_DIR}/node-api-package-lock.json" templates/node-api/package-lock.json
+            cp "${GENERATED_DIR}/python-requirements.lock" templates/python-api/requirements.lock
+
+            git add templates/react-vite/package-lock.json templates/nextjs/package-lock.json templates/node-api/package-lock.json templates/python-api/requirements.lock
+            if git diff --cached --quiet; then
+              echo "Lockfiles are already current."
+              exit 0
+            fi
+
+            git commit -m "build: add reproducible starter dependency lockfiles"
+            if git push origin "HEAD:${TARGET_BRANCH}"; then
+              exit 0
+            fi
+            echo "Branch advanced during push attempt ${attempt}; retrying against latest remote head."
+          done
+
+          echo "Could not update the P3 branch after three fast-forward attempts."
+          exit 1
 
       - name: Upload generated lockfiles for review
         uses: actions/upload-artifact@v4
