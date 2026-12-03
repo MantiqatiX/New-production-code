@@ -14,11 +14,19 @@ import { getItemLinkInWebsite } from "@/lib/utils";
 import { sanityClient } from "@/sanity/lib/client";
 import { sanityFetch } from "@/sanity/lib/fetch";
 import { itemSimpleFields } from "@/sanity/lib/queries";
+import type { Order } from "@/sanity.types";
 import type { ItemInfo } from "@/types";
 import type Stripe from "stripe";
 
 type PaymentItem = ItemInfo & {
   _rev: string;
+};
+
+type PaymentOrder = Order & {
+  notificationLeaseUntil?: string;
+  emailSentAt?: string;
+  discordSentAt?: string;
+  discordSkippedAt?: string;
 };
 
 function getId(value: string | { id: string } | null | undefined): string | null {
@@ -31,21 +39,147 @@ function getOrderId(sessionId: string): string {
   return `order.${digest}`;
 }
 
-async function updateNotificationStatus(orderId: string, status: "sent" | "failed") {
+async function updateNotificationStatus(
+  orderId: string,
+  status: "sent" | "failed",
+): Promise<boolean> {
   try {
     await sanityClient
       .patch(orderId)
       .set({ notificationStatus: status })
+      .unset(["notificationLeaseUntil"])
       .commit();
+    return true;
   } catch (error) {
     console.error("Unable to update order notification status:", error);
+    return false;
+  }
+}
+
+async function stampNotificationChannel(
+  orderId: string,
+  channel: "email" | "discord" | "discordSkipped",
+): Promise<void> {
+  const sentAt = new Date().toISOString();
+  const patch = sanityClient.patch(orderId);
+  if (channel === "email") {
+    await patch.set({ emailSentAt: sentAt }).commit();
+  } else if (channel === "discord") {
+    await patch.set({ discordSentAt: sentAt }).commit();
+  } else {
+    await patch.set({ discordSkippedAt: sentAt }).commit();
   }
 }
 
 /**
- * Stripe webhook handler. All fulfillment writes are derived from the signed
- * Stripe event and verified against server-owned prices, customer identity,
- * item ownership and the actual Stripe line item.
+ * A short revision-checked lease prevents two concurrent Stripe deliveries from
+ * sending the same notification at the same time. Each successful channel is
+ * stamped independently; retrying an order therefore skips completed channels.
+ */
+async function dispatchOrderNotifications(input: {
+  order: PaymentOrder;
+  session: Stripe.Checkout.Session;
+  user: NonNullable<Awaited<ReturnType<typeof getUserById>>>;
+  item: PaymentItem;
+}): Promise<"sent" | "failed" | "busy"> {
+  const { order, session, user, item } = input;
+  const now = Date.now();
+  if (
+    order.notificationLeaseUntil &&
+    Date.parse(order.notificationLeaseUntil) > now
+  ) {
+    return "busy";
+  }
+
+  try {
+    await sanityClient
+      .patch(order._id)
+      .ifRevisionId(order._rev)
+      .set({
+        notificationLeaseUntil: new Date(now + 120_000).toISOString(),
+      })
+      .commit();
+  } catch (error) {
+    // Another delivery claimed the lease or the order changed since it was read.
+    console.info("Payment notification dispatch already claimed:", order._id, error);
+    return "busy";
+  }
+
+  let complete = true;
+  const customerId = getId(session.customer);
+  const userName = user.name ?? user.email ?? "Customer";
+  const amount = (order.amountTotal ?? session.amount_total ?? 0) / 100;
+
+  if (order.status === "success" && !order.emailSentAt) {
+    if (user.email && item.slug?.current) {
+      try {
+        await sendPaymentSuccessEmail(
+          userName,
+          user.email,
+          getItemLinkInWebsite(item.slug.current),
+        );
+        await stampNotificationChannel(order._id, "email");
+      } catch (error) {
+        complete = false;
+        console.error("Payment success email delivery failed:", error);
+      }
+    } else {
+      complete = false;
+      console.error("Payment email cannot be sent: user email or item slug is missing");
+    }
+  }
+
+  if (!order.discordSentAt && !order.discordSkippedAt) {
+    if (!customerId) {
+      complete = false;
+      console.error("Payment Discord notification cannot be sent: Stripe customer is missing");
+    } else {
+      try {
+        const result = await sendMessageToDiscord(
+          session.id,
+          customerId,
+          userName,
+          amount,
+          order.status === "duplicate" ? "duplicate-payment" : "purchase",
+        );
+        await stampNotificationChannel(
+          order._id,
+          result === "sent" ? "discord" : "discordSkipped",
+        );
+      } catch (error) {
+        complete = false;
+        console.error("Payment Discord notification delivery failed:", error);
+      }
+    }
+  }
+
+  const statusSaved = await updateNotificationStatus(
+    order._id,
+    complete ? "sent" : "failed",
+  );
+  return complete && statusSaved ? "sent" : "failed";
+}
+
+async function loadPaymentContext(userId: string, itemId: string) {
+  const [user, item] = await Promise.all([
+    getUserById(userId),
+    sanityFetch<PaymentItem>({
+      query: `*[_type == "item" && _id == $id][0] {
+        ${itemSimpleFields}
+        _rev,
+        order
+      }`,
+      params: { id: itemId },
+      disableCache: true,
+    }),
+  ]);
+  return { user, item };
+}
+
+/**
+ * Stripe webhook handler. Fulfillment is derived from the signed Stripe event
+ * and checked against server-owned prices, customer identity, item ownership,
+ * and the actual Stripe line item.
  */
 export async function POST(request: Request) {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -60,7 +194,6 @@ export async function POST(request: Request) {
 
   const rawBody = await request.text();
   let event: Stripe.Event;
-
   try {
     event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch (error) {
@@ -88,11 +221,33 @@ export async function POST(request: Request) {
   const orderId = getOrderId(session.id);
 
   try {
-    // A deterministic order ID makes a Stripe retry or concurrent duplicate
-    // delivery idempotent at the Sanity document boundary.
-    const existingOrder = await sanityClient.getDocument(orderId);
+    // If fulfillment already committed, retry only outstanding notifications.
+    // The order ID is derived from the signed Stripe session ID.
+    const existingOrder = await sanityClient.getDocument<PaymentOrder>(orderId);
     if (existingOrder) {
-      return Response.json({ received: true, duplicate: true });
+      if (existingOrder.notificationStatus === "sent") {
+        return Response.json({ received: true, duplicate: true });
+      }
+
+      const { user, item } = await loadPaymentContext(userId, itemId);
+      if (!user || !item) {
+        return new Response("Notification context is unavailable", { status: 500 });
+      }
+
+      const dispatch = await dispatchOrderNotifications({
+        order: existingOrder,
+        session,
+        user,
+        item,
+      });
+      if (dispatch === "failed") {
+        return new Response("Payment notifications remain pending", { status: 500 });
+      }
+      return Response.json({
+        received: true,
+        duplicate: true,
+        notificationDispatch: dispatch,
+      });
     }
 
     const plan = resolveMkdirsPaidPlan(metadata.pricePlan);
@@ -134,8 +289,6 @@ export async function POST(request: Request) {
         _id: user._id,
         stripeCustomerId: user.stripeCustomerId,
       },
-      // A second, independently paid session is recorded as a duplicate
-      // payment, never as a second fulfillment of the same directory item.
       allowAlreadyPaid: true,
     });
 
@@ -149,8 +302,6 @@ export async function POST(request: Request) {
 
     const customerId = getId(session.customer);
     const paymentIntentId = getId(session.payment_intent);
-    const priceId = validation.priceId;
-    const amount = validation.amountTotal / 100;
     const isDuplicatePayment = item.paid === true || Boolean(item.order?._ref);
 
     const orderDocument = {
@@ -162,7 +313,7 @@ export async function POST(request: Request) {
       date: new Date().toISOString(),
       stripeSessionId: session.id,
       stripePaymentIntentId: paymentIntentId,
-      stripePriceId: priceId,
+      stripePriceId: validation.priceId,
       pricePlan: validation.plan,
       amountTotal: validation.amountTotal,
       currency: validation.currency,
@@ -172,82 +323,65 @@ export async function POST(request: Request) {
 
     if (isDuplicatePayment) {
       await sanityClient.transaction().createIfNotExists(orderDocument).commit();
-
-      // Do not grant a second paid entitlement. Preserve an auditable record
-      // and alert the operator that a separate completed payment needs review.
-      if (customerId) {
-        try {
-          await sendMessageToDiscord(
-            session.id,
-            customerId,
-            user.name ?? user.email ?? "Customer",
-            amount,
-          );
-        } catch (error) {
-          console.error("Unable to send duplicate-payment alert:", error);
-        }
-      }
-      await updateNotificationStatus(orderId, "sent");
-      return Response.json({ received: true, duplicatePayment: true });
+    } else {
+      await sanityClient
+        .transaction()
+        .createIfNotExists(orderDocument)
+        .patch(item._id, (patch) =>
+          patch.ifRevisionId(item._rev).set({
+            paid: true,
+            featured: true,
+            pricePlan: validation.plan,
+            sponsor: validation.plan === PricePlans.SPONSOR,
+            proPlanStatus:
+              validation.plan === PricePlans.PRO
+                ? ProPlanStatus.SUCCESS
+                : ProPlanStatus.SUBMITTING,
+            sponsorPlanStatus:
+              validation.plan === PricePlans.SPONSOR
+                ? SponsorPlanStatus.SUCCESS
+                : SponsorPlanStatus.SUBMITTING,
+            order: { _type: "reference", _ref: orderId },
+          }),
+        )
+        .commit();
     }
 
-    await sanityClient
-      .transaction()
-      .createIfNotExists(orderDocument)
-      .patch(item._id, (patch) =>
-        patch.ifRevisionId(item._rev).set({
-          paid: true,
-          featured: true,
-          pricePlan: validation.plan,
-          sponsor: validation.plan === PricePlans.SPONSOR,
-          proPlanStatus:
-            validation.plan === PricePlans.PRO
-              ? ProPlanStatus.SUCCESS
-              : ProPlanStatus.SUBMITTING,
-          sponsorPlanStatus:
-            validation.plan === PricePlans.SPONSOR
-              ? SponsorPlanStatus.SUCCESS
-              : SponsorPlanStatus.SUBMITTING,
-          order: { _type: "reference", _ref: orderId },
-        }),
-      )
-      .commit();
-
-    const notifications: Promise<unknown>[] = [];
-    if (user.email && item.slug?.current) {
-      notifications.push(
-        sendPaymentSuccessEmail(
-          user.name ?? user.email ?? "Customer",
-          user.email,
-          getItemLinkInWebsite(item.slug.current),
-        ),
-      );
+    const savedOrder = await sanityClient.getDocument<PaymentOrder>(orderId);
+    if (!savedOrder) {
+      console.error("Payment record was not readable after commit:", orderId);
+      return new Response("Payment record could not be verified", { status: 500 });
     }
-    if (customerId) {
-      notifications.push(
-        sendMessageToDiscord(
-          session.id,
-          customerId,
-          user.name ?? user.email ?? "Customer",
-          amount,
-        ),
+
+    const dispatch = await dispatchOrderNotifications({
+      order: savedOrder,
+      session,
+      user,
+      item,
+    });
+
+    if (dispatch === "failed") {
+      return new Response("Payment committed; notification delivery will retry", {
+        status: 500,
+      });
+    }
+
+    if (isDuplicatePayment) {
+      console.error(
+        "Duplicate payment recorded for manual reconciliation; no second entitlement granted:",
+        session.id,
       );
     }
 
-    const deliveryResults = await Promise.allSettled(notifications);
-    const notificationsSent = deliveryResults.every(
-      (result) => result.status === "fulfilled",
-    );
-    if (!notificationsSent) {
-      console.error("One or more payment notifications failed:", deliveryResults);
-    }
-    await updateNotificationStatus(orderId, notificationsSent ? "sent" : "failed");
-
-    return Response.json({ received: true });
+    return Response.json({
+      received: true,
+      duplicatePayment: isDuplicatePayment,
+      notificationDispatch: dispatch,
+    });
   } catch (error) {
     console.error("Stripe checkout fulfillment failed:", error);
-    // Stripe retries 5xx responses. The deterministic order ID and atomic
-    // Sanity transaction make retrying safe after partial network failures.
+    // Stripe retries 5xx responses. The deterministic order ID, revision
+    // checks and atomic Sanity transaction make fulfillment retries idempotent.
     return new Response("Unable to fulfill Stripe checkout", { status: 500 });
   }
 }
