@@ -225,6 +225,12 @@ export function Component() {
 
 ---
 
+## Production readiness tracking
+
+See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) for the hierarchical audit tree, release gates, and evidence still required before production certification.
+
+---
+
 ## Known integration boundaries
 
 This is an application starter, not a finished multi-tenant SaaS product. The following pieces still require product-specific implementation:
