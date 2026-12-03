@@ -242,8 +242,8 @@ BEGIN
      WHERE id = '30000000-0000-4000-8000-000000000001';
     RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: API-key hash changed';
   EXCEPTION
-    WHEN SQLSTATE '42501' THEN
-      IF SQLERRM <> 'API key records are immutable except for revocation' THEN RAISE; END IF;
+    WHEN insufficient_privilege THEN
+      NULL;
   END;
 
   UPDATE public.api_keys
@@ -398,18 +398,28 @@ BEGIN
     RAISE EXCEPTION 'API-key verifier read denial did not execute';
   END IF;
 
-  IF has_column_privilege('authenticated', 'public.webhooks', 'secret', 'SELECT') THEN
-    RAISE EXCEPTION 'Authenticated users can read webhook signing secrets';
+  IF has_table_privilege('authenticated', 'public.webhooks', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.webhooks', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.webhooks', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.webhooks', 'DELETE') THEN
+    RAISE EXCEPTION 'Authenticated users retain direct webhook access';
   END IF;
-  IF NOT has_column_privilege('authenticated', 'public.webhooks', 'url', 'SELECT') THEN
-    RAISE EXCEPTION 'Authenticated admins cannot read safe webhook metadata';
+  IF has_column_privilege('authenticated', 'public.webhooks', 'secret', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.webhooks', 'url', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated users can select server-managed webhook fields';
   END IF;
 
-  SELECT url INTO v_text
-    FROM public.webhooks
-   WHERE org_id = '20000000-0000-4000-8000-000000000001';
-  IF v_text <> 'https://p1-webhook.example.test/events' THEN
-    RAISE EXCEPTION 'Safe webhook URL metadata was not readable';
+  v_blocked := FALSE;
+  BEGIN
+    SELECT url INTO v_text
+      FROM public.webhooks
+     WHERE org_id = '20000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: client read webhook endpoint metadata';
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Webhook metadata access denial did not execute';
   END IF;
 
   v_blocked := FALSE;
@@ -425,14 +435,11 @@ BEGIN
     RAISE EXCEPTION 'Webhook secret read denial did not execute';
   END IF;
 
-  IF has_table_privilege('authenticated', 'public.webhooks', 'INSERT')
-     OR has_table_privilege('authenticated', 'public.webhooks', 'UPDATE')
-     OR has_table_privilege('authenticated', 'public.webhooks', 'DELETE') THEN
-    RAISE EXCEPTION 'Authenticated users retain direct webhook management privileges';
-  END IF;
-  IF has_column_privilege('anon', 'public.webhooks', 'secret', 'SELECT')
-     OR has_table_privilege('anon', 'public.webhooks', 'SELECT') THEN
-    RAISE EXCEPTION 'Anonymous users can access webhook metadata or secrets';
+  IF has_table_privilege('anon', 'public.webhooks', 'SELECT')
+     OR has_table_privilege('anon', 'public.webhooks', 'INSERT')
+     OR has_table_privilege('anon', 'public.webhooks', 'UPDATE')
+     OR has_table_privilege('anon', 'public.webhooks', 'DELETE') THEN
+    RAISE EXCEPTION 'Anonymous users retain direct webhook access';
   END IF;
 END;
 $p1test$;
