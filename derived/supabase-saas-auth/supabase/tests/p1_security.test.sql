@@ -715,6 +715,15 @@ BEGIN
     RAISE EXCEPTION 'Stripe subscription tenant/customer immutability checks did not run';
   END IF;
 
+  BEGIN
+    UPDATE public.subscriptions
+       SET stripe_subscription_id = 'sub_p1_tampered_binding_test'
+     WHERE stripe_subscription_id = 'sub_p1_immutable_binding_test';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: Stripe subscription identifier changed';
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    NULL;
+  END;
+
   -- Stripe lifecycle fields must remain mutable for legitimate webhook updates.
   UPDATE public.subscriptions
      SET status = 'past_due'
