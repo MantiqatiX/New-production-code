@@ -227,7 +227,7 @@ export function Component() {
 
 ## Production readiness tracking
 
-See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) for the hierarchical audit tree, release gates, and evidence still required before production certification.
+See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) for the hierarchical audit tree and release gates, and [SUPPLY_CHAIN_AUDIT.md](SUPPLY_CHAIN_AUDIT.md) for the framework security update, Dependency Review limitation, and lockfile requirements.
 
 ---
 
