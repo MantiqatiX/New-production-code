@@ -117,11 +117,7 @@ LANGUAGE SQL
 SECURITY DEFINER
 STABLE
 SET search_path = public, pg_temp
-AS $
-  SELECT org_id
-    FROM public.organization_members
-   WHERE user_id = auth.uid()
-$;
+AS 'SELECT org_id FROM public.organization_members WHERE user_id = auth.uid()';
 
 CREATE OR REPLACE FUNCTION app_private.user_org_role(check_org_id UUID)
 RETURNS TEXT
@@ -129,13 +125,7 @@ LANGUAGE SQL
 SECURITY DEFINER
 STABLE
 SET search_path = public, pg_temp
-AS $
-  SELECT role
-    FROM public.organization_members
-   WHERE org_id = check_org_id
-     AND user_id = auth.uid()
-$;
-
+AS 'SELECT role FROM public.organization_members WHERE org_id = $1 AND user_id = auth.uid()';
 REVOKE ALL ON FUNCTION app_private.user_org_ids() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION app_private.user_org_role(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION app_private.user_org_ids() TO authenticated;
