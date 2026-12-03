@@ -2,6 +2,7 @@
 
 import { getItemById } from "@/data/item";
 import { currentUser } from "@/lib/auth";
+import { FreePlanStatus, PricePlans, ProPlanStatus, SponsorPlanStatus } from "@/lib/submission";
 import { sanityClient } from "@/sanity/lib/client";
 
 export type ServerActionResponse = {
@@ -10,36 +11,54 @@ export type ServerActionResponse = {
 };
 
 export async function publish(itemId: string): Promise<ServerActionResponse> {
-  console.log("publish, itemId:", itemId);
   try {
     const user = await currentUser();
-    if (!user) {
+    if (!user?.id) {
       return { status: "error", message: "Unauthorized" };
     }
-    // console.log("publish, user:", user);
+    if (typeof itemId !== "string" || itemId.length < 1 || itemId.length > 128) {
+      return { status: "error", message: "Invalid item ID" };
+    }
 
     const item = await getItemById(itemId);
     if (!item) {
-      return { status: "error", message: "Item not found!" };
+      return { status: "error", message: "Item not found" };
     }
-    if (item.submitter._ref !== user.id) {
-      return { status: "error", message: "You are not allowed to do this!" };
+    if (item.submitter?._ref !== user.id) {
+      return { status: "error", message: "You are not allowed to publish this item" };
+    }
+    if (item.publishDate) {
+      return { status: "success", message: "Item is already published" };
     }
 
-    const result = await sanityClient
+    const freePlanApproved =
+      item.pricePlan === PricePlans.FREE &&
+      item.freePlanStatus === FreePlanStatus.APPROVED;
+    const proPlanPaid =
+      item.pricePlan === PricePlans.PRO &&
+      item.paid === true &&
+      item.proPlanStatus === ProPlanStatus.SUCCESS;
+    const sponsorPlanPaid =
+      item.pricePlan === PricePlans.SPONSOR &&
+      item.paid === true &&
+      item.sponsorPlanStatus === SponsorPlanStatus.SUCCESS;
+
+    if (!freePlanApproved && !proPlanPaid && !sponsorPlanPaid) {
+      return {
+        status: "error",
+        message: "The item must be approved or fully paid before publishing",
+      };
+    }
+
+    await sanityClient
       .patch(itemId)
-      .set({
-        publishDate: new Date().toISOString(),
-      })
+      .ifRevisionId(item._rev)
+      .set({ publishDate: new Date().toISOString() })
       .commit();
-    // console.log('publish, result:', result);
 
-    if (!result) {
-      return { status: "error", message: "Failed to publish item!" };
-    }
-    return { status: "success", message: "Successfully published!" };
+    return { status: "success", message: "Successfully published" };
   } catch (error) {
-    console.log("publish, error", error);
-    return { status: "error", message: "Failed to publish item!" };
+    console.error("Publish action failed:", error);
+    return { status: "error", message: "Unable to publish item; refresh and try again" };
   }
 }
