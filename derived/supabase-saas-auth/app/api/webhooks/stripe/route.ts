@@ -100,12 +100,23 @@ export async function POST(request: Request) {
 
       case 'customer.subscription.deleted': {
         const subscription = event.data.object as Stripe.Subscription
+        const { data: storedSubscription, error: lookupError } = await supabase
+          .from('subscriptions')
+          .select('org_id')
+          .eq('stripe_subscription_id', subscription.id)
+          .maybeSingle()
+
+        if (lookupError) throw lookupError
+
         const { error } = await supabase
           .from('subscriptions')
           .update({ status: 'canceled', cancel_at_period_end: false })
           .eq('stripe_subscription_id', subscription.id)
 
         if (error) throw error
+        if (storedSubscription?.org_id) {
+          await syncOrganizationPlan(supabase, storedSubscription.org_id)
+        }
         break
       }
 
@@ -164,16 +175,14 @@ async function upsertSubscription(
     throw new Error('Stripe subscription customer does not match the stored customer')
   }
 
-  const { data: customerSubscription, error: customerError } = await supabase
+  const { data: customerSubscriptions, error: customerError } = await supabase
     .from('subscriptions')
     .select('org_id')
     .eq('stripe_customer_id', customerId)
     .neq('stripe_subscription_id', subscription.id)
-    .limit(1)
-    .maybeSingle()
 
   if (customerError) throw customerError
-  if (customerSubscription && customerSubscription.org_id !== parsedOrgId.data) {
+  if (customerSubscriptions?.some((row) => row.org_id !== parsedOrgId.data)) {
     throw new Error('Stripe customer is already associated with another organization')
   }
 
@@ -191,4 +200,37 @@ async function upsertSubscription(
     }, { onConflict: 'stripe_subscription_id' })
 
   if (error) throw error
+
+  await syncOrganizationPlan(supabase, parsedOrgId.data)
+}
+
+async function syncOrganizationPlan(
+  supabase: ReturnType<typeof createAdminClient>,
+  orgId: string
+) {
+  const { data: subscriptions, error: subscriptionsError } = await supabase
+    .from('subscriptions')
+    .select('plan, status, current_period_end')
+    .eq('org_id', orgId)
+
+  if (subscriptionsError) throw subscriptionsError
+
+  const now = Date.now()
+  const currentSubscription = (subscriptions ?? [])
+    .filter((item) =>
+      ['active', 'trialing'].includes(item.status) &&
+      (!item.current_period_end || new Date(item.current_period_end).getTime() > now)
+    )
+    .sort((a, b) =>
+      new Date(b.current_period_end ?? 0).getTime() -
+      new Date(a.current_period_end ?? 0).getTime()
+    )[0]
+
+  const plan = currentSubscription?.plan ?? 'free'
+  const { error: organizationError } = await supabase
+    .from('organizations')
+    .update({ plan })
+    .eq('id', orgId)
+
+  if (organizationError) throw organizationError
 }
