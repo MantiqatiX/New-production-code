@@ -101,7 +101,7 @@ CREATE OR REPLACE FUNCTION public.notify_new_member()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   _new_member_name TEXT;
