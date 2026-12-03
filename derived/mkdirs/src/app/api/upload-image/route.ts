@@ -1,4 +1,5 @@
 import { currentUser } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { sanityClient } from "@/sanity/lib/client";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -51,6 +52,31 @@ export async function POST(request: NextRequest) {
   const user = await currentUser();
   if (!user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const rateLimit = await enforceRateLimit({
+      scope: "image-upload",
+      identifier: user.id,
+      limit: 20,
+      windowMs: 60 * 60 * 1000,
+      headers: request.headers,
+    });
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Upload limit reached. Try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        },
+      );
+    }
+  } catch {
+    console.error("Image upload rate-limit service unavailable");
+    return NextResponse.json(
+      { error: "Image upload is temporarily unavailable" },
+      { status: 503 },
+    );
   }
 
   try {
