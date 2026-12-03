@@ -640,4 +640,72 @@ END;
 $p1test$;
 
 
+-- Stripe subscription tenant/customer associations cannot be changed by a
+-- later webhook upsert, including a concurrent ON CONFLICT DO UPDATE.
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+
+INSERT INTO public.organizations (id, name, slug)
+VALUES (
+  '20000000-0000-4000-8000-000000000002',
+  'P1 Stripe Binding Alternate Organization',
+  'p1-stripe-binding-alternate'
+);
+
+INSERT INTO public.subscriptions (
+  org_id, stripe_subscription_id, stripe_customer_id, plan, status
+) VALUES (
+  '20000000-0000-4000-8000-000000000001',
+  'sub_p1_immutable_binding_test',
+  'cus_p1_immutable_binding_test',
+  'starter',
+  'active'
+);
+
+DO $p1test$
+DECLARE
+  v_org_change_blocked BOOLEAN := FALSE;
+  v_customer_change_blocked BOOLEAN := FALSE;
+BEGIN
+  BEGIN
+    UPDATE public.subscriptions
+       SET org_id = '20000000-0000-4000-8000-000000000002'
+     WHERE stripe_subscription_id = 'sub_p1_immutable_binding_test';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: Stripe subscription changed organizations';
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_org_change_blocked := TRUE;
+  END;
+
+  BEGIN
+    UPDATE public.subscriptions
+       SET stripe_customer_id = 'cus_p1_attacker_controlled'
+     WHERE stripe_subscription_id = 'sub_p1_immutable_binding_test';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: Stripe customer binding changed';
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_customer_change_blocked := TRUE;
+  END;
+
+  IF NOT v_org_change_blocked OR NOT v_customer_change_blocked THEN
+    RAISE EXCEPTION 'Stripe subscription tenant/customer immutability checks did not run';
+  END IF;
+
+  -- Stripe lifecycle fields must remain mutable for legitimate webhook updates.
+  UPDATE public.subscriptions
+     SET status = 'past_due'
+   WHERE stripe_subscription_id = 'sub_p1_immutable_binding_test';
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM public.subscriptions
+     WHERE stripe_subscription_id = 'sub_p1_immutable_binding_test'
+       AND org_id = '20000000-0000-4000-8000-000000000001'
+       AND stripe_customer_id = 'cus_p1_immutable_binding_test'
+       AND status = 'past_due'
+  ) THEN
+    RAISE EXCEPTION 'Stripe subscription lifecycle update failed or changed its tenant binding';
+  END IF;
+END;
+$p1test$;
+RESET ROLE;
+
 ROLLBACK;
