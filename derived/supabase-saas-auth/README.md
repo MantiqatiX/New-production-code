@@ -96,17 +96,19 @@ npx supabase db push
 # 008_member_profile_relationship.sql
 # 009_atomic_organization_onboarding.sql
 # 010_membership_role_guard.sql
+# 011_organization_settings_admin_access.sql
 #
 # 002_onboarding.sql is documentation only and adds no database objects.
 # Do not skip migrations 005–010: they complete invitation acceptance,
 # notification compatibility, security hardening, team profile joins,
-# atomic first-owner onboarding, and organization-role safeguards.
+# atomic first-owner onboarding, organization-role safeguards, and organization settings RLS.
 ```
 
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
 2. Authentication → URL Configuration → add `http://localhost:3000/auth/callback`
+3. Set `SUPABASE_AUTH_WEBHOOK_SECRET` in your app environment and configure the same random secret as the Authorization Bearer value for the Supabase `auth.users` INSERT webhook targeting `/api/auth/trigger`. Do not reuse the service-role key.
 
 ### 5. Start dev server
 
@@ -156,7 +158,7 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 │   ├── email.ts                 # sendWelcomeEmail, sendInviteEmail, ...
 │   ├── utils.ts                 # cn, formatDate, relativeTime, ...
 │   └── database.types.ts        # TypeScript types (regenerate with npm run db:types)
-├── supabase/migrations/         # 4 SQL migrations
+├── supabase/migrations/         # ordered schema, policy, and hardening migrations
 ├── middleware.ts                # session refresh + route protection
 └── .env.example                 # all variables documented
 ```
