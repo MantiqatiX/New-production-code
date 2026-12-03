@@ -1,0 +1,112 @@
+# P3 — Test, Release and Operational Verification
+
+**Scope:** The independent reusable foundation in this repository. This phase does not connect to, modify, deploy, or certify MantiqatiX. It also does not merge the preserved vendor snapshots with one another.
+
+## Purpose
+
+P3 establishes repeatable evidence that a reusable starter can be built, tested, packaged, deployed to a non-production environment, observed, recovered and released safely. A green repository workflow is necessary but is not sufficient to certify a downstream application.
+
+## Release gates
+
+| Gate | Required evidence | Current evidence | Status |
+|---|---|---|---|
+| Repository integrity | Required baseline files, clean diff, provenance and license checks | Existing baseline CI; vendor snapshot verification documented | Partial |
+| Runnable starter tests | Static-site, Node API and Python API automated tests | Latest recorded template run 47114148183: static 5/5, Node 2/2, Python 2 tests passed | Pass for recorded run; rerun required for each candidate |
+| Frontend production builds | React/Vite and Next.js production builds | Latest recorded template run 47114148183 passed both builds | Pass for recorded run; lockfile reproducibility remains open |
+| Capability integration | Executable auth, RLS, webhook, worker and storage integration tests | Capability areas are guidance, not complete runnable modules | Blocked / not implemented |
+| Security verification | Dependency review, static analysis, secret scan, least-privilege workflow permissions and threat-model review | CodeQL, dependency review and Scorecard workflows exist; not all downstream app risks are covered | Partial |
+| Browser and accessibility | Browser smoke tests, responsive layouts, keyboard navigation, semantic checks and accessibility audit | Static-site Node smoke tests only | Not verified |
+| Container verification | Docker build, non-root runtime, image scan, SBOM and runtime smoke test | Docker guidance only; no complete container validation evidence | Not verified |
+| Deployment verification | Staging deployment, HTTPS, health checks, environment separation and deployment record | No staging deployment evidence for the generic starters | Not verified |
+| Observability | Structured logs, service metrics, actionable alerts and named incident owner | Guidance exists; no running monitored environment | Not verified |
+| Backup and recovery | Backup policy, successful restore drill, RPO/RTO measurement and evidence | Documentation guidance only | Not verified |
+| Rollback | Tested rollback to a known-good artifact and database-compatible recovery path | Release guidance exists; no executed rollback drill | Not verified |
+| Release governance | Reviewed PR, passing required checks, pinned artifact/commit, release notes and owner approval | PR workflow and templates exist; branch protection still requires repository configuration review | Partial |
+
+## Required test layers
+
+### 1. Unit tests
+- Pure business rules and validation boundaries.
+- Error handling and serialization.
+- Date, currency, identifier and pagination edge cases where relevant.
+- Deterministic tests with no external credentials.
+
+### 2. Contract and API tests
+- Request/response schemas and backward compatibility.
+- Authentication required/optional route behavior.
+- Authorization by role, tenant and resource ownership.
+- Input validation, rate limiting and safe error responses.
+- Idempotency for retryable write operations.
+
+### 3. Database and isolation tests
+- Migration applies from an empty database and from the previous supported version.
+- Constraints, indexes and transaction boundaries behave as expected.
+- RLS denies anonymous and cross-tenant access by default.
+- Positive access tests prove intended owner/member/admin behavior.
+- Rollback or forward-recovery procedure is documented and exercised.
+- Tests run against a disposable database, never a production database.
+
+### 4. Workflow and integration tests
+- Authentication lifecycle: sign-up/invitation where applicable, sign-in, session refresh, recovery and logout.
+- Webhooks: signature verification, duplicate delivery, replay rejection, out-of-order events and retry handling.
+- Workers: retry budget, dead-letter path, concurrency and graceful shutdown.
+- Notifications: provider failure, retry and duplicate suppression.
+- Payments: test-mode provider callbacks, reconciliation and failure states; no live charges in CI.
+
+### 5. UI and accessibility tests
+- Main user journeys on supported browsers and viewport sizes.
+- Keyboard-only navigation, visible focus and accessible names.
+- Form labels, validation messages, contrast and reduced-motion behavior.
+- Empty, loading, error, offline and permission-denied states.
+
+### 6. Operational tests
+- Liveness and readiness behavior under dependency failure.
+- Secret/configuration validation at startup.
+- Structured logs without credentials or sensitive payloads.
+- Alert delivery and incident ownership.
+- Backup restore, rollback and recovery timing.
+
+## Evidence format
+
+Every test or operational drill recorded as passed must include:
+
+- unique test or drill ID;
+- exact commit SHA and environment;
+- command or procedure;
+- expected and actual result;
+- timestamp and runner/tool versions;
+- log or artifact URL;
+- reviewer and any linked defect.
+
+A workflow file existing is not evidence that it ran. A successful build is not evidence that integration, security, recovery or production operations passed.
+
+## Release decision
+
+A release candidate may be marked **Ready for controlled staging** only when all applicable build, unit, contract, permission and migration tests pass, and no unresolved critical/high security defect remains.
+
+A production release requires, in addition, a successful staging acceptance run, approved data/privacy review, operational owner, alerting, tested backup restore, tested rollback and an explicit release approval for the exact commit/artifact.
+
+Use these outcomes only:
+
+- **PASS** — evidence exists and meets the gate.
+- **FAIL** — a test ran and did not meet the gate.
+- **NOT VERIFIED** — evidence is absent or stale.
+- **NOT APPLICABLE** — documented reason and reviewer approval.
+
+Do not convert NOT VERIFIED into PASS.
+
+## P3 execution backlog
+
+1. Add lockfiles to runnable JavaScript starters and change CI from `npm install` to `npm ci`.
+2. Add browser-level smoke and accessibility checks for the static-site and frontend starters.
+3. Add a real disposable-database Supabase test lane for migrations and RLS; keep credentials scoped to ephemeral CI resources.
+4. Add executable auth, webhook and worker examples with positive and negative tests, without pretending the current guidance folders are implementations.
+5. Add Docker build, non-root runtime, image scan and SBOM validation.
+6. Add staging deployment smoke tests and environment-specific configuration validation.
+7. Add a documented backup/restore and rollback drill template with evidence capture.
+8. Configure protected-branch required checks and release approval; verify the settings in GitHub rather than assuming they exist.
+9. Re-run all workflows on the candidate commit and attach exact run URLs to the release record.
+
+## Current P3 conclusion — 2026-12-03
+
+P3 is **in progress, not complete**. Existing evidence supports the baseline starter checks and selected production builds, while database/RLS integration, auth/webhook/worker executable coverage, browser/accessibility, container, staging, monitoring, restore and rollback evidence remain incomplete or unverified. The repository is a reusable foundation, not a production-certified application.
