@@ -241,15 +241,16 @@ All listed changes are draft/unmerged work. No live Supabase database or product
    - Evidence required: Stripe test-mode event/session IDs and verified resulting subscription/organization state. Never use live keys for this gate.
 
 3. **Checkout concurrency and duplicate session prevention**
-   - Current gap: `create-checkout/route.ts` checks existing subscriptions before creating a Checkout Session, but the read and Stripe create are not serialized. Two simultaneous requests can both pass the check and create sessions.
-   - Required implementation: add a durable per-organization checkout-attempt/idempotency mechanism with expiry and safe retry semantics; do not rely on process memory or a permanent Stripe idempotency key.
-   - Required tests: simultaneous requests for one organization/plan, retry after timeout, expired attempt recovery, and prevention of duplicate active subscriptions.
+   - Implemented on this branch in migration 027: a server-only per-organization checkout-attempt ledger serializes reservations, stores the original Stripe request parameters and idempotency key, reclaims stale leases, and reuses a live Checkout Session.
+   - Added functional SQL cases for simultaneous claims, stale-lease fencing, same-key recovery, ready-session reuse, plan conflicts, and expired-session replacement, plus a two-session shell harness.
+   - **Validation pending:** these tests and the latest application build still need a green full CI run. A real Stripe test-mode checkout remains separately required.
 
 4. **API abuse controls and authorization**
-   - Implemented on this branch: a Postgres-backed fixed-window limit of 120 requests/minute per API key, applied inside `authenticateApiKey()` and shared across application instances; a 429 response includes `Retry-After`.
-   - Added privilege and functional SQL assertions, result-parser unit tests, and a two-session concurrent-consumption harness. CI verification is pending for these commits.
-   - Still pending: per-key scopes, authorization/malformed-input/abuse tests for future routes, and separate IP/edge limits for session-authenticated sensitive endpoints before exposing resources beyond `GET /api/v1/whoami`.
-   - The reference endpoint is not evidence that future API routes are protected automatically; every route must explicitly authenticate the key and authorize its resource.
+   - Implemented on this branch: a Postgres-backed fixed-window limit of 120 requests per 60 seconds per API key, shared across app instances; requests above the limit receive HTTP 429 with `Retry-After`.
+   - Implemented on this branch: immutable least-privilege scopes `identity:read`, `team:read`, `billing:read`, and `api_keys:manage`. Scope selection is validated at key creation; the `whoami` reference endpoint requires `identity:read`; unknown scope metadata fails closed.
+   - Added privilege/functional SQL assertions, scope/rate-limit parser unit tests, and two-session concurrency harnesses. CI verification is pending for these newer commits.
+   - Still pending: authorization/malformed-input/abuse tests for each future resource route and separate IP/edge limits for session-authenticated sensitive endpoints. The other scope values are reserved until their corresponding endpoints are implemented.
+   - The reference endpoint is not evidence that future API routes are protected automatically; every route must explicitly authenticate the key, require its exact scope, and authorize its tenant/resource.
 
 5. **Outbound webhook delivery**
    - Pending feature: tenant-managed endpoint configuration, signing, bounded retries/backoff, delivery records, replay protection, and authorization tests. Do not advertise outbound webhook delivery until implemented and tested.
@@ -258,8 +259,9 @@ All listed changes are draft/unmerged work. No live Supabase database or product
    - Pending: production secrets/configuration, remote Supabase settings review, dependency/CodeQL/secret findings, deployment smoke test, and product-specific Terms of Service and Privacy Policy review.
 
 ### Execution order
-- Checkout concurrency protection (migration 027) and distributed per-key rate limiting (migration 028) are implemented with SQL functional checks and two-session harness coverage; run the full CI workflow and inspect both jobs before marking them passed.
-- Verify the new per-key rate limiter in CI, then implement per-key scopes and IP/edge limits for session-authenticated sensitive endpoints. Run isolated remote Supabase Auth and Stripe test-mode acceptance tests when the project credentials and test environment are available.
+- Run the full CI workflow against the latest branch head and inspect both jobs. Do not treat the earlier runs 355/357 as proof of migration 027–029 or their tests.
+- Add IP/edge limits for session-authenticated sensitive endpoints and route-by-route authorization/abuse tests before exposing additional machine API resources.
+- Run isolated remote Supabase Auth and Stripe test-mode acceptance tests when the project credentials and test environment are available.
 - Finish outbound webhook delivery and production/legal release checks before changing the production-certification state.
 - Keep this PR Draft; do not merge or deploy based only on local CI success.
 
@@ -278,7 +280,7 @@ All listed changes are draft/unmerged work. No live Supabase database or product
 - `authenticateApiKey()` now enforces 120 requests per 60-second window per key, fails closed if the limiter is unavailable, and returns HTTP 429 with `Retry-After` when exhausted.
 - `GET /api/v1/whoami` returns safe `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers.
 - Added database privilege/window-reset checks, parser unit tests, and a concurrent two-session CI harness. No CI result for these newer commits is recorded yet.
-- Still pending: per-key scope selection/enforcement, route-by-route abuse tests for future API resources, and IP/edge limiting for session-authenticated sensitive endpoints.
+- Per-key scope selection/enforcement is implemented; CI validation is pending. Still pending: route-by-route abuse tests for future API resources and IP/edge limiting for session-authenticated sensitive endpoints.
 
 
 ### P0 implementation progress — API key scopes
