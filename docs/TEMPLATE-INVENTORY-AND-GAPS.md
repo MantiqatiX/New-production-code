@@ -20,7 +20,7 @@
 
 | Folder | Current contents | What it does not provide |
 |---|---|---|
-| `supabase/` | Setup guidance, env example and one illustrative RLS-protected profiles migration | No complete Auth implementation, tenant model, Storage policy pack, generated types, test harness or deployment automation |
+| `supabase/` | Setup guidance, env example, illustrative RLS-protected profiles migration, test-only Auth compatibility bootstrap and disposable PostgreSQL RLS contract | No real Supabase CLI/Auth/JWT integration, tenant model, Storage policy pack, generated types or deployment automation |
 | `auth/` | Provider-backed server-side Bearer-session guard, fail-closed resource authorization and negative/positive tests | Still requires a real identity-provider verifier, login/recovery/MFA lifecycle, session revocation, cookie/CSRF policy and database permission adapter |
 | `webhook/` | Runnable HMAC-signed webhook handler with raw-body signature checks, replay window, body limit, event-store claim contract and tests | No provider-specific signing adapter or durable event-store/queue implementation; production processing must be idempotent |
 | `background-worker/` | Runnable worker loop with concurrency, bounded exponential retries, dead-letter handoff, fail-stop queue error behavior and graceful shutdown tests | No durable queue/lease adapter, persistence schema, job scheduler or deployed monitoring |
