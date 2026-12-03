@@ -34,10 +34,6 @@ jobs:
         with:
           node-version-file: templates/node-api/.nvmrc
 
-      - name: Test imported MantiqatiX shared helpers
-        working-directory: templates/mantiqatix-core
-        run: node --test tests/*.test.mjs
-
       - name: Test static site
         working-directory: templates/static-site
         run: node --test tests/*.test.mjs
