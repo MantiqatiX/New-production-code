@@ -27,7 +27,6 @@ export function validateP5CommerceContract(contract) {
   } else {
     if (money.representation !== "integer_minor_units") errors.push("Money must use integer minor units.");
     if (money.currency !== "ISO_4217") errors.push("Money must use an explicit ISO 4217 currency code.");
-    requireTrue(money, "binary_floating_point_allowed", "money", false);
     if (money.binary_floating_point_allowed !== false) errors.push("Binary floating point must be prohibited for money.");
     if (money.client_totals_are_authoritative !== false) errors.push("Client-supplied totals must never be authoritative.");
   }
