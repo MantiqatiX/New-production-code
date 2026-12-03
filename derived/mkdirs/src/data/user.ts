@@ -11,7 +11,7 @@ export const getUserByEmail = async (email: string) => {
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
-      console.log("getUserByEmail, user:", user);
+      console.log("getUserByEmail, found:", Boolean(user));
     }
     return user;
   } catch (error) {
@@ -29,7 +29,7 @@ export const getUserById = async (userId: string) => {
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
-      console.log("getUserById, user:", user);
+      console.log("getUserById, found:", Boolean(user));
     }
     return user;
   } catch (error) {
@@ -46,7 +46,7 @@ export const getUserByIdWithAccounts = async (userId: string) => {
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
-      console.log("getUserByIdWithAccounts, user:", user);
+      console.log("getUserByIdWithAccounts, found:", Boolean(user));
     }
     return user;
   } catch (error) {
