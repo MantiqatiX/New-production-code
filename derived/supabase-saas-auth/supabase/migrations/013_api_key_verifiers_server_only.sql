@@ -7,6 +7,12 @@ DROP POLICY IF EXISTS "Owners and admins create api keys" ON public.api_keys;
 REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE public.api_keys
   FROM PUBLIC, anon, authenticated;
 
+-- A prior migration may have granted column-level INSERT on key_hash.
+-- Table-level REVOKE does not clear independent column grants, so remove
+-- every key-hash column privilege explicitly before granting safe metadata.
+REVOKE SELECT (key_hash), INSERT (key_hash), UPDATE (key_hash), REFERENCES (key_hash)
+  ON TABLE public.api_keys FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT (
   id, org_id, user_id, name, key_prefix, last_used_at,
   expires_at, revoked_at, created_at
