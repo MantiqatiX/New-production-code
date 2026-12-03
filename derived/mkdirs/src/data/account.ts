@@ -11,7 +11,7 @@ export const getAccountByUserId = async (userId: string) => {
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
-      console.log("getAccountByUserId, account:", account);
+      console.log("getAccountByUserId, found:", Boolean(account));
     }
     return account;
   } catch (error) {
@@ -32,7 +32,7 @@ export const getAccountByProviderAccountId = async (
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
-      console.log("getAccountByProviderAccountId, account:", account);
+      console.log("getAccountByProviderAccountId, found:", Boolean(account));
     }
     return account;
   } catch (error) {
