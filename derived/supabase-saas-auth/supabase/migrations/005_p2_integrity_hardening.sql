@@ -162,9 +162,10 @@ BEGIN
       AND om.role IN ('owner', 'admin')
       AND om.user_id <> NEW.user_id
   LOOP
-    INSERT INTO public.notifications (user_id, type, title, body, data)
+    INSERT INTO public.notifications (user_id, org_id, type, title, body, data)
     VALUES (
       v_admin.user_id,
+      NEW.org_id,
       'new_member',
       'New member joined',
       COALESCE(v_new_member_name, 'Someone') || ' joined ' || COALESCE(v_org_name, 'your organization') || '.',
