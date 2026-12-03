@@ -24,7 +24,8 @@ INSERT INTO public.invitations (org_id, email, token, role, expires_at)
 VALUES
   ('20000000-0000-4000-8000-000000000001', 'member@example.test', repeat('a', 64), 'member', now() + interval '1 day'),
   ('20000000-0000-4000-8000-000000000001', 'unverified@example.test', repeat('b', 64), 'member', now() + interval '1 day'),
-  ('20000000-0000-4000-8000-000000000001', 'other@example.test', repeat('c', 64), 'member', now() - interval '1 day');
+  ('20000000-0000-4000-8000-000000000001', 'other@example.test', repeat('c', 64), 'member', now() - interval '1 day'),
+  ('20000000-0000-4000-8000-000000000001', 'different@example.test', repeat('e', 64), 'member', now() + interval '1 day');
 
 -- Valid invitation succeeds once and replays are rejected.
 SET LOCAL ROLE authenticated;
@@ -59,9 +60,20 @@ BEGIN
 END;
 $$;
 
--- An expired invitation cannot be accepted.
+-- An invitation for another email cannot be accepted.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
-DO $$
+DO $
+DECLARE result JSONB;
+BEGIN
+  result := public.accept_invitation(repeat('e', 64));
+  IF result->>'error' <> 'email_mismatch' THEN
+    RAISE EXCEPTION 'Email mismatch was not rejected: %', result;
+  END IF;
+END;
+$;
+
+-- An expired invitation cannot be accepted.
+DO $
 DECLARE result JSONB;
 BEGIN
   result := public.accept_invitation(repeat('c', 64));
@@ -69,29 +81,22 @@ BEGIN
     RAISE EXCEPTION 'Expired invitation was not rejected: %', result;
   END IF;
 END;
-$$;
+$;
 RESET ROLE;
 
 -- Notification trigger and org_id persistence.
 DO $$
+DECLARE notification_count INTEGER;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM public.notifications
-    WHERE user_id = '10000000-0000-4000-8000-000000000001'
-      AND org_id = '20000000-0000-4000-8000-000000000001'
-      AND type = 'new_member'
-      AND body LIKE '%member@example.test%' = FALSE
-  ) THEN
-    -- The profile name may be NULL, so validate stable persisted fields only.
-    IF NOT EXISTS (
-      SELECT 1 FROM public.notifications
-      WHERE user_id = '10000000-0000-4000-8000-000000000001'
-        AND org_id = '20000000-0000-4000-8000-000000000001'
-        AND type = 'new_member'
-        AND body LIKE '%joined%'
-    ) THEN
-      RAISE EXCEPTION 'Organization-scoped member notification was not written';
-    END IF;
+  SELECT count(*) INTO notification_count
+  FROM public.notifications
+  WHERE user_id = '10000000-0000-4000-8000-000000000001'
+    AND org_id = '20000000-0000-4000-8000-000000000001'
+    AND type = 'new_member'
+    AND body LIKE '%joined P2 Test Org.%';
+
+  IF notification_count <> 1 THEN
+    RAISE EXCEPTION 'Expected one organization-scoped member notification, got %', notification_count;
   END IF;
 END;
 $$;
