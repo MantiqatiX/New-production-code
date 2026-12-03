@@ -166,7 +166,8 @@ BEGIN
     SELECT accepted_at IS NULL
       INTO v_invitation_pending
       FROM public.invitations
-     WHERE token = 'rls-existing-member-invitation-token-00000000000000000000000000000000';
+     WHERE email = 'rls-owner@example.test'
+       AND org_id = '30000000-0000-0000-0000-000000000001';
 
     IF v_invitation_pending IS DISTINCT FROM TRUE THEN
       RAISE EXCEPTION 'Duplicate acceptance consumed the pending invitation';
