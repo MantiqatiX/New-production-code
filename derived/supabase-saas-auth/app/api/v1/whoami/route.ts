@@ -1,4 +1,5 @@
 import { authenticateApiKey } from '@/lib/api-keys/server'
+import { hasApiKeyScope } from '@/lib/api-keys/core'
 import { noStoreJson } from '@/lib/http'
 
 /**
@@ -10,6 +11,10 @@ export async function GET(request: Request) {
   if (!authentication.authenticated) return authentication.response
 
   const { principal } = authentication
+  if (!hasApiKeyScope(principal.scopes, 'identity:read')) {
+    return noStoreJson({ error: 'Insufficient API key scope', required_scope: 'identity:read' }, { status: 403 })
+  }
+
   return noStoreJson({
     authenticated: true,
     organization: { id: principal.orgId },
@@ -18,6 +23,7 @@ export async function GET(request: Request) {
       name: principal.name,
       prefix: principal.prefix,
     },
+    scopes: principal.scopes,
     rateLimit: principal.rateLimit,
   }, {
     headers: {
