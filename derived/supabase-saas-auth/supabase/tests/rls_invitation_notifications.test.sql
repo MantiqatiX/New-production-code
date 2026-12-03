@@ -7,7 +7,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
 BEGIN;
 
-SELECT extensions.plan(8);
+SELECT extensions.plan(10);
 
 -- Deterministic test identities. Auth triggers create their profile rows.
 INSERT INTO auth.users (
@@ -34,6 +34,7 @@ INSERT INTO public.organizations (id, name, slug) VALUES
 
 INSERT INTO public.organization_members (org_id, user_id, role) VALUES
   ('10000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000001', 'owner'),
+  ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000002', 'owner'),
   ('20000000-0000-4000-8000-000000000020', '20000000-0000-4000-8000-000000000002', 'owner');
 
 INSERT INTO public.notifications (id, user_id, type, title, message, read) VALUES
@@ -63,14 +64,14 @@ SELECT extensions.is(
 
 SELECT extensions.is(
   (SELECT count(*) FROM public.organization_members),
-  1::bigint,
-  'tenant A can read only its own membership rows'
+  2::bigint,
+  'tenant A can read only membership rows belonging to its organization'
 );
 
 SELECT extensions.is(
   (SELECT count(*) FROM public.profiles),
-  1::bigint,
-  'tenant A cannot read profiles belonging only to tenant B'
+  2::bigint,
+  'tenant A can read profiles of members in its organization but not unrelated profiles'
 );
 
 SELECT extensions.is(
@@ -106,6 +107,22 @@ SELECT extensions.ok(
 SELECT extensions.ok(
   NOT has_function_privilege('authenticated', 'public.notify_new_member()', 'EXECUTE'),
   'authenticated users cannot directly execute trigger-only functions'
+);
+
+SELECT extensions.lives_ok(
+  $DELETE FROM public.organization_members
+      WHERE org_id = '10000000-0000-4000-8000-000000000010'
+        AND user_id = '20000000-0000-4000-8000-000000000002'$,
+  'an owner can be removed while another owner remains'
+);
+
+SELECT extensions.throws_ok(
+  $DELETE FROM public.organization_members
+      WHERE org_id = '10000000-0000-4000-8000-000000000010'
+        AND user_id = '10000000-0000-4000-8000-000000000001'$,
+  '23514',
+  'An organization must retain at least one owner',
+  'the final organization owner cannot be removed'
 );
 
 SELECT * FROM extensions.finish();
