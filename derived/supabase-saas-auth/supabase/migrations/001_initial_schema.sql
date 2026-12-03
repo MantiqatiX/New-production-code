@@ -104,15 +104,39 @@ CREATE TRIGGER tr_subscriptions_updated_at BEFORE UPDATE ON subscriptions FOR EA
 -- HELPER FUNCTIONS
 -- ============================================================
 
-CREATE OR REPLACE FUNCTION auth.user_org_ids()
-RETURNS SETOF UUID LANGUAGE SQL SECURITY DEFINER STABLE AS $$
-  SELECT org_id FROM organization_members WHERE user_id = auth.uid()
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA private TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.user_org_ids()
+RETURNS SETOF UUID
+LANGUAGE SQL
+SECURITY DEFINER
+STABLE
+SET search_path = ''
+AS $$
+  SELECT om.org_id
+  FROM public.organization_members AS om
+  WHERE om.user_id = auth.uid()
 $$;
 
-CREATE OR REPLACE FUNCTION auth.user_org_role(check_org_id UUID)
-RETURNS TEXT LANGUAGE SQL SECURITY DEFINER STABLE AS $$
-  SELECT role FROM organization_members WHERE org_id = check_org_id AND user_id = auth.uid()
+CREATE OR REPLACE FUNCTION private.user_org_role(check_org_id UUID)
+RETURNS TEXT
+LANGUAGE SQL
+SECURITY DEFINER
+STABLE
+SET search_path = ''
+AS $$
+  SELECT om.role
+  FROM public.organization_members AS om
+  WHERE om.org_id = check_org_id
+    AND om.user_id = auth.uid()
 $$;
+
+REVOKE ALL ON FUNCTION private.user_org_ids() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.user_org_role(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.user_org_ids() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.user_org_role(UUID) TO authenticated, service_role;
 
 -- ============================================================
 -- ROW LEVEL SECURITY
@@ -130,23 +154,23 @@ CREATE POLICY "profiles: own" ON profiles FOR ALL USING (auth.uid() = id) WITH C
 
 -- Organizations
 CREATE POLICY "organizations: members read" ON organizations FOR SELECT
-  USING (id IN (SELECT auth.user_org_ids()));
+  USING (id IN (SELECT private.user_org_ids()));
 CREATE POLICY "organizations: owners update" ON organizations FOR UPDATE
-  USING (auth.user_org_role(id) = 'owner');
+  USING (private.user_org_role(id) = 'owner');
 
 -- Organization members
 CREATE POLICY "org_members: see same org" ON organization_members FOR SELECT
-  USING (org_id IN (SELECT auth.user_org_ids()));
+  USING (org_id IN (SELECT private.user_org_ids()));
 CREATE POLICY "org_members: owners manage" ON organization_members FOR ALL
-  USING (auth.user_org_role(org_id) IN ('owner', 'admin'));
+  USING (private.user_org_role(org_id) IN ('owner', 'admin'));
 
 -- Invitations
 CREATE POLICY "invitations: admins manage" ON invitations FOR ALL
-  USING (auth.user_org_role(org_id) IN ('owner', 'admin'));
+  USING (private.user_org_role(org_id) IN ('owner', 'admin'));
 
 -- Subscriptions
 CREATE POLICY "subscriptions: org members read" ON subscriptions FOR SELECT
-  USING (org_id IN (SELECT auth.user_org_ids()));
+  USING (org_id IN (SELECT private.user_org_ids()));
 
 -- Notifications
 CREATE POLICY "notifications: own" ON notifications FOR ALL
@@ -156,10 +180,10 @@ CREATE POLICY "notifications: own" ON notifications FOR ALL
 -- AUTO-CREATE PROFILE ON SIGNUP
 -- ============================================================
 
-CREATE OR REPLACE FUNCTION handle_new_user()
-RETURNS TRIGGER LANGUAGE PLPGSQL SECURITY DEFINER AS $$
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER LANGUAGE PLPGSQL SECURITY DEFINER SET search_path = '' AS $
 BEGIN
-  INSERT INTO profiles (id, email, full_name, avatar_url)
+  INSERT INTO public.profiles (id, email, full_name, avatar_url)
   VALUES (
     NEW.id,
     NEW.email,
@@ -172,4 +196,4 @@ $$;
 
 CREATE OR REPLACE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
