@@ -102,3 +102,42 @@ test("moves a job to the dead-letter queue after the final allowed attempt", asy
   assert.deepEqual(queue.deadLetters, [{ id: "job-3", attempt: 3, reason: "TypeError" }]);
   assert.deepEqual(queue.retries, []);
 });
+
+test("stops sibling loops and waits on the queue adapter abort contract after a fatal queue error", async () => {
+  const controller = new AbortController();
+  let reserveCalls = 0;
+  let siblingObservedAbort = false;
+  const queue = {
+    async reserve({ signal }) {
+      reserveCalls += 1;
+      if (reserveCalls === 1) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        throw new Error("queue unavailable");
+      }
+      return new Promise((_resolve, reject) => {
+        if (signal.aborted) {
+          siblingObservedAbort = true;
+          const error = new Error("aborted");
+          error.name = "AbortError";
+          reject(error);
+          return;
+        }
+        signal.addEventListener("abort", () => {
+          siblingObservedAbort = true;
+          const error = new Error("aborted");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      });
+    },
+    async ack() {},
+    async retry() {},
+    async deadLetter() {},
+  };
+
+  await assert.rejects(
+    runWorker({ queue, signal: controller.signal, concurrency: 2, handler: async () => {} }),
+    /queue unavailable/,
+  );
+  assert.equal(siblingObservedAbort, true);
+});
