@@ -22,8 +22,12 @@ CREATE SCHEMA IF NOT EXISTS auth;
 CREATE TABLE IF NOT EXISTS auth.users (
   id UUID PRIMARY KEY,
   email TEXT UNIQUE,
+  email_confirmed_at TIMESTAMPTZ,
   raw_user_meta_data JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+
+ALTER TABLE auth.users
+  ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMPTZ;
 
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS UUID
