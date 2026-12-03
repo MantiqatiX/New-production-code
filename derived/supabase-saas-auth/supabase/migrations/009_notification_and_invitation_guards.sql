@@ -8,7 +8,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $p1$
 DECLARE
   v_user_id UUID := auth.uid();
   v_email TEXT;
@@ -112,7 +112,7 @@ BEGIN
     'already_member', false
   );
 END;
-$$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.accept_invitation(TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.accept_invitation(TEXT) TO authenticated;
@@ -122,8 +122,9 @@ GRANT EXECUTE ON FUNCTION public.accept_invitation(TEXT) TO authenticated;
 CREATE OR REPLACE FUNCTION public.guard_notification_updates()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY INVOKER
 SET search_path = ''
-AS $$
+AS $p1$
 BEGIN
   IF auth.role() = 'service_role' OR current_user IN ('postgres', 'supabase_admin') THEN
     RETURN NEW;
@@ -141,10 +142,11 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$p1$;
 
+DROP TRIGGER IF EXISTS tr_guard_notification_updates ON public.notifications;
 DROP TRIGGER IF EXISTS trg_guard_notification_updates ON public.notifications;
-CREATE TRIGGER trg_guard_notification_updates
+CREATE TRIGGER tr_guard_notification_updates
   BEFORE UPDATE ON public.notifications
   FOR EACH ROW EXECUTE FUNCTION public.guard_notification_updates();
 
@@ -152,6 +154,7 @@ REVOKE ALL ON FUNCTION public.guard_notification_updates() FROM PUBLIC, anon, au
 
 -- Remove broad FOR ALL access. The API only needs SELECT and UPDATE(read_at).
 DROP POLICY IF EXISTS "notifications: own" ON public.notifications;
+DROP POLICY IF EXISTS "notifications: read own" ON public.notifications;
 DROP POLICY IF EXISTS "notifications: select own" ON public.notifications;
 DROP POLICY IF EXISTS "notifications: mark own read" ON public.notifications;
 
