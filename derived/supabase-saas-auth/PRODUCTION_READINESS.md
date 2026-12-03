@@ -5,11 +5,21 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 
 ## Latest verified CI evidence
 
+### Run 316 — full schema/security/build baseline
 - Workflow run: [run 316](https://github.com/MantiqatiX/New-production-code/actions/runs/47187540216).
 - Verified commit: `30cfb9b90b460e7be5c398f7287ded74c079e91e` on `feat/supabase-next16-react19-node24`.
 - Quality job passed: clean `npm ci`, local Supabase startup/reset, generated database types, ESLint, TypeScript, and Next.js production build.
 - Database job passed: local Supabase startup/reset, `security_privilege_checks.sql`, `functional_rls_checks.sql`, and `concurrent_owner_removal.sh`.
-- These checks ran against local disposable Supabase containers. They do not verify OAuth provider configuration, email delivery, Stripe test-mode behavior, remote Supabase dashboard settings, or a fresh independent-repository installation.
+
+### Run 318 — password-recovery callback correction
+- Workflow run: [run 318](https://github.com/MantiqatiX/New-production-code/actions/runs/47190485570).
+- Verified commit: `8a81e0fed50b764fef061e72936e1a4c2cab74f6`.
+- Both jobs passed again: lint, TypeScript, production build, full local migration replay, privilege checks, functional RLS checks, and the two-session owner-removal harness.
+- This commit includes the password-recovery redirect through `/auth/callback` so the server exchanges the PKCE code before the reset page is loaded.
+
+### Verification boundary
+- These CI checks ran against local disposable Supabase containers. They do not verify real OAuth provider settings, email delivery, Stripe test-mode behavior, remote Supabase dashboard settings, or a fresh independent-repository installation.
+- The subsequent `proxy.ts` change that carries refreshed Supabase cookies onto redirects and 401 responses is newer than run 318 and remains unverified by CI until a run completes against that commit.
 
 ## Framework upgrade branch
 
@@ -59,9 +69,11 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 ### 2. Authentication and identity
 
 #### 2.1 Sign-in and session lifecycle
-- [ ] Audit signup, email confirmation, password reset, OAuth callback, logout, and session refresh end-to-end.
-- [ ] Verify redirect allowlists and production callback URLs.
-- [ ] Test account deletion and session revocation policy.
+- [x] Static audit of email/password signup and login, Google OAuth initiation, callback code exchange, password recovery, and client sign-out.
+- [x] Password-recovery links return through `/auth/callback` so the PKCE code is exchanged before `/reset-password` is shown.
+- [ ] Exercise signup, confirmation email, password reset, OAuth callback, logout, and session refresh end-to-end against an isolated Supabase Auth stack.
+- [ ] Verify redirect allowlists and production callback URLs in the remote Supabase Auth configuration.
+- [ ] Decide and implement account deletion and global session-revocation policy; account deletion is not currently included in the starter.
 
 #### 2.2 Profiles and onboarding
 - [x] Profile writes are narrowed to display name and avatar.
@@ -134,7 +146,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 | Invitations | In progress | Existing-member, expiry, mismatch, reuse, and parallel acceptance tests pass |
 | Billing | In progress | Stripe test-mode scenarios pass |
 | API security | In progress | Route-level authorization and abuse tests pass |
-| CI/build | **Passed in CI** | Lint, TypeScript, and production build passed in CI run 316 |
+| CI/build | **Passed through run 318; latest proxy patch pending** | Lint, TypeScript, and production build passed on commit 8a81e0f in run 318; re-run after the newer proxy cookie change |
 | Independent reuse | Pending | Clean extraction, lockfile install, configuration, and startup pass |
 | Production certification | **Blocked** | Every required gate above passes |
 
