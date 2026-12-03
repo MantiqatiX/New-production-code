@@ -38,7 +38,6 @@ export async function PATCH(request: Request) {
     .update({
       full_name,
       ...(avatar_url !== undefined && { avatar_url: avatar_url || null }),
-      updated_at: new Date().toISOString(),
     })
     .eq('id', user.id)
 
