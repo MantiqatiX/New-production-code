@@ -1,0 +1,50 @@
+name: P3 lockfile bootstrap
+
+on:
+  push:
+    branches:
+      - work/p3-test-release-gates-2026-12-03
+    paths:
+      - ".github/workflows/p3-lockfile-bootstrap.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p3-lockfile-bootstrap-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-js-lockfiles:
+    name: Generate reviewable npm lockfiles
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Generate lockfiles without running install scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for folder in templates/react-vite templates/nextjs templates/node-api; do
+            npm --prefix "$folder" install --package-lock-only --ignore-scripts --no-audit --no-fund
+          done
+
+      - name: Upload generated lockfiles for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: p3-js-lockfiles
+          path: |
+            templates/react-vite/package-lock.json
+            templates/nextjs/package-lock.json
+            templates/node-api/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
