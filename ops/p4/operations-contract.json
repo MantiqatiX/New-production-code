@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "contract_kind": "reusable-project-template",
+  "release_gate": "BLOCKED_UNTIL_PROJECT_EVIDENCE",
+  "environments": {
+    "development": {
+      "status": "NOT_CONFIGURED",
+      "origin": null,
+      "data_boundary": null,
+      "secret_scope": null,
+      "evidence_ref": null
+    },
+    "preview": {
+      "status": "NOT_CONFIGURED",
+      "origin": null,
+      "data_boundary": null,
+      "secret_scope": null,
+      "evidence_ref": null
+    },
+    "production": {
+      "status": "NOT_CONFIGURED",
+      "origin": null,
+      "data_boundary": null,
+      "secret_scope": null,
+      "evidence_ref": null
+    }
+  },
+  "secret_management": {
+    "status": "NOT_CONFIGURED",
+    "provider": null,
+    "separate_scope_per_environment": true,
+    "source_control_secrets_allowed": false,
+    "client_bundle_secrets_allowed": false,
+    "rotation_procedure_ref": "ops/p4/runbooks/SECRET-ROTATION.md",
+    "evidence_ref": null
+  },
+  "backup_restore": {
+    "status": "NOT_CONFIGURED",
+    "provider_adapter": null,
+    "encrypted_in_transit": true,
+    "encrypted_at_rest": true,
+    "deletion_protection": true,
+    "included_scopes": [
+      "database",
+      "object_storage",
+      "deployment_configuration"
+    ],
+    "excluded_scopes": [
+      "raw_secret_values",
+      "unencrypted_exports"
+    ],
+    "retention_days": null,
+    "rpo_target_minutes": null,
+    "rto_target_minutes": null,
+    "restore_drill": {
+      "status": "NOT_RUN",
+      "evidence_ref": null,
+      "backup_ref": null,
+      "restored_at_utc": null,
+      "restore_environment": null,
+      "measured_rpo_minutes": null,
+      "measured_rto_minutes": null,
+      "integrity_checks_passed": false
+    },
+    "backup_job_evidence_ref": null
+  },
+  "observability": {
+    "status": "NOT_CONFIGURED",
+    "provider": null,
+    "structured_logs": true,
+    "redact_credentials": true,
+    "redact_personal_data": true,
+    "correlation_ids": true,
+    "required_metrics": [
+      "availability",
+      "error_rate",
+      "latency",
+      "saturation"
+    ],
+    "alert_owner": null,
+    "runbook_ref": "ops/p4/runbooks/OBSERVABILITY.md",
+    "alert_delivery_drill": {
+      "status": "NOT_RUN",
+      "evidence_ref": null,
+      "tested_at_utc": null,
+      "alert_received_by": null,
+      "synthetic_signal": null,
+      "recovery_confirmed": false
+    },
+    "configuration_evidence_ref": null
+  },
+  "rollback": {
+    "status": "NOT_CONFIGURED",
+    "application_strategy": "previous_immutable_artifact",
+    "database_strategy": "forward_fix_or_verified_restore",
+    "drill": {
+      "status": "NOT_RUN",
+      "evidence_ref": null,
+      "previous_artifact_ref": null,
+      "completed_at_utc": null,
+      "health_checks_passed": false
+    }
+  },
+  "incident_response": {
+    "status": "NOT_CONFIGURED",
+    "incident_owner": null,
+    "escalation_route": null,
+    "runbook_ref": "ops/p4/runbooks/INCIDENT-RESPONSE.md",
+    "tabletop_drill": {
+      "status": "NOT_RUN",
+      "evidence_ref": null,
+      "completed_at_utc": null,
+      "actions_tracked": false
+    }
+  }
+}
