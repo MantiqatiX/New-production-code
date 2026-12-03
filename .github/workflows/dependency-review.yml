@@ -55,6 +55,10 @@ jobs:
             git push
           fi
 
+      - name: Verify committed lockfile with clean install
+        working-directory: derived/supabase-saas-auth
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       - name: Audit installed package dependency graph
         working-directory: derived/supabase-saas-auth
         run: npm audit --audit-level=high
