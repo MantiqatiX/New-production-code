@@ -315,7 +315,12 @@ export function SanityAdapter(
           expires,
         });
 
-        return verificationToken;
+        // Auth.js needs the clear value to construct the outbound email URL.
+        // Return it transiently to the adapter caller; never persist it.
+        return {
+          ...verificationToken,
+          token,
+        };
       } catch (error) {
         console.error(
           "createVerificationToken, error create verification token",
