@@ -96,7 +96,7 @@ Priority: **P1 / reuse**
 ## Latest P1.1 implementation update (2026-12-03)
 
 - Removed the redundant second `005` migration; the original `005_security_consistency.sql` remains the sole migration for notification schema consistency and API-key revocation guards.
-- Kept the migration sequence unique and ordered through `010_organization_billing_fields_server_only.sql`: migrations 006–010 add workspace bootstrap/webhook recovery, tenant authorization, safe invitation acceptance, notification hardening, and server-only billing-field controls.
+- Kept the migration sequence unique and ordered through `011_server_only_credential_columns.sql`: migrations 006–011 add workspace bootstrap/webhook recovery, tenant authorization, safe invitation acceptance, notification hardening, server-only billing fields, and credential-column protection.
 - Moved custom tenant lookup functions out of Supabase-managed `auth` into a non-exposed `private` schema, with explicit grants for authenticated RLS evaluation and no anonymous access.
 - Pinned security-definer and trigger function search paths, made authorization guard triggers explicitly invoker-only, narrowed organization membership and invitation role changes, and revoked direct notification insert/delete privileges.
 - Invitation acceptance now checks the canonical `auth.users` email and confirmation state, locks the invitation row, preserves pending invitations for existing members, and prevents a consumed token from recreating a removed member. Migration 009 normalizes token case and further hardens notification read-state transitions.
@@ -107,6 +107,7 @@ Priority: **P1 / reuse**
 
 - Added per-organization row locking before the last-owner count in both owner demotion and owner removal paths. Added a regression assertion that the guard function retains this serialization lock.
 - Added migration 010 to revoke broad client UPDATE on organizations and grant authenticated users only the editable profile columns (name, slug, logo_url). The subscription plan, IDs, and creation metadata remain non-writable by untrusted clients; service-role server operations retain their existing privileges.
+- Added migration 011 to expose only safe API-key metadata to authenticated users, deny client reads of key hashes, restrict webhook reads to non-secret metadata, and reserve webhook CRUD/secret reads for service-role code. Regression tests prove the client/service access boundary.
 - Extended P1 SQL regression coverage to prove that an authenticated owner can update the organization name but cannot update the subscription plan.
 - These are code changes awaiting the fresh disposable database and application CI run. Do not mark the P1 security gate passed until GitHub Actions succeeds on the current head.
 
