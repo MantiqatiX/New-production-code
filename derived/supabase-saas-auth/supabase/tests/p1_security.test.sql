@@ -55,7 +55,7 @@ VALUES (
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-DO $$
+DO $p1test$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -72,10 +72,10 @@ BEGIN
     RAISE EXCEPTION 'Accepted invitation did not create the expected membership';
   END IF;
 END;
-$$;
+$p1test$;
 RESET ROLE;
 
-DO $$
+DO $p1test$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.invitations
@@ -84,12 +84,12 @@ BEGIN
     RAISE EXCEPTION 'Successful invitation was not consumed';
   END IF;
 END;
-$$;
+$p1test$;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-DO $$
+DO $p1test$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -98,11 +98,11 @@ BEGIN
     RAISE EXCEPTION 'Repeated invitation acceptance was not idempotent: %', v_result;
   END IF;
 END;
-$$;
+$p1test$;
 
 -- A user who already belongs to the organization must not consume a pending invite.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-DO $$
+DO $p1test$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -117,11 +117,11 @@ BEGIN
     RAISE EXCEPTION 'Existing-member acceptance consumed a pending invitation';
   END IF;
 END;
-$$;
+$p1test$;
 
 -- A different email and an unverified email must not consume a token.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
-DO $$
+DO $p1test$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -130,10 +130,10 @@ BEGIN
     RAISE EXCEPTION 'Mismatched email was not rejected: %', v_result;
   END IF;
 END;
-$$;
+$p1test$;
 
 -- An unrelated authenticated user cannot create even a normal member invitation.
-DO $$
+DO $p1test$
 DECLARE
   v_blocked BOOLEAN := FALSE;
 BEGIN
@@ -159,10 +159,10 @@ BEGIN
     RAISE EXCEPTION 'Rejected non-member invitation was persisted';
   END IF;
 END;
-$$;
+$p1test$;
 
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
-DO $$
+DO $p1test$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -171,9 +171,9 @@ BEGIN
     RAISE EXCEPTION 'Unverified email was not rejected: %', v_result;
   END IF;
 END;
-$$;
+$p1test$;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
-DO $$
+DO $p1test$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -182,14 +182,14 @@ BEGIN
     RAISE EXCEPTION 'Expired invitation was not rejected: %', v_result;
   END IF;
 END;
-$$;
+$p1test$;
 RESET ROLE;
 
 -- Admins cannot invite another admin or assign owner privileges.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-DO $$
+DO $p1test$
 BEGIN
   BEGIN
     INSERT INTO public.invitations (org_id, email, token, role, invited_by)
@@ -219,14 +219,14 @@ BEGIN
       IF SQLERRM <> 'Owner role cannot be assigned through member insertion' THEN RAISE; END IF;
   END;
 END;
-$$;
+$p1test$;
 RESET ROLE;
 
 -- The active member may revoke their own key but cannot alter key material or restore it.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-DO $$
+DO $p1test$
 BEGIN
   BEGIN
     UPDATE public.api_keys
@@ -252,7 +252,7 @@ BEGIN
       IF SQLERRM <> 'API keys may only be revoked once' THEN RAISE; END IF;
   END;
 END;
-$$;
+$p1test$;
 RESET ROLE;
 
 -- The trusted server may still update API-key usage metadata, and a consumed
@@ -262,7 +262,7 @@ UPDATE public.api_keys
    SET last_used_at = now()
  WHERE id = '30000000-0000-4000-8000-000000000001';
 
-DO $$
+DO $p1test$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.api_keys
@@ -272,7 +272,7 @@ BEGIN
     RAISE EXCEPTION 'Service role could not update API-key usage metadata';
   END IF;
 END;
-$$;
+$p1test$;
 
 DELETE FROM public.organization_members
  WHERE org_id = '20000000-0000-4000-8000-000000000001'
@@ -281,7 +281,7 @@ DELETE FROM public.organization_members
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
-DO $$
+DO $p1test$
 DECLARE
   v_result JSONB;
 BEGIN
@@ -297,14 +297,14 @@ BEGIN
     RAISE EXCEPTION 'Consumed invitation recreated a removed membership';
   END IF;
 END;
-$$;
+$p1test$;
 RESET ROLE;
 
 -- A tenant cannot orphan its organization by removing its last owner.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-DO $$
+DO $p1test$
 BEGIN
   BEGIN
     DELETE FROM public.organization_members
@@ -324,13 +324,24 @@ BEGIN
     RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: notification content was changed';
   EXCEPTION
     WHEN SQLSTATE '42501' THEN
-      IF SQLERRM <> 'Notification content is immutable for end users' THEN RAISE; END IF;
+      IF SQLERRM <> 'Notification fields are immutable; only read_at may be set' THEN RAISE; END IF;
   END;
 
   UPDATE public.notifications
      SET read_at = now()
    WHERE user_id = '10000000-0000-4000-8000-000000000001'
      AND type = 'p1_test';
+
+  BEGIN
+    UPDATE public.notifications
+       SET read_at = now() + interval '1 day'
+     WHERE user_id = '10000000-0000-4000-8000-000000000001'
+       AND type = 'p1_test';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: notification read state changed twice';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      IF SQLERRM <> 'Notification read state may only transition once' THEN RAISE; END IF;
+  END;
 
   IF NOT EXISTS (
     SELECT 1 FROM public.notifications
@@ -341,11 +352,11 @@ BEGIN
     RAISE EXCEPTION 'User could not mark their own notification as read';
   END IF;
 END;
-$$;
+$p1test$;
 RESET ROLE;
 
 -- Trusted function privileges and direct notification deletion are restricted.
-DO $$
+DO $p1test$
 BEGIN
   IF has_table_privilege('authenticated', 'public.notifications', 'DELETE') THEN
     RAISE EXCEPTION 'Authenticated users can delete notifications';
@@ -361,6 +372,6 @@ BEGIN
     RAISE EXCEPTION 'Anonymous users can execute tenant helper functions';
   END IF;
 END;
-$$;
+$p1test$;
 
 ROLLBACK;
