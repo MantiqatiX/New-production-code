@@ -62,17 +62,41 @@ export async function POST(request: Request) {
     console.error('Invitation inviter profile lookup failed:', profileError)
   }
 
-  // The insert remains subject to the invitations table's RLS policy.
-  // Avoid using the service-role client for a user-authorized operation.
-  const { data: invitation, error: invitationError } = await supabase
+  // Reuse a still-valid pending invitation on retries so an email-provider
+  // failure does not create a second live token for the same recipient.
+  const { data: existingInvitation, error: existingInvitationError } = await supabase
     .from('invitations')
-    .insert({ org_id: orgId, email, role, invited_by: user.id })
     .select('token')
-    .single()
+    .eq('org_id', orgId)
+    .eq('email', email)
+    .is('accepted_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
-  if (invitationError || !invitation) {
-    console.error('Invitation insert failed:', invitationError)
-    return NextResponse.json({ error: 'Unable to create invitation' }, { status: 500 })
+  if (existingInvitationError) {
+    console.error('Pending invitation lookup failed:', existingInvitationError)
+    return NextResponse.json({ error: 'Unable to load pending invitation' }, { status: 500 })
+  }
+
+  let token = existingInvitation?.token
+
+  if (!token) {
+    // The insert remains subject to the invitations table's RLS policy.
+    // Avoid using the service-role client for a user-authorized operation.
+    const { data: invitation, error: invitationError } = await supabase
+      .from('invitations')
+      .insert({ org_id: orgId, email, role, invited_by: user.id })
+      .select('token')
+      .single()
+
+    if (invitationError || !invitation) {
+      console.error('Invitation insert failed:', invitationError)
+      return NextResponse.json({ error: 'Unable to create invitation' }, { status: 500 })
+    }
+
+    token = invitation.token
   }
 
   try {
@@ -81,20 +105,20 @@ export async function POST(request: Request) {
       invitedByName: profile?.full_name ?? profile?.email ?? user.email ?? 'A team administrator',
       orgName: org.name,
       role,
-      token: invitation.token,
+      token,
     })
 
     if (emailResult.error) {
       console.error('Invitation email delivery failed:', emailResult.error)
       return NextResponse.json(
-        { error: 'Invitation created, but email delivery failed. Please retry the invitation.' },
+        { error: 'Invitation exists, but email delivery failed. Retry to send the pending invitation.' },
         { status: 502 }
       )
     }
   } catch (error) {
     console.error('Invitation email delivery failed:', error)
     return NextResponse.json(
-      { error: 'Invitation created, but email delivery failed. Please retry the invitation.' },
+      { error: 'Invitation exists, but email delivery failed. Retry to send the pending invitation.' },
       { status: 502 }
     )
   }
