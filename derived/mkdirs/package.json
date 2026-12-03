@@ -37,7 +37,7 @@
     "batch:remove": "tsx scripts/batch-all.ts remove",
     "batch:import": "tsx scripts/batch-all.ts import",
     "batch:update": "tsx scripts/batch-all.ts update",
-    "test:security": "node --import tsx --test tests/payment-security.test.ts tests/workflow-security.test.mjs tests/token-security.test.ts",
+    "test:security": "node --import tsx --test tests/payment-security.test.ts tests/workflow-security.test.mjs tests/token-security.test.ts tests/identity-security.test.ts",
     "test": "node --test src/lib/groq/*.test.mjs src/lib/fetch-public-url.test.mjs && pnpm test:security",
     "tokens:migrate": "tsx scripts/migrate-one-time-tokens.ts"
   },
