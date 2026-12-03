@@ -240,8 +240,12 @@ export async function POST(request: Request) {
         user,
         item,
       });
-      if (dispatch === "failed") {
-        return new Response("Payment notifications remain pending", { status: 500 });
+      if (dispatch !== "sent") {
+        // A concurrent dispatcher owns the lease. Return 5xx so Stripe retries
+        // after the lease expires instead of acknowledging undelivered work.
+        return new Response("Payment notification dispatch is not complete", {
+          status: 500,
+        });
       }
       return Response.json({
         received: true,
