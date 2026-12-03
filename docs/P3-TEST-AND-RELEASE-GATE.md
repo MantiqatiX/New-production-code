@@ -13,7 +13,7 @@ P3 establishes repeatable evidence that a reusable starter can be built, tested,
 | Repository integrity | Required baseline files, clean diff, provenance and license checks | Existing baseline CI; vendor snapshot verification documented | Partial |
 | Runnable starter tests | Static-site, Node API and Python API automated tests | Completed P3 template run 47210966144: static site 9/9, Node API 2/2 and Python API 2/2 passed. These tests ran before the lockfile-enforced workflow was added; latest locked-install verification is pending | Partial — historical tests passed, current locked-install run pending |
 | Frontend production builds | React/Vite and Next.js production builds | Completed P3 template run 47210966144 passed React/Vite and Next.js production builds using npm install. The lockfiles have since been generated and committed; npm ci builds are configured but current locked-run evidence is pending | Partial |
-| Capability integration | Executable auth, RLS, webhook, worker and storage integration tests | Capability areas are guidance, not complete runnable modules | Blocked / not implemented |
+| Capability integration | Executable auth, RLS, webhook, worker and storage integration tests | Auth, webhook and worker guidance remains non-executable. A PostgreSQL RLS contract is now added for the generic Supabase profiles migration, covering owner-only select/update, cross-user insert/update, delete denial and anonymous denial; CI verification is pending | Partial; RLS CI pending |
 | Security verification | Dependency review, static analysis, secret scan, least-privilege workflow permissions and threat-model review | CodeQL, Dependency Review and Scorecard workflows exist. Run 47209309194 returned HTTP 403 before reviewing the diff; exact cause remains unconfirmed. The fallback now audits changed npm lockfiles and Python requirements locks. The current P3 candidate workflow also runs npm audit and pip-audit, but its current run is pending. | Partial |
 | Browser and accessibility | Browser smoke tests, responsive layouts, keyboard navigation, semantic checks and accessibility audit | Static-site Node smoke tests only | Not verified |
 | Container verification | Docker build, non-root runtime, image scan, SBOM and runtime smoke test | A Docker build/runtime smoke test is now configured to check the image, non-root `node` user, liveness and healthy state. The current P3 workflow run has not completed this test yet | Not verified until run passes |
@@ -99,7 +99,7 @@ Do not convert NOT VERIFIED into PASS.
 
 1. Four lockfiles are now generated and committed (three npm lockfiles and one hash-pinned Python requirements lock). Template CI is configured for `npm ci` and `pip install --require-hashes`; current-candidate proof remains pending.
 2. Add browser-level smoke and accessibility checks for the static-site and frontend starters.
-3. Add a real disposable-database Supabase test lane for migrations and RLS; keep credentials scoped to ephemeral CI resources.
+3. The generic Supabase profiles migration now has a disposable PostgreSQL RLS contract in both template-validation and P3 workflows. Verify the CI job passes; extend it later to actual Supabase CLI/Auth integration where a disposable Supabase stack is available.
 4. Add executable auth, webhook and worker examples with positive and negative tests, without pretending the current guidance folders are implementations.
 5. Docker build, non-root runtime and health smoke checks are configured in the P3 candidate workflow; image vulnerability scanning and SBOM generation remain open.
 6. Add staging deployment smoke tests and environment-specific configuration validation.
@@ -130,3 +130,10 @@ The dependency-review job returned HTTP 403 before evaluating the PR dependency 
 - [Lockfile generation run 47210950796](https://github.com/MantiqatiX/New-production-code/actions/runs/47210950796): **PASS**. Three npm lockfiles and one hash-pinned Python requirements lock were committed to the P3 branch.
 - A new candidate-validation workflow now includes `npm ci`, npm audit, hash-verified Python installation, pip-audit, Python tests and Docker image/runtime checks. The current validation attempt is [run 47212884926](https://github.com/MantiqatiX/New-production-code/actions/runs/47212884926) and is still queued; do not mark those checks as passed until it finishes.
 - One attempt to start the expanded workflow failed before a job was created because of a malformed YAML command scalar. The syntax has been corrected and the new attempt is pending.
+
+## Generic Supabase RLS contract added — 2026-12-03
+
+- Added `templates/supabase/tests/bootstrap_postgres.sql`, a test-only PostgreSQL compatibility harness for `auth.users` and `auth.uid()`; it is not a replacement for Supabase Auth.
+- Added `templates/supabase/tests/profiles_rls.contract.sql` to test owner-only visibility and update, reject cross-user insert, deny cross-user update effects, reject authenticated delete and deny anonymous read.
+- Added a disposable PostgreSQL 16 job to both `template-validation.yml` and the P3 candidate workflow. No production Supabase credentials or live database are used.
+- Status: **NOT VERIFIED** until the corresponding GitHub Actions job completes successfully. Even a pass proves PostgreSQL policy behavior for this sample migration only; it does not certify Supabase Auth, Storage, tenant membership design or live deployment.
