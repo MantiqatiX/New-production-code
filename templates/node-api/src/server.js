@@ -39,6 +39,7 @@ function createServer(options = {}) {
 
     if (origin) {
       if (!allowedOrigins.has(origin)) {
+        request.resume();
         sendJson(response, 403, { error: 'origin_not_allowed', requestId }, requestId);
         return;
       }
@@ -59,6 +60,7 @@ function createServer(options = {}) {
     }
 
     if (request.method !== 'GET') {
+      request.resume();
       sendJson(
         response,
         405,
