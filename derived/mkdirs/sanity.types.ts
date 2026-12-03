@@ -375,6 +375,7 @@ export type Order = {
     [internalGroqTypeReferenceTo]?: "item";
   };
   status?: "success" | "failed" | "duplicate";
+  notificationLeaseUntil?: string;
   date?: string;
   stripeSessionId?: string;
   stripePaymentIntentId?: string;
