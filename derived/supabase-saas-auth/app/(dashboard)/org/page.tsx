@@ -47,7 +47,7 @@ export default async function OrgPage() {
     .from('organization_members')
     .select('role, org_id, organizations(id, name, slug, plan, created_at)')
     .eq('user_id', user.id)
-    .order('created_at', { ascending: true })
+    .order('joined_at', { ascending: true })
     .limit(1)
     .single()
 
