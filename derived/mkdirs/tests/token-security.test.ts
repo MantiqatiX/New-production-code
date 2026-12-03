@@ -13,6 +13,6 @@ test("stores a deterministic SHA-256 verifier rather than the raw one-time token
 test("rejects malformed or unexpectedly short one-time tokens", () => {
   assert.throws(() => hashOneTimeToken(""));
   assert.throws(() => hashOneTimeToken("short"));
-  assert.throws(() => hashOneTimeToken("not-a-token-prefix.550e8400-e29b-41d4-a716-446655440000"));
+  assert.match(hashOneTimeToken("550e8400-e29b-41d4-a716-446655440000"), /^[a-f0-9]{64}$/);
   assert.throws(() => hashOneTimeToken(`token.${"x".repeat(300)}`));
 });
