@@ -37,6 +37,20 @@ export async function GET(request: NextRequest) {
 
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      const { data: { user } } = await supabase.auth.getUser()
+
+      if (user && safeTarget.pathname !== '/onboarding' && !safeTarget.pathname.startsWith('/invite/')) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('onboarding_completed')
+          .eq('id', user.id)
+          .maybeSingle()
+
+        if (!profile?.onboarding_completed) {
+          return NextResponse.redirect(new URL('/onboarding', requestUrl.origin))
+        }
+      }
+
       return NextResponse.redirect(safeTarget)
     }
   }
