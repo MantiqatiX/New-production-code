@@ -95,11 +95,12 @@ npx supabase db push
 # 007_security_hardening.sql
 # 008_member_profile_relationship.sql
 # 009_atomic_organization_onboarding.sql
+# 010_membership_role_guard.sql
 #
 # 002_onboarding.sql is documentation only and adds no database objects.
-# Do not skip migrations 005–009: they complete invitation acceptance,
+# Do not skip migrations 005–010: they complete invitation acceptance,
 # notification compatibility, security hardening, team profile joins,
-# and atomic first-owner onboarding.
+# atomic first-owner onboarding, and organization-role safeguards.
 ```
 
 ### 4. Configure Supabase Auth
