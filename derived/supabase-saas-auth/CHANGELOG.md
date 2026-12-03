@@ -8,6 +8,10 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### CI verification
+- CI run 354 passed all 26 migrations, SQL privilege/functional checks, lint, TypeScript, unit tests, production build, and clean package extraction/install checks.
+- The package workflow runs `npm run test:unit`; the parent workflow verified the same test suite in the nested package and the clean extracted copy.
+
 ### Standalone package CI
 - Added the API-key and proxy route-policy unit suite to the package's own `.github/workflows/ci.yml`, alongside its existing local Supabase SQL and concurrency checks.
 
