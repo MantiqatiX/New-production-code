@@ -8,7 +8,6 @@ import { getVerificationTokenByIdentifierAndToken } from "@/data/verification-to
 import { SHOW_QUERY_LOGS } from "@/lib/constants";
 import { hashOneTimeToken } from "@/lib/token-security";
 import { accountDocumentIdForProvider, normalizeAccountEmail, userDocumentIdForEmail } from "@/lib/identity-security";
-import { normalizeAccountEmail, userDocumentIdForEmail } from "@/lib/identity-security";
 import { UserRole } from "@/types/user-role";
 import type { Adapter } from "@auth/core/adapters";
 import type { SanityClient } from "@sanity/client";
@@ -227,6 +226,10 @@ export function SanityAdapter(
             _ref: account.userId,
           },
         });
+
+        if (createdAccount.userId !== account.userId) {
+          throw new Error("OAuth account is already linked to another user");
+        }
 
         const updatedUserAccount = {
           _type: "reference",
