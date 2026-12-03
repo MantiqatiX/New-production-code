@@ -31,4 +31,4 @@ Run:
 node --test tests/*.test.mjs
 ```
 
-The currency check validates the ISO 4217 code format, not the full currency registry; downstream projects must enforce an explicit supported-currency allowlist. These functions do not implement a payment provider, database idempotency store, accounting ledger, PCI controls or webhook verification.
+The validator requires an explicit `supportedCurrencies` allowlist and also checks the three-letter uppercase format. The allowlist must be populated from the project's approved currency set; it is not an embedded copy of the full ISO 4217 registry. These functions do not implement a payment provider, database idempotency store, accounting ledger, PCI controls or webhook verification.
