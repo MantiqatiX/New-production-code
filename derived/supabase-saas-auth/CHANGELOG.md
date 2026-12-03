@@ -9,6 +9,7 @@ Format: [version] — date — description
 ## [Unreleased] — 2026-12-03
 
 ### Dependency security
+- Upgrade `@supabase/ssr` to 0.12.7 and `@supabase/supabase-js` to 2.120.0 to align with the generated PostgREST v12 database type definitions.
 - Pin the Supabase CLI to 3.5.0, Zod to 4.6.7, and PostCSS to 8.5.23 to address dependency audit findings.
 - Upgrade the Supabase CLI dependency to 3.5.0.
 - Upgrade React Email to 6.11.18 and remove the deprecated standalone component package.
