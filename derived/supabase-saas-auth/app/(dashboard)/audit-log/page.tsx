@@ -55,7 +55,7 @@ export default async function AuditLogPage() {
     .limit(100)
 
   // Get profile names for user IDs in the log
-  const userIds = [...new Set((logs ?? []).map((l) => l.user_id).filter(Boolean))]
+  const userIds = [...new Set((logs ?? []).map((log) => log.user_id).filter((id): id is string => id !== null))]
   const { data: profiles } = userIds.length
     ? await supabase.from('profiles').select('id, full_name').in('id', userIds)
     : { data: [] }
