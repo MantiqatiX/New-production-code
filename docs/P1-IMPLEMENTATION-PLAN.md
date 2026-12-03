@@ -88,7 +88,7 @@ Priority: **P1 / reuse**
 
 | Work package | Status | Evidence |
 |---|---|---|
-| P1.1 Supabase derived implementation | In progress | Migrations 001–011 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, protect server-authored notifications and webhook secrets, serialize last-owner changes, and restrict organization plan writes to trusted server roles. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests; latest result is pending. |
+| P1.1 Supabase derived implementation | In progress | Migrations 001–013 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, protect notifications, serialize workspace creation and last-owner changes, restrict organization plan writes, and isolate API-key verifiers and webhook secrets from browser roles. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests; latest result is pending. |
 | P1.2 Mkdirs derived implementation | Not started in this phase | Known blockers catalogued; remediation not yet verified |
 | P1.3 Mercur isolated validation | Not started in this phase | Upstream CI evidence only; destination runtime validation pending |
 | P1.4 Generic capability packs | Not started in this phase | Existing guides are not complete runnable modules |
@@ -96,7 +96,7 @@ Priority: **P1 / reuse**
 ## Latest P1.1 implementation update (2026-12-03)
 
 - Removed the redundant second `005` migration; the original `005_security_consistency.sql` remains the sole migration for notification schema consistency and API-key revocation guards.
-- Kept the migration sequence unique and ordered through `011_server_only_credential_columns.sql`: migrations 006–011 add workspace bootstrap/webhook recovery, tenant authorization, safe invitation acceptance, notification hardening, server-only billing fields, and credential-column protection.
+- Kept the migration sequence unique and ordered through `013_api_key_verifiers_server_only.sql`: migration 011 serializes initial workspace creation, migration 012 reserves webhook endpoint and signing-secret management for `service_role`, and migration 013 exposes only safe API-key metadata while keeping key hashes unreadable to browser roles.
 - Moved custom tenant lookup functions out of Supabase-managed `auth` into a non-exposed `private` schema, with explicit grants for authenticated RLS evaluation and no anonymous access.
 - Pinned security-definer and trigger function search paths, made authorization guard triggers explicitly invoker-only, narrowed organization membership and invitation role changes, and revoked direct notification insert/delete privileges.
 - Invitation acceptance now checks the canonical `auth.users` email and confirmation state, locks the invitation row, preserves pending invitations for existing members, and prevents a consumed token from recreating a removed member. Migration 009 normalizes token case and further hardens notification read-state transitions.
@@ -107,14 +107,16 @@ Priority: **P1 / reuse**
 
 - Added per-organization row locking before the last-owner count in both owner demotion and owner removal paths. Added a regression assertion that the guard function retains this serialization lock.
 - Added migration 010 to revoke broad client UPDATE on organizations and grant authenticated users only the editable profile columns (name, slug, logo_url). The subscription plan, IDs, and creation metadata remain non-writable by untrusted clients; service-role server operations retain their existing privileges.
-- Added migration 011 to expose only safe API-key metadata to authenticated users, deny client reads of key hashes, restrict webhook reads to non-secret metadata, and reserve webhook CRUD/secret reads for service-role code. Regression tests prove the client/service access boundary.
+- Added migration 011 to serialize concurrent first-workspace creation by locking the authenticated `auth.users` row before checking existing memberships.
+- Added migration 012 to remove the broad organization-admin webhook policy and revoke all direct webhook-table access from `PUBLIC`, `anon`, and `authenticated`; `service_role` retains CRUD and secret access.
+- Added migration 013 to expose safe API-key metadata while denying browser reads of `key_hash`, retaining only the permitted insert columns and one-way `revoked_at` update. Regression tests prove these client/service boundaries.
 - Extended P1 SQL regression coverage to prove that an authenticated owner can update the organization name but cannot update the subscription plan.
 - These are code changes awaiting the fresh disposable database and application CI run. Do not mark the P1 security gate passed until GitHub Actions succeeds on the current head.
 
-## Latest webhook-secret access control — 2026-12-04
+## Latest webhook-secret access control — 2026-12-03
 
 - Migration 011 removes the organization-admin browser policy from `public.webhooks`, revokes all direct access for `PUBLIC`, `anon`, and `authenticated`, and grants CRUD access only to `service_role`.
-- The P1 SQL suite verifies browser roles cannot read or mutate webhook endpoints or HMAC secrets, the trusted server role retains management privileges, and RLS remains enabled.
+- Migration 012 revokes all direct webhook-table privileges from browser roles and grants management only to `service_role`. The P1 SQL suite verifies anonymous/authenticated denial and trusted server access.
 - The original table comment says secrets should be encrypted in the app layer, but no encryption/decryption implementation or key-management evidence has yet been verified. Treat encryption at rest and secret rotation as remaining P1.1 verification requirements.
 
 ## Explicit exclusions
@@ -124,7 +126,7 @@ Priority: **P1 / reuse**
 - Do not mark any application production-ready based only on repository CI or template builds.
 - Do not add live credentials or connect to a user's production services as part of this phase.
 
-## P1.1 Stripe tenant-binding hardening — 2026-12-04
+## P1.1 Stripe tenant-binding hardening — 2026-12-03
 
 - The Stripe webhook previously selected `checkout.session.client_reference_id` before the existing subscription-to-organization mapping. A later event with a conflicting reference could therefore attempt to move a subscription between tenants.
 - Added `lib/billing/resolve-org-id.mjs`: validates organization references as UUIDs, rejects conflicting references from the persisted subscription, Stripe subscription metadata and checkout session, and preserves the existing tenant binding.
@@ -133,7 +135,7 @@ Priority: **P1 / reuse**
 - Added the regression test command to the derived package and invoked it from the active root-level `.github/workflows/derived-supabase-validation.yml` workflow. The nested workflow copy under the derived package is not treated as an automatically discovered GitHub Actions workflow.
 - **Verification status:** committed to `phase/p1-reusable-foundation`; fresh GitHub Actions execution is required for this exact head. This is not a live Stripe test-mode integration test and does not complete the entire P1.1 gate.
 
-## P1.1 workspace-bootstrap concurrency guard — 2026-12-04
+## P1.1 workspace-bootstrap concurrency guard — 2026-12-03
 
 - Added migration `011_serialize_organization_bootstrap.sql`. The `create_organization_with_owner(text)` SECURITY DEFINER RPC now locks the authenticated user's canonical `auth.users` row before checking existing memberships and creating the organization/owner membership.
 - The same function's explicit execute grant remains limited to `authenticated`; its fixed empty search path is retained.
