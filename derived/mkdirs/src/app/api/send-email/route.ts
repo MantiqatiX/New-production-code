@@ -1,4 +1,4 @@
-import { getItemInfoById } from "@/data/item";
+import { getItemEmailContextById } from "@/data/item";
 import { getUserById } from "@/data/user";
 import { currentUser } from "@/lib/auth";
 import { sendApprovalEmail, sendRejectionEmail } from "@/lib/mail";
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const item = await getItemInfoById(itemId);
+    const item = await getItemEmailContextById(itemId);
     if (!item || !item.submitter?.email) {
       return NextResponse.json(
         { message: "Item or submitter email not found" },
