@@ -19,8 +19,8 @@ The snapshots are preserved as source material. They have not been dependency-in
 
 ## 1. Mkdirs — directory/listing website starter
 
-**Location:** `external-vendor/mkdirs/`  
-**Declared license:** Apache-2.0  
+**Location:** `external-vendor/mkdirs/`
+**Declared license:** Apache-2.0
 **Primary purpose:** A configurable directory website with listings, categories, tags, search, user submissions, content management, and monetization.
 
 ### Architecture found
@@ -60,8 +60,8 @@ These are review findings, not modifications to the upstream snapshot.
 
 ## 2. Supabase SaaS Auth — multi-tenant SaaS foundation
 
-**Location:** `external-vendor/supabase-saas-auth/`  
-**Declared license:** MIT  
+**Location:** `external-vendor/supabase-saas-auth/`
+**Declared license:** MIT
 **Primary purpose:** A Next.js App Router SaaS starter with Supabase Auth/Database/RLS, organizations and roles, invitations, Stripe billing, emails, notifications, API keys, and audit logging.
 
 ### Architecture found
@@ -102,9 +102,9 @@ These findings come from reading the pinned SQL and application files. No migrat
 
 ## 3. Mercur — multi-vendor marketplace monorepo
 
-**Location:** `external-vendor/mercur/`  
-**Declared license:** MIT for the open-source core (the repository README describes separate Enterprise modules/services).  
-**Pinned package line:** `2.4.2-canary.9`  
+**Location:** `external-vendor/mercur/`
+**Declared license:** MIT for the open-source core (the repository README describes separate Enterprise modules/services).
+**Pinned package line:** `2.4.2-canary.9`
 **Primary purpose:** A headless marketplace platform built on Medusa, with vendor onboarding, multi-vendor catalog/offers, commissions, payouts, and separate admin/vendor/storefront applications.
 
 ### Workspace structure found
