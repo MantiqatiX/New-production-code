@@ -9,6 +9,10 @@ A minimal responsive page is available in `site/`:
 
 Serve the `site/` directory with a local static server during development.
 
+## Smoke tests
+
+Run `node --test tests/*.test.mjs` from this directory. The checks cover document metadata, semantic landmarks, the skip link, local stylesheet/script references, visible keyboard focus and safe footer-year text updates. These are static smoke tests, not a substitute for real browser and assistive-technology testing.
+
 ## Production guidance
 
 - Keep source files separate from generated output.
