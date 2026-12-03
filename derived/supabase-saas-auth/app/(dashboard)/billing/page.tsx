@@ -35,15 +35,20 @@ export default async function BillingPage() {
     .from('organization_members')
     .select('org_id, role, organizations(id, name, plan)')
     .eq('user_id', user.id)
-    .single()
+    .order('joined_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
 
-  const { data: subscription } = await supabase
+  const { data: subscriptions } = await supabase
     .from('subscriptions')
     .select('plan, status, current_period_end, cancel_at_period_end, stripe_customer_id, created_at')
     .eq('org_id', orgMember?.org_id ?? '')
     .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+
+  const subscription =
+    subscriptions?.find((item) => MANAGEABLE_STATUSES.includes(item.status)) ??
+    subscriptions?.[0] ??
+    null
 
   const org = orgMember?.organizations as { id: string; name: string; plan: string } | null
   const hasManageableSubscription = Boolean(
