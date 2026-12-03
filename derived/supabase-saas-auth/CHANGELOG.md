@@ -9,6 +9,7 @@ Format: [version] — date — description
 ## [Unreleased] — 2026-12-03
 
 ### Framework baseline refresh
+- Pin the Supabase CLI to 3.5.0, Zod to 4.6.7, and PostCSS to 8.5.23 to address dependency audit findings.
 - Upgrade the Supabase CLI to 3.5.0 to remove the legacy CLI dependency tree.
 - Upgrade to Next.js 16.5.0 and React/React DOM 19.3.1.
 - Move the request/session entrypoint from the deprecated `middleware.ts` convention to Next.js 16 `proxy.ts`.
