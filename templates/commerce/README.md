@@ -21,6 +21,24 @@ This is a provider-neutral reference pack, not a running commerce application.
 
 Never put provider secrets in this template, source control or browser code. Never store raw card data. The adapter interface does not certify PCI DSS compliance or provider integration.
 
+## Executable pure domain helpers
+
+`domain.mjs` exports deterministic helpers for:
+- allowed order-state transitions;
+- inventory reservation arithmetic that rejects overselling;
+- balanced single-currency double-entry journal validation;
+- reversal-line generation without mutating the posted source lines;
+- versioned commission calculation in integer minor units with explicit rounding;
+- wallet available-balance calculation from posted ledger entries and active holds.
+
+Run the combined tests:
+
+```bash
+node --test tests/*.test.mjs
+```
+
+These helpers do not persist state or provide transactions, concurrency locks, tenant isolation, actor authorization, idempotency storage, immutable-ledger enforcement or settlement operations. Enforce those invariants in the database and server application as well.
+
 ## Executable input-boundary checks
 
 `validation.mjs` contains provider-neutral runtime checks for payment initiation, refund limits and normalized provider responses. They enforce safe integer minor units, three-letter uppercase currency-code format, deployment-allowlisted HTTPS return URLs, bounded idempotency keys/metadata, refund totals against trusted captured-payment data, and provider/order/amount consistency.
