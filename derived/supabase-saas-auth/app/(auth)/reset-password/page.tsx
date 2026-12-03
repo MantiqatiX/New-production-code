@@ -26,15 +26,22 @@ export default function ResetPasswordPage() {
     setLoading(true)
     setError(null)
 
-    const { error } = await supabase.auth.updateUser({ password })
+    try {
+      const { error } = await supabase.auth.updateUser({ password })
 
-    if (error) {
-      setError(error.message)
+      if (error) {
+        setError(error.message)
+        return
+      }
+
+      router.push('/dashboard')
+      router.refresh()
+    } catch (requestError) {
+      console.error('Password update request failed:', requestError)
+      setError('Could not contact the authentication service. Please try again.')
+    } finally {
       setLoading(false)
-      return
     }
-
-    router.push('/dashboard')
   }
 
   return (
