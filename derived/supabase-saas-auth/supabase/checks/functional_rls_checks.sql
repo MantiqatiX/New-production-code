@@ -232,15 +232,8 @@ BEGIN
     RAISE EXCEPTION 'Last-owner protection did not reject the deletion';
   END IF;
 
-  -- A newly inserted auth.users row must create its companion profile.
-  SELECT count(*) INTO v_count
-    FROM public.profiles
-   WHERE id = '10000000-0000-0000-0000-000000000004';
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'The auth.users insert trigger did not create the new user profile';
-  END IF;
-
-  -- Exercise atomic first-workspace creation as a different authenticated user.
+  -- Switch identity before checking the new user's profile. The profiles RLS
+  -- policy correctly prevents the original owner from reading another user's row.
   PERFORM set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', true);
   PERFORM set_config(
     'request.jwt.claims',
@@ -248,6 +241,15 @@ BEGIN
     true
   );
 
+  -- A newly inserted auth.users row must create its companion profile.
+  SELECT count(*) INTO v_count
+    FROM public.profiles
+   WHERE id = auth.uid();
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'The auth.users insert trigger did not create the new user profile';
+  END IF;
+
+  -- Exercise atomic first-workspace creation using the new user's identity.
   SELECT onboarding_completed INTO v_onboarding_completed
     FROM public.profiles
    WHERE id = auth.uid();
