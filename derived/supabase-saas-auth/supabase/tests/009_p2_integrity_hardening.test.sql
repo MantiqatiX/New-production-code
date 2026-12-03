@@ -78,15 +78,40 @@ END;
 $$;
 
 -- An expired invitation cannot be accepted.
-DO $$
+DO $
 DECLARE result JSONB;
 BEGIN
   result := public.accept_invitation(repeat('c', 64));
   IF result->>'error' <> 'invitation_expired' THEN
     RAISE EXCEPTION 'Expired invitation was not rejected: %', result;
   END IF;
+
+  result := public.accept_invitation(repeat('f', 64));
+  IF result->>'error' <> 'invalid_invitation_role' THEN
+    RAISE EXCEPTION 'Owner-role invitation was not rejected: %', result;
+  END IF;
+
+  result := public.accept_invitation(repeat('9', 64));
+  IF result->>'error' <> 'invalid_invitation' THEN
+    RAISE EXCEPTION 'Unknown invitation token was not rejected: %', result;
+  END IF;
 END;
-$$;
+$;
+RESET ROLE;
+
+-- Authenticated session without a user identity is rejected.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '{}', true);
+DO $
+DECLARE result JSONB;
+BEGIN
+  result := public.accept_invitation(repeat('a', 64));
+  IF result->>'error' <> 'unauthorized' THEN
+    RAISE EXCEPTION 'Missing authenticated identity was not rejected: %', result;
+  END IF;
+END;
+$;
 RESET ROLE;
 
 -- Notification trigger and org_id persistence.
