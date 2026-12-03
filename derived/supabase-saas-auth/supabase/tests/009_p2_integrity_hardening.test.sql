@@ -29,6 +29,16 @@ VALUES
   ('20000000-0000-4000-8000-000000000001', 'different@example.test', repeat('e', 64), 'member', now() + interval '1 day'),
   ('20000000-0000-4000-8000-000000000001', 'other@example.test', repeat('f', 64), 'owner', now() + interval '1 day');
 
+INSERT INTO public.invitations (org_id, email, token, role, invited_by, expires_at)
+VALUES (
+  '20000000-0000-4000-8000-000000000001',
+  'owner-created-member@example.test',
+  repeat('g', 64),
+  'member',
+  '10000000-0000-4000-8000-000000000001',
+  now() + interval '1 day'
+);
+
 -- Valid invitation succeeds once and replays are rejected.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
@@ -190,6 +200,23 @@ BEGIN
   END IF;
 END;
 $$;
+
+-- Admins cannot promote an owner-created member invitation to admin.
+DO $
+DECLARE blocked BOOLEAN := FALSE;
+BEGIN
+  BEGIN
+    UPDATE public.invitations
+       SET role = 'admin'
+     WHERE token = repeat('g', 64);
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := TRUE;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Admin was allowed to update an invitation to admin';
+  END IF;
+END;
+$;
 
 -- Admins can still invite ordinary members.
 INSERT INTO public.invitations (org_id, email, role, invited_by)
