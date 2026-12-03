@@ -10,7 +10,7 @@
 
 | Folder | What is actually present | Verification evidence | Remaining gaps |
 |---|---|---|---|
-| `static-site/` | HTML/CSS/JavaScript static site example under `site/` | Included in baseline path checks | No dedicated test/build workflow or browser/accessibility test documented |
+| `static-site/` | HTML/CSS/JavaScript static site example under `site/`, with Node smoke tests | Template validation run 47113327682 passed 5/5 static checks | Still needs real browser, responsive and assistive-technology testing |
 | `react-vite/` | React entry point, package manifest, Vite config, environment example and UI source | Production Vite build passed in Template validation run 47112275656 | No committed lockfile or app-specific automated test suite identified |
 | `nextjs/` | Next App Router page/layout, package manifest, Next config and environment example | Production Next.js build passed in Template validation run 47112275656 | No committed lockfile or app-specific automated test suite identified |
 | `node-api/` | HTTP server, health/status routes, package manifest, env example, Node version file and Dockerfile | `npm run check` and `npm test` pass; 2 Node tests also passed in repository checks | No committed lockfile; expand tests for auth, validation, rate limits, persistence and operational shutdown |
@@ -34,6 +34,7 @@ These folders are useful engineering guidance, but must not be described as comp
 
 [GitHub Actions run 47112275656](https://github.com/MantiqatiX/New-production-code/actions/runs/47112275656) completed successfully:
 
+- Static-site smoke tests: PASS, 5/5.
 - React/Vite production build: PASS.
 - Next.js production build: PASS.
 - Node API check and tests: PASS, 2/2.
@@ -46,7 +47,7 @@ The four MantiqatiX helper tests belong to the separate project-specific referen
 
 ### What has not been verified
 
-- Static-site browser, accessibility or link checks.
+- Real static-site browser, responsive, link-navigation and assistive-technology checks; the Node smoke tests are not a full accessibility audit.
 - Real authentication provider configuration or account recovery.
 - Supabase Auth, RLS, Storage, multi-tenant isolation or migration rollback against a live or disposable Supabase database.
 - Webhook signature/replay/idempotency behavior in executable code.
