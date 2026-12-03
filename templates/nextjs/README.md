@@ -1,18 +1,24 @@
 # Next.js Template
 
-## Suitable for
+## Included runnable starter
 
-Server-rendered sites, full-stack web applications, dashboards and APIs.
+This folder contains a minimal App Router application with:
+- root layout and metadata;
+- responsive landing page;
+- strict server/client boundary guidance;
+- production build configuration and environment placeholders.
 
-## Baseline
+## Run locally
 
-- Use a supported Node.js LTS and lock dependency versions.
-- Separate server-only modules from client components.
-- Keep secrets in server-side environment variables.
-- Variables prefixed with `NEXT_PUBLIC_` are exposed to the browser.
-- Protect server actions, route handlers and data access with server-side authorization.
-- Configure image domains, caching, headers and runtime per deployment platform.
+```bash
+npm install
+npm run dev
+npm run build
+npm start
+```
 
-## Production checks
+## Environment and security
 
-Run lint, type checking, tests and a production build. Verify authentication callbacks, middleware behavior, server/client boundaries, error handling and cache invalidation.
+See [.env.example](.env.example). Variables prefixed with `NEXT_PUBLIC_` are exposed to the browser. Keep secrets in server-only environment variables and never import secret-bearing modules into client components.
+
+Before production, add authentication and server-side authorization, database migrations, form validation, rate limiting, automated tests, error reporting and deployment-specific cache/security-header configuration. Protect server actions and route handlers exactly like public API endpoints.
