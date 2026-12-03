@@ -283,10 +283,10 @@ SQL
 
 run_rate_limit_consumer() {
   docker exec "$DB_CONTAINER" psql -U postgres -d postgres -q -A -t -v ON_ERROR_STOP=1 \
-    -c "SELECT
-      public.consume_api_key_rate_limit('$rate_key_id', 1, 60) ->> 'allowed'
-      || '|' ||
-      public.consume_api_key_rate_limit('$rate_key_id', 1, 60) ->> 'remaining';"
+    -c "WITH outcome AS (
+      SELECT public.consume_api_key_rate_limit('$rate_key_id', 1, 60) AS result
+    )
+    SELECT result ->> 'allowed' || '|' || result ->> 'remaining' FROM outcome;"
 }
 
 set +e
