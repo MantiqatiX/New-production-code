@@ -3,7 +3,7 @@ import ConfettiEffect from "@/components/shared/confetti-effect";
 import { siteConfig } from "@/config/site";
 import { currentUser } from "@/lib/auth";
 import { constructMetadata } from "@/lib/metadata";
-import { FreePlanStatus, PricePlans, ProPlanStatus } from "@/lib/submission";
+import { getPublishable } from "@/lib/submission";
 import { sanityFetch } from "@/sanity/lib/fetch";
 import { itemByIdQuery } from "@/sanity/lib/queries";
 import type { ItemInfo } from "@/types";
@@ -36,8 +36,9 @@ export default async function PublishPage({
   }
 
   const { id } = params;
-  const { pay } = searchParams as { [key: string]: string };
-  const showConfetti = pay === "success";
+  const sessionId = typeof searchParams?.session_id === "string"
+    ? searchParams.session_id
+    : undefined;
   // console.log('PublishPage, itemId:', id);
   const item = await sanityFetch<ItemInfo>({
     query: itemByIdQuery,
@@ -57,19 +58,13 @@ export default async function PublishPage({
     return redirect("/dashboard");
   }
 
-  // check status, redirect to the corresponding page if the status is not right
-  if (
-    item.pricePlan === PricePlans.FREE &&
-    item.freePlanStatus !== FreePlanStatus.APPROVED
-  ) {
+  // Never expose the publish step until the current server-side record
+  // confirms approval for FREE or settled payment for PRO / SPONSOR.
+  const publishable = getPublishable(item);
+  if (!publishable) {
     return redirect("/dashboard");
   }
-  if (
-    item.pricePlan === PricePlans.PRO &&
-    item.proPlanStatus !== ProPlanStatus.SUCCESS
-  ) {
-    return redirect("/dashboard");
-  }
+  const showConfetti = Boolean(sessionId) && publishable;
 
   return (
     <div>
