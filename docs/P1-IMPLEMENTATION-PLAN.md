@@ -132,3 +132,10 @@ Priority: **P1 / reuse**
 - Added five focused Node.js regression tests for consistent references, conflicting existing/subsequent references, conflicting new-subscription references, single-reference resolution, and missing/malformed references.
 - Added the regression test command to the derived package and invoked it from the active root-level `.github/workflows/derived-supabase-validation.yml` workflow. The nested workflow copy under the derived package is not treated as an automatically discovered GitHub Actions workflow.
 - **Verification status:** committed to `phase/p1-reusable-foundation`; fresh GitHub Actions execution is required for this exact head. This is not a live Stripe test-mode integration test and does not complete the entire P1.1 gate.
+
+## P1.1 workspace-bootstrap concurrency guard — 2026-12-04
+
+- Added migration `011_serialize_organization_bootstrap.sql`. The `create_organization_with_owner(text)` SECURITY DEFINER RPC now locks the authenticated user's canonical `auth.users` row before checking existing memberships and creating the organization/owner membership.
+- The same function's explicit execute grant remains limited to `authenticated`; its fixed empty search path is retained.
+- Extended `p1_security.test.sql` to fail when the user-row lock or membership guard is absent.
+- **Verification limit:** the new SQL assertion verifies the lock is present in the deployed function definition. A true two-session race test is still required before claiming concurrent runtime behavior is fully verified.
