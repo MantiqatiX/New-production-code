@@ -108,7 +108,7 @@ export type Database = {
         resource_type: string
         resource_id: string | null
         metadata: Json | null
-        ip_address: unknown
+        ip_address: string | null
         user_agent: string | null
         created_at: string
       }>
