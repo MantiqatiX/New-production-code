@@ -7,6 +7,15 @@
 *.key
 secrets/
 credentials/
+ops/evidence-private/
+.restore-work/
+backups/
+*.dump
+*.backup
+*.sql.gz
+*.dump.enc
+*.backup.enc
+*.sql.gz.enc
 
 # Dependencies
 node_modules/

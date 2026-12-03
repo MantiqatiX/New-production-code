@@ -1,97 +1,99 @@
-# P4 — Operations, Resilience and Disaster Recovery
+# P4 — Operations, Observability and Disaster Recovery
 
-**Status:** Reusable standard; not proof that a consuming application has passed P4.
-**Scope:** Each project and environment independently.
-**Safety:** Never run a recovery drill against production data without explicit owner approval and a documented non-destructive plan.
+**Scope:** The reusable foundation in this repository. This phase does not connect to or operate any downstream project, cloud account, database, storage bucket or production environment.
 
-## 1. Environment separation
+## Objective
 
-Maintain distinct development, preview/staging and production environments.
+Give each downstream project an operational contract and repeatable runbooks for environment separation, secret handling, backup/restore, monitoring, incidents and rollback. A valid contract is not proof that a provider has been configured or that a recovery drill has succeeded.
 
-| Control | Development | Preview / Staging | Production |
-|---|---|---|---|
-| Credentials | Non-production | Dedicated staging credentials | Secret manager only |
-| Database | Disposable/local | Separate isolated database | Production database |
-| User data | Synthetic | Synthetic or approved anonymized data | Real data |
-| External payments/messages | Disabled or sandbox | Sandbox/test endpoints | Live only after approval |
-| Deployment | Developer controlled | Branch/PR or release candidate | Approved immutable release |
+## P4 gates
 
-Acceptance evidence: environment inventory, owners, data classification, separate credentials/data stores, and proof that Preview cannot reach production databases or live payment credentials.
+| Gate | Required evidence | Current reusable-baseline state |
+|---|---|---|
+| Environment separation | Separate development, preview and production data boundaries, URLs and credentials; staging when used | NOT CONFIGURED |
+| Secret management | Secret manager/provider, environment-scoped access, rotation owner and no committed/client-side secrets | NOT CONFIGURED |
+| Backup | Provider-specific automated backup for each required data store, encryption, deletion protection, retention and job alerts | NOT CONFIGURED |
+| Restore | Successful restore into an isolated non-production environment, integrity checks and measured RPO/RTO | NOT RUN |
+| Observability | Structured redacted logs, metrics, health checks, trace/correlation IDs, tested alerts and named owner | NOT CONFIGURED |
+| Incident response | Named incident owner, severity model, on-call/escalation route, evidence preservation, documented containment/recovery runbook and tabletop drill | NOT CONFIGURED / NOT RUN |
+| Rollback | Previous immutable application artifact restored and critical smoke checks passed; database path verified separately | NOT RUN |
 
-## 2. Secrets management
+## Environment model
 
-- Store secrets only in the hosting provider's secret manager or an approved vault.
-- Never commit .env files, credentials, private keys, access tokens or database URLs containing passwords.
-- Use separate secrets per environment and least-privilege service identities.
-- Rotate credentials after suspected exposure, staff departure or provider compromise.
-- Redact secrets and personal data from logs, traces, crash reports and support bundles.
-- Record secret names, owners and rotation dates; never record secret values in evidence.
+Use independent credentials and data boundaries for development, preview and production. Add a staging environment where the release process requires it. Preview deployments must not silently inherit production database URLs, payment credentials, email credentials or storage keys.
 
-Acceptance evidence: secret inventory (names only), access policy, rotation record, repository secret scan and client-bundle scan.
+For each environment, record its origin, data boundary, secret scope, owner and evidence reference in `ops/p4/operations-contract.json`. Do not record credentials or connection strings in that file.
 
-## 3. Backup policy
+Production must not be marked verified until the lower environments are isolated, its TLS origin and data boundary are documented, and the project owner has reviewed the evidence.
 
-For every persistent data store, document the owner, data classification, backup mechanism/provider, frequency, retention, encryption, access roles, audit trail, recovery dependencies and any cross-region/offline copy requirement.
+## Secret management
 
-Set objectives with the business owner:
-- **RPO:** maximum acceptable data loss measured in time.
-- **RTO:** maximum acceptable time to restore service.
+- Store runtime secrets only in the chosen hosting platform's secret manager or an approved external secret manager.
+- Scope each secret to the minimum environment, service and permission set.
+- Never put secrets in source control, issue comments, build artifacts, browser bundles, logs or test fixtures.
+- Keep a rotation procedure and identify who can perform emergency revocation.
+- Rotate credentials after exposure; do not merely delete the exposed file or commit.
+- Back up configuration metadata, not raw secret values. Re-provision secrets from the secret manager during recovery.
 
-Do not invent universal RPO/RTO targets. Approve targets per system and data class.
+## Backup and restore
 
-## 4. Restore drill
+The downstream project must select a provider-specific adapter. Cover the database and object/file storage when used; also preserve deployment configuration and migration history. Keep encryption keys and secret values outside ordinary application backups, with a documented recovery path in the relevant key/secret manager.
 
-Run the first drill in a separate, isolated recovery environment using a recent backup.
+At minimum, define:
+- backup frequency and retention;
+- encryption in transit and at rest;
+- deletion protection or immutable retention where supported;
+- restricted backup-reader and restore permissions;
+- monitoring of backup success, age and failures;
+- a restore drill schedule and evidence location.
 
-1. Approve the drill, scope, backup identifier and cleanup plan.
-2. Confirm backup completeness and integrity.
-3. Provision an isolated target with compatible database/runtime versions.
-4. Restore database and required object/file data; obtain keys only through the approved secret manager.
-5. Apply documented migrations/recovery steps in the specified order.
-6. Run integrity checks: schema, row/sample counts, foreign keys, object references and application smoke tests.
-7. Record restore start/end times and the age of recovered data.
-8. Verify access controls and ensure no production traffic points to the drill environment.
-9. Destroy or securely retain the drill environment according to policy.
+RPO is the maximum tolerable data-loss interval. Measure actual RPO from the incident time to the timestamp of the newest successfully restored data. RTO is the maximum tolerable recovery duration. Measure actual RTO from incident declaration to the point at which the restored service passes its agreed health and critical-workflow checks.
 
-Measure actual RPO from the newest recoverable data at a defined simulated incident point. Measure actual RTO from declared recovery start until service and integrity checks pass. If there is no defined incident point, label RPO not measured.
+A restore drill passes only when it restores a known backup into an isolated non-production target, verifies schema and data integrity, verifies application access and critical workflows, and records measured RPO/RTO. All recorded drill timestamps must be valid ISO-8601 UTC values ending in `Z` (for example, `2026-12-04T10:00:00.000Z`); local offsets and invalid calendar dates are rejected by the P4 evidence validator. A successful backup job or a file existing in storage is not a restore test.
 
-## 5. Monitoring and alerting
+Use `ops/p4/evidence/RESTORE-DRILL-TEMPLATE.md` for each rehearsal and follow `ops/p4/runbooks/BACKUP-AND-RESTORE.md`.
 
-Define service liveness/readiness, critical-journey availability and latency, error rate, saturation, database/storage/queue health, backup success and age, authentication abuse, permission-denied spikes, suspicious admin actions, payment/webhook failures and reconciliation lag where applicable.
+## Observability and alerting
 
-Every alert needs severity, threshold, owner, delivery route, runbook and escalation path. Test delivery with a harmless synthetic event. Avoid alerts without an actionable response.
+Adopt structured logs with UTC timestamps, service, environment, severity and request/correlation ID. Redact credentials, session tokens, payment data and unnecessary personal information before logs leave the process.
 
-## 6. Logs and audit trail
+Monitor service availability, error rate, latency, saturation and dependency failures. Add queue, job, database and business metrics where relevant. Set thresholds based on the downstream service's impact and SLO; this reusable template intentionally does not invent universal alert thresholds.
 
-- Use structured logs with UTC timestamps, service/environment, request or trace ID, severity and event name.
-- Never log passwords, tokens, full payment credentials, secret values or unnecessary personal data.
-- Restrict log access and define retention/deletion.
-- Keep security/audit events durable and distinguish them from debug logs.
-- Test redaction using synthetic secret patterns.
-- Do not claim audit coverage if log ingestion failure is silent.
+Every actionable alert must have a named owner, escalation path and runbook. Test alert delivery and recovery notification in a non-production environment; record the received alert, recipient, synthetic signal and recovery confirmation in `ops/p4/evidence/ALERT-DRILL-TEMPLATE.md`. See `ops/p4/runbooks/OBSERVABILITY.md`.
 
-## 7. Rollback and recovery
+## Incident response
 
-Document separate procedures for application rollback to a verified immutable artifact, configuration rollback, database migration recovery, credential rotation/service isolation and full disaster recovery.
+Use the incident runbook to detect, triage, contain, preserve evidence, recover, communicate and complete an after-action review. Restrict access to incident evidence. Never paste secrets, raw personal data or exploitable incident details into public artifacts.
 
-A code rollback does not reverse a database migration. Prefer backward-compatible expand/migrate/contract changes. Destructive migrations require a verified backup and explicit recovery plan before execution.
+## Rollback
 
-## 8. P4 evidence record
+Deploy immutable, identifiable artifacts and retain the previous known-good release. Prefer backward-compatible database migrations. A code rollback does not reverse a destructive migration or restore deleted data. Database recovery must use a reviewed forward-fix or a verified restore plan, with explicit data-loss analysis.
 
-For each environment retain project, environment, release commit/artifact, date (UTC), reviewer, operations owner, backup identifier/timestamp/integrity result/retention, restore target and drill scope, start/end times, measured RPO/RTO, validation results, monitoring and alert test, log-redaction/access review, rollback rehearsal, open defects and accepted risks with owners and expiry dates.
+Record the release commit/artifact, previous artifact, migration state, operator, timestamps, smoke results and evidence URL in `ops/p4/evidence/ROLLBACK-DRILL-TEMPLATE.md`.
 
-Never store credentials or raw personal data in the evidence record.
+## Automated contract check
 
-## 9. Exit criteria
+Run:
 
-P4 may be marked PASS only when:
-- Preview and production are demonstrably isolated.
-- Secrets are managed outside source control and client bundles.
-- A restore drill succeeds in an isolated environment.
-- Actual RPO/RTO are measured and meet owner-approved targets, or an explicit exception is approved.
-- Monitoring and alert delivery are tested.
-- Logs are reviewed for sensitive-data leakage.
-- Application and database rollback/recovery procedures are rehearsed.
-- Evidence is linked to the exact release candidate.
+```sh
+node scripts/p4-operations-check.mjs
+node --test scripts/p4-operations-check.test.mjs
+```
 
-Otherwise mark PARTIAL or BLOCKED. A document, workflow file or backup schedule alone is not a pass.
+The checker validates the shape and safe defaults of the reusable operations contract. It does **not** connect to cloud providers, inspect secret-manager settings, run backups, perform restores, test alert delivery or certify production.
+
+The GitHub Actions workflow `.github/workflows/p4-operations-validation.yml` runs this static contract check and its tests. A passing workflow proves only that the baseline contract is structurally valid.
+
+## Exit criteria
+
+P4 can be marked `P4_COMPLETE` for a downstream project only when:
+1. development, preview and production boundaries are independently configured and evidenced;
+2. all runtime secrets are provided by the platform/secret manager, with a rotation owner;
+3. provider-specific backups are running and monitored;
+4. at least one isolated restore drill has passed and measured RPO/RTO meet approved targets;
+5. monitoring and alert delivery are tested with named owners and an alert-delivery evidence record;
+6. incident ownership, escalation and a tabletop exercise are evidenced;
+7. rollback runbooks are project-specific and a rollback drill has passed;
+8. evidence is attached to the exact release candidate and reviewed by the responsible owner.
+
+**Reusable-baseline decision:** P4 is implemented as reusable guidance, templates and static contract validation. Live operations, incident response and recovery remain **NOT CONFIGURED / NOT VERIFIED** until adopted and tested by a downstream project. `P4_COMPLETE` means the operational controls have evidence; it is not approval to publish or cut over production. Production release approval belongs to P5 and must identify the exact release artifact and approver.
