@@ -1,5 +1,5 @@
 -- P1 migration 007: harden tenant role changes and SECURITY DEFINER functions.
--- Apply after migrations 001-005. Derived implementation only; upstream snapshot is untouched.
+-- Apply after migrations 001-006. Derived implementation only; upstream snapshot is untouched.
 
 -- SECURITY DEFINER helpers must not resolve objects from a caller-controlled search_path.
 CREATE OR REPLACE FUNCTION private.user_org_ids()
