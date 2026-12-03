@@ -32,9 +32,11 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] RLS is enabled on core tenant tables in the migration design.
 - [x] Column-level protections reviewed for profiles, invitations, API keys, notifications, organizations, and webhooks.
 - [x] Privilege regression script checks RLS, sensitive columns, RPC grants, and trigger-only functions.
-- [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, membership identity, and last-owner protection.
+- [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, existing-member invitation handling, membership identity, and last-owner protection.
+- [x] Two-session owner-removal harness added for READ COMMITTED and REPEATABLE READ.
 - [ ] Re-run privilege and functional SQL checks against the latest 23-migration chain.
-- [ ] Run two-session owner-removal tests under READ COMMITTED and REPEATABLE READ.
+- [x] Add a two-session owner-removal harness for READ COMMITTED and REPEATABLE READ.
+- [ ] Execute the two-session harness successfully on the latest branch head.
 
 ### 2. Authentication and identity
 
