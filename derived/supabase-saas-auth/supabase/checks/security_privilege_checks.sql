@@ -68,6 +68,20 @@ BEGIN
     RAISE EXCEPTION 'authenticated role cannot revoke an API key';
   END IF;
 
+  IF has_table_privilege('authenticated', 'public.api_keys', 'DELETE') THEN
+    RAISE EXCEPTION 'authenticated role can hard-delete API key records instead of revoking them';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_trigger
+     WHERE tgname = 'tr_api_keys_revoke_only'
+       AND tgrelid = 'public.api_keys'::regclass
+       AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'API key immutability/revocation trigger is missing';
+  END IF;
+
   IF has_column_privilege('authenticated', 'public.profiles', 'onboarding_completed', 'UPDATE')
      OR has_column_privilege('authenticated', 'public.profiles', 'email', 'UPDATE')
      OR has_column_privilege('authenticated', 'public.profiles', 'id', 'UPDATE') THEN
