@@ -229,6 +229,7 @@ This is an application starter, not a finished multi-tenant SaaS product. The fo
 - Notification delivery and mark-as-read work; user-level notification preference persistence is not implemented.
 - Team invitations and membership listing are included; member role-change and removal controls are not included in the UI.
 - Ownership transfer, organization deletion, account deletion, and global session revocation are not implemented.
+- Product-specific Terms of Service and Privacy Policy pages are not included; prepare and review them before accepting real users.
 - The invoice email template is included, but automatic invoice-email delivery must be connected to the billing workflow.
 
 Do not expose these as completed product features until the corresponding service, UI, and tests have been implemented.
