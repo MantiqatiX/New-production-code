@@ -1,4 +1,5 @@
 import type { ItemInfo } from "@/types";
+import { canPublishMkdirsItem } from "@/lib/workflow-security.mjs";
 
 export enum PricePlans {
   FREE = "free",
@@ -27,18 +28,8 @@ export enum SponsorPlanStatus {
   SUBMITTING = "submitting",
 }
 
-export const getPublishable = (item: ItemInfo): boolean => {
-  if (item.pricePlan === PricePlans.FREE) {
-    return item.freePlanStatus === FreePlanStatus.APPROVED;
-  }
-  if (item.pricePlan === PricePlans.PRO) {
-    return item.paid === true && item.proPlanStatus === ProPlanStatus.SUCCESS;
-  }
-  if (item.pricePlan === PricePlans.SPONSOR) {
-    return item.paid === true && item.sponsorPlanStatus === SponsorPlanStatus.SUCCESS;
-  }
-  return false;
-};
+export const getPublishable = (item: ItemInfo): boolean =>
+  canPublishMkdirsItem(item);
 
 export const BadgeStyles = {
   SUCCESS: "success",
