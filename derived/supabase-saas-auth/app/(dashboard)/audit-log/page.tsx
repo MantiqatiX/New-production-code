@@ -31,7 +31,7 @@ export default async function AuditLogPage() {
     .from('organization_members')
     .select('org_id, role')
     .eq('user_id', user.id)
-    .order('created_at', { ascending: true })
+    .order('joined_at', { ascending: true })
     .limit(1)
     .single()
 
