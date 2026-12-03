@@ -45,7 +45,7 @@ export function useOrg(orgId?: string | null): OrgState {
     if (orgId) {
       query = query.eq('org_id', orgId) as typeof query
     } else {
-      query = query.order('created_at', { ascending: true }).limit(1) as typeof query
+      query = query.order('joined_at', { ascending: true }).limit(1) as typeof query
     }
 
     query.single().then(({ data }) => {
