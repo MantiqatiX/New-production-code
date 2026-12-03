@@ -3,7 +3,7 @@
 
 -- The original membership FK points to auth.users, which is not exposed for
 -- relational selects. Add a public profile FK for the team view.
-DO $$
+DO $p1$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -15,7 +15,7 @@ BEGIN
       FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
   END IF;
 END;
-$$;
+$p1$;
 
 -- Lock the search path for SECURITY DEFINER helpers and auth trigger.
 ALTER FUNCTION private.user_org_ids() SET search_path = '';
@@ -80,7 +80,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
-AS $$
+AS $p1$
 DECLARE
   _org_id UUID;
   _actor_role TEXT;
@@ -193,7 +193,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$p1$;
 
 DROP TRIGGER IF EXISTS tr_guard_organization_member_changes
   ON public.organization_members;
@@ -208,7 +208,7 @@ RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $p1$
 DECLARE
   _org_id UUID;
   _base_slug TEXT;
@@ -246,7 +246,7 @@ BEGIN
 
   RETURN _org_id;
 END;
-$$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.create_organization_with_owner(TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_organization_with_owner(TEXT) TO authenticated;
@@ -271,7 +271,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
-AS $$
+AS $p1$
 BEGIN
   IF auth.role() = 'service_role' THEN
     RETURN NEW;
@@ -289,7 +289,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.guard_notification_updates() FROM PUBLIC, anon, authenticated;
 
