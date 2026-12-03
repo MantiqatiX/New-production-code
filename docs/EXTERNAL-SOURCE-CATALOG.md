@@ -49,7 +49,8 @@ A real deployment needs a Sanity project/dataset and API token, Auth.js secret a
 
 ### Initial code-review notes
 
-- `src/data/user.ts` and `src/data/account.ts` construct GROQ queries by interpolating values such as email and IDs into query strings. Replace this with parameterized GROQ queries before accepting untrusted values in production.
+- `src/data/user.ts` and `src/data/account.ts` construct GROQ queries by interpolating values such as email, user IDs, provider account IDs, and provider names into query strings. Replace these with parameterized GROQ queries before accepting untrusted values in production.
+- The Stripe checkout action checks that the current user owns the submitted listing before creating a Checkout session, and the webhook verifies the Stripe signature. The webhook also checks for an existing order before creating another one. Still test duplicate/out-of-order events, missing metadata, and partial failures between Sanity writes, email, and Discord notification.
 - The Auth.js storage adapter writes user and OAuth-account information into Sanity. Sanity permissions, token scope, private-field handling, and backup/access policies therefore need to be reviewed as part of deployment.
 - The repository contains a broad set of integrations. Only the required providers should be configured and enabled for a given deployment.
 
@@ -87,9 +88,12 @@ A deployment needs a Supabase project with the migrations applied, Supabase URL 
 
 ### Initial code-review notes — resolve before production
 
+- **The invitation acceptance RPC is missing from the copied migrations:** `app/api/invitations/accept/route.ts` calls `supabase.rpc('accept_invitation')`, but none of the four SQL migrations defines that function. Unless it is provisioned outside this repository, accepting an invitation will fail. Add and test the function in a versioned migration; it should validate token, expiry, invited email, current user, and org membership atomically.
 - **Migration 003 has a schema mismatch:** migration 001 defines `notifications` with `body` and `data`, and does not define `org_id` or `message`. The trigger in migration 003 inserts into `org_id` and `message`. When the member-join trigger fires, that insert will fail unless the schema is amended. Add a deliberate migration to reconcile the columns or change the trigger to use the existing schema, then test the full onboarding/member-join flow.
 - **API-key update policy is broader than its comment:** the policy comment says only `revoked_at` should be updated, but the RLS policy does not limit the updated columns. Enforce column-level privileges or a database trigger/function that restricts the permitted mutation.
-- **Webhook secret protection is an application responsibility:** the table stores `secret TEXT`; the comment says to encrypt it in the application layer. Verify encryption at rest at the application layer, restrict read access, and ensure plaintext secrets are never returned to client-facing queries.
+- **Webhook secret protection is an application responsibility:** the table stores `secret TEXT`; the comment says to encrypt it in the application layer. Verify encryption at the application layer, restrict read access, and ensure plaintext secrets are never returned to client-facing queries.
+- **Subscription status values need mapping:** the database CHECK constraint allows `trialing`, `active`, `past_due`, `canceled`, and `incomplete`; the webhook writes Stripe subscription status directly. Map or handle other Stripe states explicitly so statuses such as `unpaid`, `paused`, or `incomplete_expired` do not cause webhook persistence failures.
+- The checkout route accepts a client-supplied `priceId`; validate it against a server-side allow-list of configured Stripe price IDs before creating a session.
 - Review all `SECURITY DEFINER` functions, their owners and search paths, and test RLS with separate owner/admin/member/viewer accounts. The source files alone do not prove that deployed Supabase policies are configured correctly.
 
 These findings come from reading the pinned SQL and application files. No migrations have been applied to a live Supabase project.
