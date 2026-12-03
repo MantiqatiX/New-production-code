@@ -101,7 +101,7 @@ Do not convert NOT VERIFIED into PASS.
 2. Add browser-level smoke and accessibility checks for the static-site and frontend starters.
 3. The generic Supabase profiles migration now has a disposable PostgreSQL RLS contract in both template-validation and P3 workflows. Verify the CI job passes; extend it later to actual Supabase CLI/Auth integration where a disposable Supabase stack is available.
 4. Provider-neutral auth guard, webhook handler and worker runner examples plus positive/negative tests are now present. Remaining work is provider-specific Auth lifecycle/MFA/session revocation and durable event-store/queue adapters with concurrency/lease integration tests.
-5. Docker build, non-root runtime and health smoke checks are configured. Trivy fixed HIGH/CRITICAL scanning and CycloneDX SBOM artifact upload are now configured; all remain NOT VERIFIED until exact-head CI passes.
+5. Docker build, non-root runtime and health smoke checks are configured. Trivy HIGH/CRITICAL OS and library vulnerability scanning (including unfixed findings) and CycloneDX SBOM artifact upload are now configured; all remain NOT VERIFIED until exact-head CI passes.
 6. Add staging deployment smoke tests and environment-specific configuration validation.
 7. Add a documented backup/restore and rollback drill template with evidence capture.
 8. Enable the repository Dependency Graph in Settings → Security & analysis → Advanced Security, rerun Dependency Review, and configure protected-branch required checks and release approval.
