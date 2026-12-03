@@ -66,8 +66,8 @@ export default async function BillingPage() {
             <p className="text-xs text-blue-700 mt-0.5">
               {subscription.current_period_end
                 ? subscription.cancel_at_period_end
-                  ? \`Cancels on \${new Date(subscription.current_period_end).toLocaleDateString()}\`
-                  : \`Renews on \${new Date(subscription.current_period_end).toLocaleDateString()}\`
+                  ? 'Cancels on ' + new Date(subscription.current_period_end).toLocaleDateString()
+                  : 'Renews on ' + new Date(subscription.current_period_end).toLocaleDateString()
                 : 'Billing period information is not available.'}
             </p>
           </div>
@@ -86,9 +86,9 @@ export default async function BillingPage() {
         {PLANS.map((plan) => (
           <div
             key={plan.name}
-            className={\`bg-white rounded-xl border p-6 \${
+            className={'bg-white rounded-xl border p-6 ' + (
               plan.highlighted ? 'border-blue-300 ring-1 ring-blue-300' : 'border-gray-200'
-            }\`}
+            )}
           >
             {plan.highlighted && (
               <span className="inline-block px-2 py-0.5 bg-blue-600 text-white text-xs font-medium rounded-full mb-3">
@@ -120,20 +120,20 @@ export default async function BillingPage() {
                   ? 'Manage current subscription above'
                   : subscription?.plan === plan.name.toLowerCase()
                     ? 'Current plan'
-                    : \`Upgrade to \${plan.name}\`
+                    : 'Upgrade to ' + plan.name
               }
               disabled={
                 hasManageableSubscription ||
                 subscription?.plan === plan.name.toLowerCase() ||
                 !org?.id
               }
-              className={\`w-full py-2.5 text-sm font-medium rounded-lg transition-colors \${
+              className={'w-full py-2.5 text-sm font-medium rounded-lg transition-colors ' + (
                 hasManageableSubscription || subscription?.plan === plan.name.toLowerCase()
                   ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
                   : plan.highlighted
                     ? 'bg-blue-600 text-white hover:bg-blue-700'
                     : 'bg-gray-900 text-white hover:bg-gray-800'
-              }\`}
+              )}
             />
           </div>
         ))}
