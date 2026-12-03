@@ -34,6 +34,65 @@ export type Database = {
   }
   public: {
     Tables: {
+      checkout_attempts: {
+        Row: {
+          checkout_url: string | null
+          created_at: string
+          id: string
+          idempotency_key: string
+          last_error: string | null
+          lease_expires_at: string | null
+          lease_token: string | null
+          org_id: string
+          plan: string
+          price_id: string
+          session_expires_at: string | null
+          status: string
+          stripe_session_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          checkout_url?: string | null
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          last_error?: string | null
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          org_id: string
+          plan: string
+          price_id: string
+          session_expires_at?: string | null
+          status: string
+          stripe_session_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          checkout_url?: string | null
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          last_error?: string | null
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          org_id?: string
+          plan?: string
+          price_id?: string
+          session_expires_at?: string | null
+          status?: string
+          stripe_session_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_attempts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       api_keys: {
         Row: {
           created_at: string
@@ -458,6 +517,25 @@ export type Database = {
           invite_token: string
         }
         Returns: Json
+      }
+      claim_checkout_attempt: {
+        Args: {
+          p_lease_token: string
+          p_org_id: string
+          p_plan: string
+          p_price_id: string
+        }
+        Returns: Json
+      }
+      complete_checkout_attempt: {
+        Args: {
+          p_attempt_id: string
+          p_checkout_url: string
+          p_lease_token: string
+          p_session_expires_at: string
+          p_session_id: string
+        }
+        Returns: boolean
       }
       claim_stripe_webhook_event: {
         Args: {
