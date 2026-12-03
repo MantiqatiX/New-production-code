@@ -1,7 +1,7 @@
 import { ITEMS_PER_PAGE, SHOW_QUERY_LOGS } from "@/lib/constants";
 import type { Item, ItemListQueryResult } from "@/sanity.types";
 import { sanityFetch } from "@/sanity/lib/fetch";
-import { itemSimpleFields } from "@/sanity/lib/queries";
+import { itemPublicFields, itemSimpleFields } from "@/sanity/lib/queries";
 import type { ItemInfo } from "@/types";
 import { buildItemQueries } from "@/lib/groq/item-query-builder.mjs";
 
@@ -122,7 +122,7 @@ export async function getItems({
       currentPage,
       itemsPerPage,
     },
-    itemSimpleFields,
+    itemPublicFields,
   );
 
   const [totalCount, items] = await Promise.all([
