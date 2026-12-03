@@ -1,4 +1,4 @@
--- Run after replaying the complete timestamped migration chain through migration 026.
+-- Run after replaying the complete timestamped migration chain through migration 027.
 -- Raises an exception if a sensitive privilege regresses.
 
 DO $$
@@ -17,7 +17,8 @@ BEGIN
     'api_keys',
     'webhooks',
     'audit_logs',
-    'stripe_webhook_events'
+    'stripe_webhook_events',
+    'checkout_attempts'
   ]
   LOOP
     SELECT relrowsecurity
@@ -196,6 +197,44 @@ BEGIN
      OR NOT has_function_privilege('service_role', 'public.complete_stripe_webhook_event(text,uuid)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.fail_stripe_webhook_event(text,uuid,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute the Stripe webhook event ledger functions';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.checkout_attempts', 'SELECT')
+     OR has_table_privilege('anon', 'public.checkout_attempts', 'INSERT')
+     OR has_table_privilege('anon', 'public.checkout_attempts', 'UPDATE')
+     OR has_table_privilege('anon', 'public.checkout_attempts', 'DELETE')
+     OR has_table_privilege('authenticated', 'public.checkout_attempts', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.checkout_attempts', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.checkout_attempts', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.checkout_attempts', 'DELETE') THEN
+    RAISE EXCEPTION 'Browser-facing roles can access sensitive Stripe checkout attempts';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.checkout_attempts', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.checkout_attempts', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.checkout_attempts', 'UPDATE') THEN
+    RAISE EXCEPTION 'service_role lost access to checkout attempts';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.claim_checkout_attempt(uuid,text,text,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.claim_checkout_attempt(uuid,text,text,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.complete_checkout_attempt(uuid,uuid,text,text,timestamp with time zone)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.complete_checkout_attempt(uuid,uuid,text,text,timestamp with time zone)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Browser-facing roles can execute checkout attempt RPCs';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'public.claim_checkout_attempt(uuid,text,text,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.complete_checkout_attempt(uuid,uuid,text,text,timestamp with time zone)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role cannot execute checkout attempt RPCs';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_indexes
+     WHERE schemaname = 'public'
+       AND indexname = 'idx_checkout_attempts_one_active_per_org'
+  ) THEN
+    RAISE EXCEPTION 'Organization-scoped active checkout index is missing';
   END IF;
 
   IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
