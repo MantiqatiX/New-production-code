@@ -127,7 +127,7 @@ After `db reset`, run both `supabase/checks/security_privilege_checks.sql` and `
 
 See `PRODUCTION_READINESS.md` for the hierarchical release gates and the evidence still required before production certification.
 
-The `private` schema contains internal RLS helper functions and must remain excluded from `[api].schemas` in `supabase/config.toml`. The committed configuration exposes only `public` and `graphql_public`.
+The `private` schema contains internal RLS helper functions and must remain excluded from `[api].schemas` in `supabase/config.toml`. The committed configuration exposes only `public` and `graphql_public`. This setting applies to the local CLI stack only; before using a remote Supabase project, verify in Project Settings → API that `private` is also excluded from the remote Exposed schemas list.
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
