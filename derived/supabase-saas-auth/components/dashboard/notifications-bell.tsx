@@ -49,9 +49,12 @@ export function NotificationsBell() {
 
   // Fetch on mount and periodically
   useEffect(() => {
-    void fetchNotifications()
-    const interval = setInterval(fetchNotifications, 60_000) // poll every minute
-    return () => clearInterval(interval)
+    const initialFetch = window.setTimeout(() => { void fetchNotifications() }, 0)
+    const interval = window.setInterval(() => { void fetchNotifications() }, 60_000)
+    return () => {
+      window.clearTimeout(initialFetch)
+      window.clearInterval(interval)
+    }
   }, [fetchNotifications])
 
   // Close on outside click
