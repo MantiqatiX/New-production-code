@@ -92,6 +92,12 @@ const order = {
       readOnly: true,
     }),
     defineField({
+      name: "notificationLeaseUntil",
+      title: "Notification Dispatch Lease Until",
+      type: "datetime",
+      readOnly: true,
+    }),
+    defineField({
       name: "emailSentAt",
       title: "Payment Email Sent At",
       type: "datetime",
