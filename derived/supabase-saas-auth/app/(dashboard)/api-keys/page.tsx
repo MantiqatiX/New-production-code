@@ -157,7 +157,7 @@ export default function ApiKeysPage() {
             <div>
               <p className="text-sm font-semibold text-green-800">Save your key now</p>
               <p className="text-xs text-green-700 mt-0.5">
-                This is the only time you'll see the full key. It cannot be recovered.
+                This is the only time you&apos;ll see the full key. It cannot be recovered.
               </p>
             </div>
           </div>
@@ -179,7 +179,7 @@ export default function ApiKeysPage() {
             onClick={() => setRevealedKey(null)}
             className="mt-3 text-xs text-green-700 hover:text-green-900 underline"
           >
-            I've saved it, dismiss
+            I&apos;ve saved it, dismiss
           </button>
         </div>
       )}
@@ -213,7 +213,7 @@ export default function ApiKeysPage() {
             </button>
           </div>
           <p className="mt-2 text-xs text-gray-400">
-            Give your key a descriptive name so you know where it's used.
+            Give your key a descriptive name so you know where it&apos;s used.
           </p>
         </div>
       )}
@@ -288,7 +288,7 @@ export default function ApiKeysPage() {
       <div className="mt-4 flex items-start gap-2">
         <AlertTriangle className="h-4 w-4 text-yellow-500 shrink-0 mt-0.5" />
         <p className="text-xs text-gray-500">
-          API keys grant full access to your organization's data. Never commit them to source control or share them publicly. Revoke immediately if compromised.
+          API keys grant full access to your organization&apos;s data. Never commit them to source control or share them publicly. Revoke immediately if compromised.
         </p>
       </div>
     </div>
