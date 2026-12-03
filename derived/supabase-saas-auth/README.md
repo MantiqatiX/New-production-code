@@ -7,9 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript)](https://www.typescriptlang.org)
 [![Stripe](https://img.shields.io/badge/Stripe-billing-635BFF?logo=stripe)](https://stripe.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/Edraid/nextjs-supabase-saas-starter?style=flat)](https://github.com/Edraid/nextjs-supabase-saas-starter/stargazers)
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Edraid/nextjs-supabase-saas-starter)
+[![Repository](https://img.shields.io/badge/source-MantiqatiX%2FNew--production--code-181717?logo=github)](https://github.com/MantiqatiX/New-production-code)
 
 ---
 
@@ -34,11 +32,11 @@ That's **4 weeks before you write a single line of your actual product**. This k
 | **Multi-tenant orgs** | Owner, admin, member, viewer — starter RLS policies are included; verify tenant isolation before production |
 | **Team invitations** | Token-based, email delivery, role assignment, pending invites list |
 | **Stripe billing** | Checkout, Billing Portal, and subscription webhook handlers; verify payment and webhook scenarios in Stripe test mode |
-| **Transactional emails** | Welcome, invite, invoice — React Email + Resend |
+| **Transactional emails** | Welcome/invite delivery flows plus an invoice React Email template — Resend |
 | **Notifications** | Notification API, unread badge, and mark-as-read flow |
 | **API key management** | SHA-256 hashed, revocable, org-scoped, reveal-once on creation |
 | **Audit log** | Append-only, 12 event types, admin-only view, SECURITY DEFINER insert |
-| **Dashboard** | Sidebar, stats, settings, analytics placeholder |
+| **Dashboard** | Sidebar, notifications, settings; analytics and revenue metrics are explicitly marked as not connected |
 | **TypeScript** | Strict mode, full DB types, 3 hooks (useUser, useSubscription, useOrg) |
 
 ---
@@ -59,19 +57,17 @@ Vercel                   →  Deployment
 
 ## Quick start
 
-### 1. Clone and install
+### 1. Get the standalone starter
+
+The source package lives at `derived/supabase-saas-auth/` in this repository. You can work directly from that folder or copy its contents into a new repository.
 
 ```bash
-# Option A — CLI (recommended)
-npx create-supabase-saas my-app
-cd my-app
-
-# Option B — Clone manually
-git clone https://github.com/Edraid/nextjs-supabase-saas-starter
-cd nextjs-supabase-saas-starter
+git clone https://github.com/MantiqatiX/New-production-code.git
+cd New-production-code/derived/supabase-saas-auth
 npm install
 ```
 
+To create a completely independent repository, copy the contents of this folder into the root of your new repository before installing dependencies. Keep the included `LICENSE` and upstream attribution.
 ### 2. Set up environment
 
 ```bash
@@ -253,7 +249,7 @@ Every table policy calls `auth.user_org_role()` instead of querying `organizatio
 
 ## Deploy to Vercel
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Edraid/nextjs-supabase-saas-starter)
+Deploy this package after setting its folder as the Vercel Root Directory, or after copying the package contents into the root of an independent repository.
 
 Or via CLI:
 ```bash
@@ -302,16 +298,9 @@ MIT — use in personal and commercial projects. See [LICENSE](LICENSE).
 
 ---
 
-## Go deeper
+## Source attribution
 
-This starter is free and MIT-licensed. If you want to understand *why* every RLS policy is written the way it is:
-
-- **[Supabase RLS & Schema Pack](https://edraid-dev.lemonsqueezy.com?utm_source=github&utm_medium=readme&utm_campaign=launch)** ($29) — 40+ production RLS policies in 18 categories with a debugging cheatsheet. This repo implements the exact patterns documented there.
-- **[The Complete Bundle](https://edraid-dev.lemonsqueezy.com?utm_source=github&utm_medium=readme&utm_campaign=launch)** ($99) — the pack + the kit with extras, 21% off.
-
-Both come with a 30-day no-questions refund.
-
----
+This starter is derived from the MIT-licensed [Edraid Next.js + Supabase SaaS Starter](https://github.com/Edraid/nextjs-supabase-saas-starter). The upstream MIT copyright and permission notice are preserved in the included `LICENSE` file. The security, onboarding, billing, route, and documentation changes in this derived copy are maintained separately.
 
 ## Support
 
