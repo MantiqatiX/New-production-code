@@ -1,7 +1,7 @@
 -- Run manually in the Supabase SQL Editor after applying migrations 001 and 003-015.
 -- Raises an exception if a sensitive privilege regresses.
 
-DO $
+DO $$
 DECLARE
   v_table_name TEXT;
   v_rls_enabled BOOLEAN;
