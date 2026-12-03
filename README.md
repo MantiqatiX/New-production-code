@@ -32,6 +32,10 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 - Automated checks before merging.
 - Small, reviewable changes and documented ownership.
 
+## Isolation boundary
+
+This repository is an independent reusable library. It does not build, deploy or connect to MantiqatiX or its live Supabase project. The pre-existing `templates/mantiqatix-core/` folder is quarantined as a project-specific reference only; it is not a general-purpose starter and is excluded from the generic template-validation workflow. The three public source snapshots under `external-vendor/` remain independent and unchanged.
+
 ## Important
 
 This baseline does not make an application production-ready by itself. Production readiness depends on the actual code, infrastructure, data sensitivity, threat model, operational requirements and successful verification in the target environment. The workflows validate this repository's baseline, build the runnable React/Vite and Next.js starters, test the Node.js and Python API starters, and run selected code/supply-chain checks. They do not test or certify every downstream application.
