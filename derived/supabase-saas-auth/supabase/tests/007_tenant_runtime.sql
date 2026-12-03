@@ -11,11 +11,16 @@ DECLARE
   _org_id UUID;
   _invite_token TEXT;
   _wrong_invite_token TEXT;
+  _already_member_token TEXT;
+  _expired_invite_token TEXT;
+  _api_key_id UUID;
   _result JSONB;
   _notification_id UUID;
   _admin_escalation_blocked BOOLEAN := FALSE;
   _last_owner_removal_blocked BOOLEAN := FALSE;
   _notification_forgery_blocked BOOLEAN := FALSE;
+  _api_key_mutation_blocked BOOLEAN := FALSE;
+  _api_key_unrevoke_blocked BOOLEAN := FALSE;
 BEGIN
   INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
     (_owner, 'owner@ci.example', '{}'::jsonb),
@@ -41,6 +46,24 @@ BEGIN
     RAISE EXCEPTION 'Atomic workspace creation did not add the owner membership';
   END IF;
 
+  -- An already-member user must not consume a new pending invitation.
+  INSERT INTO public.invitations (org_id, email, role, invited_by)
+  VALUES (_org_id, 'owner@ci.example', 'member', _owner)
+  RETURNING token INTO _already_member_token;
+
+  _result := public.accept_invitation(_already_member_token);
+  IF _result ->> 'already_member' <> 'true'
+     OR _result ? 'error' THEN
+    RAISE EXCEPTION 'Existing member was not handled idempotently: %', _result;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.invitations
+     WHERE token = _already_member_token AND accepted_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Existing-member acceptance consumed the pending invitation';
+  END IF;
+
   -- A matching invitation can only be accepted by the invited email identity.
   INSERT INTO public.invitations (org_id, email, role, invited_by)
   VALUES (_org_id, 'member@ci.example', 'member', _owner)
@@ -62,6 +85,29 @@ BEGIN
      WHERE org_id = _org_id AND user_id = _member AND role = 'member'
   ) THEN
     RAISE EXCEPTION 'Invitation acceptance did not create membership';
+  END IF;
+
+  -- Retrying an already accepted invite is idempotent for its actual member.
+  _result := public.accept_invitation(_invite_token);
+  IF _result ->> 'already_member' <> 'true' OR _result ? 'error' THEN
+    RAISE EXCEPTION 'Accepted invitation retry was not idempotent: %', _result;
+  END IF;
+
+  -- Expired invitations must remain unconsumed.
+  INSERT INTO public.invitations (org_id, email, role, invited_by, expires_at)
+  VALUES (_org_id, 'member@ci.example', 'member', _owner, now() - interval '1 minute')
+  RETURNING token INTO _expired_invite_token;
+
+  _result := public.accept_invitation(_expired_invite_token);
+  IF _result ->> 'error' <> 'invitation_expired' THEN
+    RAISE EXCEPTION 'Expired invitation was not rejected: %', _result;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.invitations
+     WHERE token = _expired_invite_token AND accepted_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Expired invitation was consumed';
   END IF;
 
   -- An unrelated signed-in email cannot consume an invitation.
@@ -172,6 +218,56 @@ BEGIN
      WHERE id = _notification_id AND read_at IS NOT NULL
   ) THEN
     RAISE EXCEPTION 'Owner could not mark their notification as read';
+  END IF;
+
+  -- API keys are revocation-only for authenticated users.
+  INSERT INTO public.api_keys (org_id, user_id, name, key_hash, key_prefix)
+  VALUES (_org_id, _owner, 'CI runtime key', 'ci-runtime-key-hash', 'sk_ci...')
+  RETURNING id INTO _api_key_id;
+
+  BEGIN
+    UPDATE public.api_keys
+       SET key_hash = 'forged-key-hash'
+     WHERE id = _api_key_id;
+    RAISE EXCEPTION 'Authenticated API-key mutation was not blocked';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      _api_key_mutation_blocked := TRUE;
+  END;
+
+  IF NOT _api_key_mutation_blocked THEN
+    RAISE EXCEPTION 'API-key immutability assertion did not execute';
+  END IF;
+
+  UPDATE public.api_keys
+     SET revoked_at = now()
+   WHERE id = _api_key_id;
+
+  BEGIN
+    UPDATE public.api_keys
+       SET revoked_at = NULL
+     WHERE id = _api_key_id;
+    RAISE EXCEPTION 'API-key unrevocation was not blocked';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      _api_key_unrevoke_blocked := TRUE;
+  END;
+
+  IF NOT _api_key_unrevoke_blocked THEN
+    RAISE EXCEPTION 'API-key one-way revocation assertion did not execute';
+  END IF;
+
+  -- Trusted service-role operations may update last_used_at after requests.
+  PERFORM set_config('request.jwt.claim.role', 'service_role', true);
+  UPDATE public.api_keys
+     SET last_used_at = now()
+   WHERE id = _api_key_id;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.api_keys
+     WHERE id = _api_key_id AND last_used_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Service-role API-key usage update was blocked';
   END IF;
 
   RAISE NOTICE 'Runtime tenant/RLS checks passed for workspace %', _org_id;
