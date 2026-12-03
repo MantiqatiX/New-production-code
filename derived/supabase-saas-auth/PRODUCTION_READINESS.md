@@ -10,6 +10,7 @@ It is intentionally independent of MantiqatiX and is not a production certificat
 - [x] Upstream/vendor source snapshots are not modified by the hardening work.
 - [ ] Verify extraction into a clean, separate repository.
 - [x] Add an isolated local Supabase configuration using PostgreSQL 17 and local SMTP.
+- [x] Convert database migration filenames to the CLI-compatible 14-digit timestamp format; move the middleware-only onboarding note out of the migration directory.
 - [ ] Commit and verify a reproducible package lockfile; the package currently has no committed lockfile.
 
 ## Level 1 — Core domains
@@ -21,7 +22,8 @@ It is intentionally independent of MantiqatiX and is not a production certificat
 - [x] Migration 020 removes direct EXECUTE grants from trigger-only functions.
 - [x] Migration 021 prevents duplicate invitation acceptance from consuming a pending invite.
 - [x] Migration 022 serializes owner demotion/deletion checks through an organization-row write.
-- [ ] Apply the complete migration chain to a disposable Supabase database.
+- [x] Add a CI workflow step to replay the complete migration chain on a disposable local Supabase stack.
+- [ ] Confirm the CI migration replay succeeds on the latest PR head.
 - [ ] Validate legacy invitation role constraints after reviewing existing rows.
 - [ ] Verify organization deletion cascades with the owner guard enabled.
 
@@ -29,14 +31,17 @@ It is intentionally independent of MantiqatiX and is not a production certificat
 - [x] RLS enabled on the core tenant tables in the migration design.
 - [x] Column-level protections reviewed for profiles, invitations, API keys, notifications, organizations, and webhooks.
 - [x] SQL privilege regression script extended.
-- [ ] Execute `supabase/checks/security_privilege_checks.sql` against the disposable database.
-- [ ] Run tenant-isolation pgTAP tests.
+- [x] Add a CI step that executes `supabase/checks/security_privilege_checks.sql` against the local database.
+- [ ] Confirm the SQL privilege regression step succeeds on the latest PR head.
+- [x] Add a CI step to run pgTAP against the migrated local database.
+- [ ] Confirm the tenant-isolation pgTAP suite passes on the latest PR head.
 - [ ] Run two-session owner-removal tests under READ COMMITTED and REPEATABLE READ.
 
 #### 1.3 Database test coverage
 - [x] Added `supabase/tests/rls_invitation_notifications.test.sql`.
 - [x] Add local database lifecycle and pgTAP scripts for Supabase CLI v3.
-- [ ] Run `supabase test db` locally after applying the migration chain to the disposable stack.
+- [x] Wire `supabase db reset`, `supabase db query --file`, and `supabase test db` into the parent-repository CI workflow.
+- [ ] Confirm the database integration workflow completes successfully.
 - [x] Document the two-session owner-removal test procedure.
 - [ ] Execute it under READ COMMITTED and REPEATABLE READ.
 - [ ] Add tests for invitation expiry, email mismatch, token reuse, and parallel acceptance.
@@ -108,7 +113,8 @@ Detailed findings and test matrix: [BILLING_AUDIT.md](BILLING_AUDIT.md).
 - [ ] Confirm latest PR head has completed lint, typecheck, production build, and npm audit.
 - [ ] Commit and verify a reproducible package lockfile, then replace `npm install` with `npm ci`.
 - [ ] Enable GitHub Dependency Graph in repository settings so the full Dependency Review action can run.
-- [ ] Add database integration tests to a disposable CI service.
+- [x] Add database integration tests to a disposable local Supabase stack in CI.
+- [ ] Confirm the database integration job passes end-to-end.
 - [ ] Verify deployment configuration in a clean independent repository.
 - [ ] Resolve all dependency, secret, and CodeQL findings.
 
@@ -133,5 +139,6 @@ Detailed findings and test matrix: [BILLING_AUDIT.md](BILLING_AUDIT.md).
 - PR #4: baseline Supabase SaaS Auth hardening.
 - PR #5: trigger-only function execution guards.
 - PR #14: invitation consistency, owner-removal serialization, and initial pgTAP coverage.
+- PR #15: lint/build, patched dependency tree, timestamped Supabase migrations, and local database integration in CI.
 
 All three are draft/unmerged work. The changes have not been applied to a live Supabase project.
