@@ -1,0 +1,35 @@
+name: P4 operations contract validation
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p4-operations-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  p4-contract:
+    name: P4 safe-default and evidence-contract checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Validate the P4 operations contract
+        run: node scripts/p4-operations-check.mjs
+
+      - name: Test P4 contract failure conditions
+        run: node --test scripts/p4-operations-check.test.mjs

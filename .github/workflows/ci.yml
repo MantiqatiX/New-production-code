@@ -49,6 +49,12 @@ jobs:
           npm run check
           npm test
 
+      - name: Validate P4 operations contract
+        run: node scripts/p4-operations-check.mjs
+
+      - name: Test P4 evidence and safety gates
+        run: node --test scripts/p4-operations-check.test.mjs
+
       - name: Check whitespace errors in the submitted commit
         shell: bash
         run: |
