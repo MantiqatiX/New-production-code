@@ -10,7 +10,7 @@ const nonEmpty = (value) => typeof value === "string" && value.trim().length > 0
 const validStatus = (value) => ["NOT_CONFIGURED", "CONFIGURED_PENDING_VERIFICATION", "VERIFIED"].includes(value);
 const validUtcTimestamp = (value) => {
   if (typeof value !== "string") return false;
-  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\\.(\d{1,3}))?Z$/.exec(value);
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?Z$/.exec(value);
   if (!match) return false;
   const canonical = `${match[1]}.${(match[2] ?? "").padEnd(3, "0")}Z`;
   const parsed = new Date(value);
