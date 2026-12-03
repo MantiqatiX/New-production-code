@@ -3,8 +3,8 @@
 -- insertion is restricted to the service role.
 
 ALTER FUNCTION public.set_updated_at() SET search_path = public, pg_temp;
-ALTER FUNCTION auth.user_org_ids() SET search_path = public, pg_temp;
-ALTER FUNCTION auth.user_org_role(UUID) SET search_path = public, pg_temp;
+ALTER FUNCTION private.user_org_ids() SET search_path = '';
+ALTER FUNCTION private.user_org_role(UUID) SET search_path = '';
 ALTER FUNCTION public.handle_new_user() SET search_path = public, pg_temp;
 ALTER FUNCTION public.notify_new_member() SET search_path = public, pg_temp;
 ALTER FUNCTION public.log_audit_event(UUID, UUID, TEXT, TEXT, TEXT, JSONB)
