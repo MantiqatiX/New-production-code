@@ -172,8 +172,9 @@ jobs:
           version: v0.76.2
           format: table
           exit-code: "1"
-          ignore-unfixed: true
+          ignore-unfixed: false
           vuln-type: os,library
+          scanners: vuln
           severity: HIGH,CRITICAL
 
       - name: Generate CycloneDX SBOM for the tested image
