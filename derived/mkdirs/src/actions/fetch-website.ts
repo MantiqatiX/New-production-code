@@ -93,7 +93,7 @@ export async function fetchWebsite(url: string): Promise<ServerActionResponse> {
 /**
  * fetch website info for the specified url with Microlink and AI SDK
  */
-export const fetchWebsiteInfo = async (url: string) => {
+const fetchWebsiteInfo = async (url: string) => {
   const fetchedData = await fetchWebsiteInfoWithAI(url);
   if (fetchedData === null) {
     console.error("fetchWebsiteInfo, url:", url, "fetchedData is null");
@@ -175,7 +175,7 @@ export const fetchWebsiteInfo = async (url: string) => {
 /**
  * fetch website info for the specified url with AI SDK
  */
-export const fetchWebsiteInfoWithAI = async (url: string) => {
+const fetchWebsiteInfoWithAI = async (url: string) => {
   try {
     // get all categories and tags
     const categories = await sanityClient.fetch<Category[]>(
