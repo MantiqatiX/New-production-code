@@ -24,18 +24,27 @@ export default function ApiKeysPage() {
   const [revealedKey, setRevealedKey] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [revoking, setRevoking] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const fetchKeys = useCallback(async () => {
-    if (!membership?.org_id) return
+    if (!membership?.org_id) {
+      setKeys([])
+      setLoading(false)
+      return
+    }
     setLoading(true)
+    setError(null)
     try {
       const res = await fetch(`/api/api-keys?org_id=${membership.org_id}`)
-      if (res.ok) {
-        const data = await res.json()
-        setKeys(data.keys ?? [])
+      const data = await res.json().catch(() => null) as { keys?: ApiKey[]; error?: string } | null
+      if (!res.ok) {
+        setError(data?.error ?? 'Unable to load API keys.')
+        return
       }
-    } catch {
-      // network error — keep existing keys
+      setKeys(data?.keys ?? [])
+    } catch (requestError) {
+      console.error('API key list request failed:', requestError)
+      setError('Could not contact the server while loading API keys.')
     } finally {
       setLoading(false)
     }
@@ -46,21 +55,25 @@ export default function ApiKeysPage() {
   async function createKey() {
     if (!newKeyName.trim() || !membership?.org_id) return
     setCreating(true)
+    setError(null)
     try {
       const res = await fetch('/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: newKeyName.trim(), org_id: membership.org_id }),
       })
-      if (res.ok) {
-        const data = await res.json()
-        setRevealedKey(data.key)
-        setNewKeyName('')
-        setShowForm(false)
-        await fetchKeys()
+      const data = await res.json().catch(() => null) as { key?: string; error?: string } | null
+      if (!res.ok || typeof data?.key !== 'string') {
+        setError(data?.error ?? 'Unable to create the API key.')
+        return
       }
-    } catch {
-      // network error — form stays open
+      setRevealedKey(data.key)
+      setNewKeyName('')
+      setShowForm(false)
+      await fetchKeys()
+    } catch (requestError) {
+      console.error('API key creation request failed:', requestError)
+      setError('Could not contact the server while creating the API key.')
     } finally {
       setCreating(false)
     }
@@ -68,18 +81,22 @@ export default function ApiKeysPage() {
 
   async function revokeKey(id: string) {
     setRevoking(id)
+    setError(null)
     try {
       const res = await fetch('/api/api-keys', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id }),
       })
-      // Only update UI after server confirms deletion
-      if (res.ok) {
-        setKeys((prev) => prev.filter((k) => k.id !== id))
+      const data = await res.json().catch(() => null) as { error?: string } | null
+      if (!res.ok) {
+        setError(data?.error ?? 'Unable to revoke the API key.')
+        return
       }
-    } catch {
-      // network error — key remains in list
+      setKeys((prev) => prev.filter((k) => k.id !== id))
+    } catch (requestError) {
+      console.error('API key revocation request failed:', requestError)
+      setError('Could not contact the server while revoking the API key.')
     } finally {
       setRevoking(null)
     }
@@ -87,9 +104,14 @@ export default function ApiKeysPage() {
 
   async function copyKey() {
     if (!revealedKey) return
-    await navigator.clipboard.writeText(revealedKey)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(revealedKey)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch (copyError) {
+      console.error('API key copy failed:', copyError)
+      setError('Clipboard access failed. Select and copy the key manually.')
+    }
   }
 
   if (orgLoading) {
@@ -120,6 +142,12 @@ export default function ApiKeysPage() {
           </button>
         )}
       </div>
+
+      {error && (
+        <div role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
       {/* Revealed key banner — shown ONCE after creation */}
       {revealedKey && (
