@@ -51,7 +51,7 @@ jobs:
             rsync -a --delete --exclude='.git' "$dir/" "external-vendor/$name/"
             printf '%s\n' "$sha" > "external-vendor/$name/.SOURCE-COMMIT"
             git -C "$dir" ls-tree -r --name-only "$sha" | LC_ALL=C sort > "/tmp/$name.expected"
-            (cd "external-vendor/$name" && find . \\( -type f -o -type l \\) -printf '%P\\n' | grep -v '^\\.SOURCE-COMMIT$' | LC_ALL=C sort) > "/tmp/$name.actual"
+            (cd "external-vendor/$name" && find . \( -type f -o -type l \) -printf '%P\n' | grep -v '^\.SOURCE-COMMIT$' | LC_ALL=C sort) > "/tmp/$name.actual"
             if ! diff -u "/tmp/$name.expected" "/tmp/$name.actual"; then
               echo "Exact tracked-path verification failed for $name"
               exit 1
