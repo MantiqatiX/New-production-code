@@ -21,36 +21,40 @@ export default function OnboardingPage() {
     setLoading(true)
     setError(null)
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    if (authError || !user) {
-      setError('Your session has expired. Sign in again to create a workspace.')
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      if (authError || !user) {
+        setError('Your session has expired. Sign in again to create a workspace.')
+        return
+      }
+
+      // Generate a URL-safe slug and keep it inside the database's 80-character limit.
+      const baseSlug = orgName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'workspace'
+      const slug = baseSlug.slice(0, 60) + '-' + Date.now()
+
+      // The RPC creates the organization and its first owner in one transaction.
+      const { data: createdOrgId, error: orgError } = await supabase.rpc('create_organization', {
+        p_name: orgName.trim(),
+        p_slug: slug,
+      })
+
+      if (orgError || !createdOrgId) {
+        setError(orgError?.message ?? 'The workspace could not be created.')
+        return
+      }
+
+      setOrgId(createdOrgId)
+      setStep('invite')
+    } catch (requestError) {
+      console.error('Workspace creation request failed:', requestError)
+      setError('Could not contact the server. Please try again.')
+    } finally {
       setLoading(false)
-      return
     }
-
-    // Generate a URL-safe slug; use a neutral fallback for non-Latin names.
-    const baseSlug = orgName
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'workspace'
-    const slug = `${baseSlug}-${Date.now()}`
-
-    // The RPC creates the organization and its first owner in one transaction.
-    const { data: createdOrgId, error: orgError } = await supabase.rpc('create_organization', {
-      p_name: orgName.trim(),
-      p_slug: slug,
-    })
-
-    if (orgError || !createdOrgId) {
-      setError(orgError?.message ?? 'The workspace could not be created.')
-      setLoading(false)
-      return
-    }
-
-    setOrgId(createdOrgId)
-    setStep('invite')
-    setLoading(false)
   }
 
   async function handleInvites(e: React.FormEvent) {
