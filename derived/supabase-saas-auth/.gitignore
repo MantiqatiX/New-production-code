@@ -32,3 +32,9 @@ Thumbs.db
 # Generated
 lib/database.types.ts
 lemon-squeezy-product-page.md
+
+# Supabase local development state
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+supabase/.env.local
