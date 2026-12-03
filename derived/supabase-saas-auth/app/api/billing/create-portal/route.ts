@@ -42,18 +42,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const { data: subscription, error: subscriptionError } = await supabase
+  const { data: subscriptions, error: subscriptionError } = await supabase
     .from('subscriptions')
-    .select('stripe_customer_id')
+    .select('stripe_customer_id, status, created_at')
     .eq('org_id', orgId)
     .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
 
   if (subscriptionError) {
     console.error('Billing portal subscription lookup failed:', subscriptionError)
     return NextResponse.json({ error: 'Unable to load billing customer' }, { status: 500 })
   }
+
+  const subscription =
+    subscriptions?.find((item) =>
+      Boolean(item.stripe_customer_id) &&
+      ['active', 'trialing', 'past_due', 'incomplete'].includes(item.status)
+    ) ??
+    subscriptions?.find((item) => Boolean(item.stripe_customer_id)) ??
+    null
 
   if (!subscription?.stripe_customer_id) {
     return NextResponse.json({ error: 'No billing customer exists for this organization' }, { status: 404 })
