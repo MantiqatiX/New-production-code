@@ -98,10 +98,11 @@ Run these files in order:
 15. `016_invitation_and_api_key_write_guards.sql`
 16. `017_profile_write_guards.sql`
 17. `018_notification_write_guards.sql`
+18. `019_membership_completes_onboarding.sql`
 
-`002_onboarding.sql` is documentation only and adds no database objects. Do not skip migrations 005–018: they complete invitation acceptance, notification compatibility, security hardening, team profile joins, atomic first-owner onboarding, organization-role safeguards, organization settings RLS, invitation role constraints, server-only webhook signing-secret access, billing-controlled organization plan protection, onboarding completion for invited users, and server-only reads of invitation bearer tokens, narrow invitation/API-key write privileges, and protected profile onboarding fields, plus system-generated notification content.
+`002_onboarding.sql` is documentation only and adds no database objects. Do not skip migrations 005–019: they complete invitation acceptance, notification compatibility, security hardening, team profile joins, atomic first-owner onboarding, organization-role safeguards, organization settings RLS, invitation role constraints, server-only webhook signing-secret access, billing-controlled organization plan protection, onboarding completion for invited users, and server-only reads of invitation bearer tokens, narrow invitation/API-key write privileges, protected profile onboarding fields, system-generated notification content, and server-side onboarding completion when an organization membership is created.
 
-Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email.
+Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs.
 
 After applying the migrations, run `supabase/checks/security_privilege_checks.sql` in the Supabase SQL Editor. It raises an exception if browser roles regain access to invitation/webhook secrets or the organization plan column.
 ### 4. Configure Supabase Auth
