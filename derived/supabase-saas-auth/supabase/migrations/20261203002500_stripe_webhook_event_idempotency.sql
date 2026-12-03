@@ -29,7 +29,7 @@ RETURNS TEXT
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $claim$
 DECLARE
   v_claimed_event_id TEXT;
   v_existing_status TEXT;
@@ -86,14 +86,14 @@ BEGIN
 
   RETURN 'conflict';
 END;
-$;
+$claim$;
 
 CREATE OR REPLACE FUNCTION public.complete_stripe_webhook_event(p_event_id TEXT)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $complete$
 BEGIN
   UPDATE public.stripe_webhook_events
      SET status = 'processed',
@@ -105,7 +105,7 @@ BEGIN
 
   RETURN FOUND;
 END;
-$$;
+$complete$;
 
 CREATE OR REPLACE FUNCTION public.fail_stripe_webhook_event(
   p_event_id TEXT,
@@ -115,7 +115,7 @@ RETURNS BOOLEAN
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $fail$
 BEGIN
   UPDATE public.stripe_webhook_events
      SET status = 'failed',
@@ -126,7 +126,7 @@ BEGIN
 
   RETURN FOUND;
 END;
-$$;
+$fail$;
 
 REVOKE ALL ON FUNCTION public.claim_stripe_webhook_event(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.complete_stripe_webhook_event(TEXT) FROM PUBLIC, anon, authenticated;
