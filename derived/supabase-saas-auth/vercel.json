@@ -7,6 +7,7 @@
     "NEXT_PUBLIC_SUPABASE_URL": "@supabase-url",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY": "@supabase-anon-key",
     "SUPABASE_SERVICE_ROLE_KEY": "@supabase-service-role-key",
+    "SUPABASE_AUTH_WEBHOOK_SECRET": "@supabase-auth-webhook-secret",
     "STRIPE_SECRET_KEY": "@stripe-secret-key",
     "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY": "@stripe-publishable-key",
     "STRIPE_WEBHOOK_SECRET": "@stripe-webhook-secret",
