@@ -34,7 +34,7 @@ export async function reset(
       return GENERIC_RESPONSE;
     }
 
-    const passwordResetToken = await generatePasswordResetToken(email);
+    const passwordResetToken = await generatePasswordResetToken(existingUser.email ?? email);
     await sendPasswordResetEmail(
       existingUser.name ?? existingUser.email ?? "User",
       passwordResetToken.identifier,
