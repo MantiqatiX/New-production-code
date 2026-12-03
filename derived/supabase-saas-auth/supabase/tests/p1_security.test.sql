@@ -392,4 +392,45 @@ BEGIN
 END;
 $p1test$;
 
+
+-- Organization profile updates are allowed to members with an authorized role,
+-- but subscription plan and immutable identity fields remain server-managed.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+DO $p1test$
+DECLARE
+  v_blocked BOOLEAN := FALSE;
+BEGIN
+  IF has_table_privilege('authenticated', 'public.organizations', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated users retain table-level organization UPDATE';
+  END IF;
+  IF NOT has_column_privilege('authenticated', 'public.organizations', 'name', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated organization owner cannot update the organization name';
+  END IF;
+  IF has_column_privilege('authenticated', 'public.organizations', 'plan', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated users can update the server-managed subscription plan';
+  END IF;
+
+  UPDATE public.organizations
+     SET name = 'P1 Organization Updated'
+   WHERE id = '20000000-0000-4000-8000-000000000001';
+
+  BEGIN
+    UPDATE public.organizations
+       SET plan = 'enterprise'
+     WHERE id = '20000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: authenticated user changed organization plan';
+  EXCEPTION
+    WHEN insufficient_privilege THEN v_blocked := TRUE;
+  END;
+
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Server-managed organization plan write was not blocked';
+  END IF;
+END;
+$p1test$;
+RESET ROLE;
+
+
 ROLLBACK;
