@@ -8,7 +8,7 @@ interface Subscription {
   plan: string
   status: string
   current_period_end: string | null
-  cancel_at_period_end: boolean
+  cancel_at_period_end: boolean | null
 }
 
 interface SubscriptionState {
@@ -37,12 +37,13 @@ export function useSubscription(orgId: string | null): SubscriptionState {
     }
 
     const supabase = createClient()
+    const currentOrgId = orgId
 
     async function loadSubscription() {
       const { data, error } = await supabase
         .from('subscriptions')
         .select('plan, status, current_period_end, cancel_at_period_end, created_at')
-        .eq('org_id', orgId)
+        .eq('org_id', currentOrgId)
         .order('created_at', { ascending: false })
 
       if (cancelled) return
