@@ -5,11 +5,11 @@
 -- Function: notify_new_member
 -- Sends a notification to all org admins/owners when a new member joins
 -- ─────────────────────────────────────────────────────────────────────────────
-CREATE OR REPLACE FUNCTION notify_new_member()
+CREATE OR REPLACE FUNCTION public.notify_new_member()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   _new_member_name TEXT;
@@ -23,19 +23,19 @@ BEGIN
   IF NEW.role = 'owner' THEN RETURN NEW; END IF;
 
   SELECT full_name INTO _new_member_name
-  FROM profiles WHERE id = NEW.user_id;
+  FROM public.profiles WHERE id = NEW.user_id;
 
   SELECT name INTO _org_name
-  FROM organizations WHERE id = NEW.org_id;
+  FROM public.organizations WHERE id = NEW.org_id;
 
   -- Notify all owners and admins of the org
   FOR _admin IN
-    SELECT user_id FROM organization_members
+    SELECT user_id FROM public.organization_members
     WHERE org_id = NEW.org_id
       AND role IN ('owner', 'admin')
       AND user_id <> NEW.user_id
   LOOP
-    INSERT INTO notifications (user_id, org_id, type, title, message)
+    INSERT INTO public.notifications (user_id, org_id, type, title, message)
     VALUES (
       _admin.user_id,
       NEW.org_id,
@@ -49,10 +49,10 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS on_member_joined ON organization_members;
+DROP TRIGGER IF EXISTS on_member_joined ON public.organization_members;
 CREATE TRIGGER on_member_joined
-  AFTER INSERT ON organization_members
-  FOR EACH ROW EXECUTE FUNCTION notify_new_member();
+  AFTER INSERT ON public.organization_members
+  FOR EACH ROW EXECUTE FUNCTION public.notify_new_member();
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- API Keys table — lets pro users create long-lived keys for API access
@@ -74,34 +74,34 @@ ALTER TABLE api_keys ENABLE ROW LEVEL SECURITY;
 
 -- Members can view their org's API keys
 CREATE POLICY "Members view org api keys"
-  ON api_keys FOR SELECT
-  USING (org_id IN (SELECT auth.user_org_ids()));
+  ON public.api_keys FOR SELECT
+  USING (org_id IN (SELECT private.user_org_ids()));
 
 -- Only owners/admins can create keys
 CREATE POLICY "Owners and admins create api keys"
-  ON api_keys FOR INSERT
+  ON public.api_keys FOR INSERT
   WITH CHECK (
-    auth.user_org_role(org_id) IN ('owner', 'admin')
+    private.user_org_role(org_id) IN ('owner', 'admin')
     AND user_id = auth.uid()
   );
 
 -- Only the creator or an owner can revoke (soft-delete via revoked_at)
 CREATE POLICY "Owner or creator can revoke api keys"
-  ON api_keys FOR UPDATE
+  ON public.api_keys FOR UPDATE
   USING (
     user_id = auth.uid()
-    OR auth.user_org_role(org_id) = 'owner'
+    OR private.user_org_role(org_id) = 'owner'
   )
   WITH CHECK (
     -- Only allow setting revoked_at; no other field changes via policy
     user_id = auth.uid()
-    OR auth.user_org_role(org_id) = 'owner'
+    OR private.user_org_role(org_id) = 'owner'
   );
 
 -- Indexes
-CREATE INDEX idx_api_keys_org_id   ON api_keys (org_id);
-CREATE INDEX idx_api_keys_key_hash ON api_keys (key_hash);
-CREATE INDEX idx_api_keys_user_id  ON api_keys (user_id);
+CREATE INDEX idx_api_keys_org_id   ON public.api_keys (org_id);
+CREATE INDEX idx_api_keys_key_hash ON public.api_keys (key_hash);
+CREATE INDEX idx_api_keys_user_id  ON public.api_keys (user_id);
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Webhooks table — orgs can register endpoints to receive event payloads
@@ -120,8 +120,8 @@ CREATE TABLE IF NOT EXISTS webhooks (
 ALTER TABLE webhooks ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Admins manage webhooks"
-  ON webhooks FOR ALL
-  USING  (auth.user_org_role(org_id) IN ('owner', 'admin'))
-  WITH CHECK (auth.user_org_role(org_id) IN ('owner', 'admin'));
+  ON public.webhooks FOR ALL
+  USING  (private.user_org_role(org_id) IN ('owner', 'admin'))
+  WITH CHECK (private.user_org_role(org_id) IN ('owner', 'admin'));
 
-CREATE INDEX idx_webhooks_org_id ON webhooks (org_id);
+CREATE INDEX idx_webhooks_org_id ON public.webhooks (org_id);
