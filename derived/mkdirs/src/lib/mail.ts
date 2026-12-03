@@ -18,23 +18,25 @@ export const sendPasswordResetEmail = async (
 ) => {
   const resetLink = `${SITE_URL}/auth/new-password?token=${token}`;
 
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: process.env.RESEND_EMAIL_FROM,
     to: email,
     subject: "Reset your password",
-    react: ResetPasswordEmail({ userName, resetLink: resetLink }),
+    react: ResetPasswordEmail({ userName, resetLink }),
   });
+  if (error) throw new Error(`Password reset email failed: ${error.message}`);
 };
 
 export const sendVerificationEmail = async (email: string, token: string) => {
   const confirmLink = `${SITE_URL}/auth/new-verification?token=${token}`;
 
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: process.env.RESEND_EMAIL_FROM,
     to: email,
     subject: "Confirm your email",
     react: VerifyEmail({ confirmLink }),
   });
+  if (error) throw new Error(`Verification email failed: ${error.message}`);
 };
 
 export const sendNotifySubmissionEmail = async (
@@ -51,7 +53,7 @@ export const sendNotifySubmissionEmail = async (
   //   reviewLink: ${reviewLink},
   //   statusLink: ${statusLink}`);
 
-  await resend.emails.send({
+  const userResult = await resend.emails.send({
     from: process.env.RESEND_EMAIL_FROM,
     to: userEmail,
     subject: "Thank you for your submission",
@@ -61,13 +63,19 @@ export const sendNotifySubmissionEmail = async (
       statusLink,
     }),
   });
+  if (userResult.error) {
+    throw new Error(`Submission email failed: ${userResult.error.message}`);
+  }
 
-  await resend.emails.send({
+  const adminResult = await resend.emails.send({
     from: process.env.RESEND_EMAIL_FROM,
     to: process.env.RESEND_EMAIL_ADMIN,
     subject: "New submission",
     react: NotifySubmissionEmail({ itemName, reviewLink }),
   });
+  if (adminResult.error) {
+    throw new Error(`Admin submission email failed: ${adminResult.error.message}`);
+  }
 };
 
 export const sendPaymentSuccessEmail = async (
@@ -97,12 +105,13 @@ export const sendApprovalEmail = async (
   email: string,
   itemLink: string,
 ) => {
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: process.env.RESEND_EMAIL_FROM,
     to: email,
     subject: "Your submission has been approved",
     react: ApprovalEmail({ userName, itemLink }),
   });
+  if (error) throw new Error(`Approval email failed: ${error.message}`);
 };
 
 export const sendRejectionEmail = async (
@@ -110,10 +119,11 @@ export const sendRejectionEmail = async (
   email: string,
   dashboardLink: string,
 ) => {
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: process.env.RESEND_EMAIL_FROM,
     to: email,
     subject: "Please check your submission",
     react: RejectionEmail({ userName, dashboardLink }),
   });
+  if (error) throw new Error(`Rejection email failed: ${error.message}`);
 };
