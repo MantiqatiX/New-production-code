@@ -257,7 +257,7 @@ export function Component() {
 This is an application starter, not a finished multi-tenant SaaS product. The following pieces still require product-specific implementation:
 
 - Analytics and revenue metrics are placeholders until an analytics and billing reporting source is connected.
-- The billing UI currently exposes monthly Checkout options; annual price IDs are configured but an annual/monthly selector is not implemented.
+- The billing UI currently exposes monthly Checkout options; annual price IDs are configured but an annual/monthly selector is not implemented. Checkout creation is serialized per organization in a server-only durable attempt ledger; retries reuse the same Stripe idempotency key and active Checkout URL.
 - API keys can be created, listed, revoked, and verified server-side with `authenticateApiKey()`. `GET /api/v1/whoami` is a protected reference endpoint. Only this exact GET path is exempted from proxy cookie-session authentication; nested paths and other HTTP methods are not exempt. Every additional `/api/v1` route must call the helper explicitly. Rate limiting, per-key scopes, and endpoint-specific authorization still need product-specific implementation.
 - Webhook signing-secret storage is protected from browser reads, but an outbound event dispatcher, retry queue, and webhook-management UI are not included.
 - Notification delivery and mark-as-read work; user-level notification preference persistence is not implemented.
@@ -283,7 +283,8 @@ Do not expose these as completed product features until the corresponding servic
 9. The webhook stores each Stripe event ID in `stripe_webhook_events`; browser roles cannot access the ledger or its RPCs.
 10. Each processing attempt carries a unique lease token. A stale worker cannot complete or fail a newer attempt after a 15-minute lease is reclaimed.
 11. Already-processed duplicates return success; deliveries that are still in progress receive HTTP 409 so Stripe can retry if the original worker stalls. Failed handlers return HTTP 500 after recording a retryable failure.
-12. The local SQL suite tests event deduplication, event-type conflicts, retry attempts, stale-lease takeover, fencing of old workers, and a two-session concurrent claim. Real Stripe test-mode delivery, delayed/out-of-order events, and checkout concurrency still require external verification. Migration 026 permits only `service_role` to update API-key `last_used_at`; all credential/tenant/identity fields remain immutable, and authenticated users still receive only the revoke column grant.
+12. The local SQL suite tests event deduplication, event-type conflicts, retry attempts, stale-lease takeover, fencing of old workers, and a two-session concurrent claim. Real Stripe test-mode delivery and delayed/out-of-order events still require external verification. Migration 026 permits only `service_role` to update API-key `last_used_at`; all credential/tenant/identity fields remain immutable, and authenticated users still receive only the revoke column grant.
+13. Migration 027 adds a server-only per-organization Checkout attempt ledger. Database row locking serializes concurrent requests; a three-minute lease can be reclaimed after a crash while preserving the same Stripe idempotency key; completed sessions are reused until their Stripe expiry; expired sessions allow a fresh attempt. The functional SQL suite and two-session harness verify claim/reclaim/lease fencing and duplicate-request behavior. A real Stripe test-mode checkout is still required before production certification.
 
 ---
 
