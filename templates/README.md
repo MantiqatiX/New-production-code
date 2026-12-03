@@ -20,6 +20,10 @@ Choose one application stack and add only the capability templates the project n
 - [Background worker](background-worker/README.md) — retries, idempotency and operational guidance.
 - [Container hardening](docker/README.md) — image and runtime security guidance; the Node API also includes a sample Dockerfile.
 
+## Project-specific reference — excluded from generic starters
+
+`mantiqatix-core/` is a retained, project-specific MantiqatiX reference import. It contains code and contracts tied to MantiqatiX membership, platform-admin authorization and Supabase Edge Functions. It is **not** a stack-neutral starter, is not part of the three `external-vendor/` snapshots, and must not be selected, merged into a generic template or connected to a live MantiqatiX environment unless explicitly requested. Keep it isolated and unchanged while building the independent reusable library.
+
 ## Important
 
 A runnable starter is not a complete production application. Add project-specific authorization, data access, observability, deployment, backups, restore tests and security verification before launch. Pin dependencies with lockfiles in each generated project.
