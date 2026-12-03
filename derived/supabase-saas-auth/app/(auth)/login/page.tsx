@@ -13,6 +13,16 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  function getSafeRedirectPath() {
+    const requested = new URLSearchParams(window.location.search).get('redirectTo')
+    return requested &&
+      requested.startsWith('/') &&
+      !requested.startsWith('//') &&
+      !requested.includes('\\')
+      ? requested
+      : '/dashboard'
+  }
+
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
@@ -26,7 +36,7 @@ export default function LoginPage() {
       return
     }
 
-    router.push('/dashboard')
+    router.push(getSafeRedirectPath())
     router.refresh()
   }
 
@@ -34,7 +44,7 @@ export default function LoginPage() {
     setLoading(true)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(getSafeRedirectPath()) },
     })
     if (error) setError(error.message)
     setLoading(false)
