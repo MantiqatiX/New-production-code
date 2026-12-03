@@ -38,13 +38,25 @@ jobs:
             local url="$1" sha="$2" name="$3"
             local dir="/tmp/external-source-clones/$name"
             git clone --no-checkout "$url" "$dir"
+            git -C "$dir" config core.sparseCheckout false
+            git -C "$dir" sparse-checkout disable || true
             git -C "$dir" checkout --detach "$sha"
+            git -C "$dir" reset --hard "$sha"
+            git -C "$dir" clean -fdx
             git -C "$dir" submodule update --init --recursive
             git -C "$dir" lfs pull || true
+            git -C "$dir" lfs checkout || true
             rm -rf "external-vendor/$name"
             mkdir -p "external-vendor/$name"
             rsync -a --delete --exclude='.git' "$dir/" "external-vendor/$name/"
             printf '%s\n' "$sha" > "external-vendor/$name/.SOURCE-COMMIT"
+            git -C "$dir" ls-tree -r --name-only "$sha" | LC_ALL=C sort > "/tmp/$name.expected"
+            (cd "external-vendor/$name" && find . \\( -type f -o -type l \\) -printf '%P\\n' | grep -v '^\\.SOURCE-COMMIT$' | LC_ALL=C sort) > "/tmp/$name.actual"
+            if ! diff -u "/tmp/$name.expected" "/tmp/$name.actual"; then
+              echo "Exact tracked-path verification failed for $name"
+              exit 1
+            fi
+            echo "Exact tracked-path verification passed for $name"
           }
           clone_at https://github.com/MkThingsHQ/mkdirs.git 5ba423d494f82135b4177252b238e0a1f148618c mkdirs
           clone_at https://github.com/Edraid/nextjs-supabase-saas-starter.git f92b8a894d237bc16d839f13b342e89b9a4a6dc7 supabase-saas-auth
