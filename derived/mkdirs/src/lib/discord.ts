@@ -10,6 +10,7 @@ export async function sendMessageToDiscord(
   customerId: string,
   userName: string,
   amount: number,
+  notificationType: "purchase" | "duplicate-payment" = "purchase",
 ): Promise<"sent" | "skipped"> {
   const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
   if (!webhookUrl) {
@@ -22,8 +23,10 @@ export async function sendMessageToDiscord(
     avatar_url: "https://mkdirs.com/logo.png",
     embeds: [
       {
-        title: "New Purchase",
-        color: 0x4caf50,
+        title: notificationType === "duplicate-payment"
+          ? "Duplicate Payment — Manual Review Required"
+          : "New Purchase",
+        color: notificationType === "duplicate-payment" ? 0xff9800 : 0x4caf50,
         fields: [
           { name: "Username", value: userName, inline: true },
           { name: "Amount", value: `$${amount.toFixed(2)}`, inline: true },
