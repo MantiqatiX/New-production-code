@@ -10,6 +10,7 @@ DECLARE
   v_owner UUID := '10000000-0000-0000-0000-000000000001';
   v_member UUID := '10000000-0000-0000-0000-000000000002';
   v_other UUID := '20000000-0000-0000-0000-000000000003';
+  v_new_user UUID := '10000000-0000-0000-0000-000000000004';
   v_org UUID := '30000000-0000-0000-0000-000000000001';
   v_other_org UUID := '30000000-0000-0000-0000-000000000002';
 BEGIN
@@ -23,7 +24,9 @@ BEGIN
     (v_member, 'authenticated', 'authenticated', 'rls-member@example.test', '', now(),
      '{"provider":"email","providers":["email"]}', '{"full_name":"RLS Member"}', now(), now()),
     (v_other, 'authenticated', 'authenticated', 'rls-other@example.test', '', now(),
-     '{"provider":"email","providers":["email"]}', '{"full_name":"Other Tenant"}', now(), now());
+     '{"provider":"email","providers":["email"]}', '{"full_name":"Other Tenant"}', now(), now()),
+    (v_new_user, 'authenticated', 'authenticated', 'rls-onboarding@example.test', '', now(),
+     '{"provider":"email","providers":["email"]}', '{"full_name":"Onboarding User"}', now(), now());
 
   INSERT INTO public.organizations (id, name, slug)
   VALUES
@@ -68,6 +71,9 @@ DO $assertions$
 DECLARE
   v_count INTEGER;
   v_rows INTEGER;
+  v_created_org_id UUID;
+  v_created_role TEXT;
+  v_onboarding_completed BOOLEAN;
   v_forbidden BOOLEAN := FALSE;
 BEGIN
   SELECT count(*) INTO v_count FROM public.organizations;
@@ -224,6 +230,68 @@ BEGIN
   END;
   IF NOT v_forbidden THEN
     RAISE EXCEPTION 'Last-owner protection did not reject the deletion';
+  END IF;
+
+  -- A newly inserted auth.users row must create its companion profile.
+  SELECT count(*) INTO v_count
+    FROM public.profiles
+   WHERE id = '10000000-0000-0000-0000-000000000004';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'The auth.users insert trigger did not create the new user profile';
+  END IF;
+
+  -- Exercise atomic first-workspace creation as a different authenticated user.
+  PERFORM set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"10000000-0000-0000-0000-000000000004","role":"authenticated","aud":"authenticated"}',
+    true
+  );
+
+  SELECT onboarding_completed INTO v_onboarding_completed
+    FROM public.profiles
+   WHERE id = auth.uid();
+  IF v_onboarding_completed IS DISTINCT FROM FALSE THEN
+    RAISE EXCEPTION 'A new profile should remain incomplete before workspace creation';
+  END IF;
+
+  SELECT public.create_organization('New User Workspace', 'new-user-workspace')
+    INTO v_created_org_id;
+
+  SELECT role INTO v_created_role
+    FROM public.organization_members
+   WHERE org_id = v_created_org_id
+     AND user_id = auth.uid();
+  IF v_created_role IS DISTINCT FROM 'owner' THEN
+    RAISE EXCEPTION 'Atomic workspace creation did not create the first owner membership';
+  END IF;
+
+  SELECT onboarding_completed INTO v_onboarding_completed
+    FROM public.profiles
+   WHERE id = auth.uid();
+  IF v_onboarding_completed IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'Workspace membership did not complete profile onboarding';
+  END IF;
+
+  -- A uniqueness failure after profile setup must roll back the organization
+  -- and membership writes from the same create_organization RPC transaction.
+  SELECT count(*) INTO v_count FROM public.organizations;
+  SELECT count(*) INTO v_rows FROM public.organization_members;
+  BEGIN
+    PERFORM public.create_organization('Should Roll Back', 'rls-test-org');
+    RAISE EXCEPTION 'Duplicate organization slug unexpectedly succeeded';
+  EXCEPTION
+    WHEN unique_violation THEN
+      NULL;
+  END;
+
+  IF (SELECT count(*) FROM public.organizations) <> v_count
+     OR (SELECT count(*) FROM public.organization_members) <> v_rows
+     OR EXISTS (
+       SELECT 1 FROM public.organizations
+        WHERE slug = 'should-roll-back'
+     ) THEN
+    RAISE EXCEPTION 'Failed workspace creation left partial organization or membership data';
   END IF;
 END;
 $assertions$;
