@@ -9,7 +9,7 @@ It is intentionally independent of MantiqatiX and is not a production certificat
 - [x] No application-level merge into MantiqatiX.
 - [x] Upstream/vendor source snapshots are not modified by the hardening work.
 - [ ] Verify extraction into a clean, separate repository.
-- [ ] Verify a clean install from a committed lockfile.
+- [ ] Commit and verify a reproducible package lockfile; the package currently has no committed lockfile.
 
 ## Level 1 — Core domains
 
@@ -94,11 +94,15 @@ Detailed findings and test matrix: [BILLING_AUDIT.md](BILLING_AUDIT.md).
 ### 5. Build, CI, and release engineering
 
 - [x] Parent-repository workflow exists for the nested package.
-- [ ] Confirm latest PR head has completed lint, typecheck, and production build.
-- [ ] Replace `npm install` with reproducible `npm ci` after committing a verified lockfile.
+- [x] JSX lint errors from unescaped apostrophes and unused imports were corrected on a separate quality branch.
+- [x] Next.js is pinned to 15.5.29 and eslint-config-next to the same release line. This is a security maintenance update; see [SUPPLY_CHAIN_AUDIT.md](SUPPLY_CHAIN_AUDIT.md).
+- [x] Dependency Review has an npm audit fallback for the case where GitHub's Dependency Graph API is unavailable.
+- [ ] Confirm latest PR head has completed lint, typecheck, production build, and npm audit.
+- [ ] Commit and verify a reproducible package lockfile, then replace `npm install` with `npm ci`.
+- [ ] Enable GitHub Dependency Graph in repository settings so the full Dependency Review action can run.
 - [ ] Add database integration tests to a disposable CI service.
 - [ ] Verify deployment configuration in a clean independent repository.
-- [ ] Run dependency, secret, and CodeQL checks and resolve findings.
+- [ ] Resolve all dependency, secret, and CodeQL findings.
 
 ## Level 2 — Release gates
 
@@ -111,7 +115,8 @@ Detailed findings and test matrix: [BILLING_AUDIT.md](BILLING_AUDIT.md).
 | Invitations | Review in progress | Invite lifecycle and duplicate acceptance tests pass |
 | Billing | Review in progress | Stripe test-mode scenarios pass |
 | API security | Review in progress | Route-level authorization and abuse tests pass |
-| CI/build | Pending | Latest commit has green required checks |
+| CI/build | In progress | Latest commit has green lint, typecheck, production build, npm audit, and baseline checks |
+| Supply chain | In progress | Patched framework version, green npm audit, Dependency Graph enabled, and a committed lockfile |
 | Independent reuse | Pending | Clean extraction, install, configuration, and startup pass |
 | Production certification | **Blocked** | Every required gate above passes |
 
