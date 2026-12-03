@@ -35,10 +35,12 @@ References:
 
 ## 3. Other dependency security updates
 
-- `zod: 4.6.7` — upgraded from Zod 3 because the high-severity collection-validation advisory has no patched 3.x release; the fix starts at 4.6.6.
+- `@supabase/ssr: 0.12.7` and `@supabase/supabase-js: 2.120.0` — aligned the SSR helper with the current JS SDK after TypeScript exposed `never` table inference with the old 0.5.x SSR package.
+- `react-email: 6.11.18` — moved templates to the consolidated React Email v6 exports and removed the deprecated `@react-email/components` package.
+- `zod: 4.6.7` — upgraded from Zod 3 because the high-severity collection-validation advisory has no patched 3.x release; the fix starts at 4.6.6. The Auth webhook metadata schema was updated for the Zod 4 two-argument `z.record` signature.
 - `supabase: 3.5.0` — upgraded from the 1.x CLI to the current v3 line. The local database config uses PostgreSQL 17 because CLI v3 removed PostgreSQL 14 support.
+- Pinned PostCSS directly to `8.5.34` and scoped a matching override to the nested Next.js dependency to prevent the framework tree from resolving a vulnerable copy.
 - Overrides:
-  - `postcss: 8.5.34` (above the 8.5.23 security fix threshold).
   - `sharp: 0.35.6` (above the 0.35.5 fixes in the audit report).
   - `tar: 8.0.2` (above the 8.0.1 affected range).
 
@@ -82,6 +84,9 @@ Before production certification:
 |---|---|
 | Next.js 15.5.29 selected | Implemented; CI rerun pending |
 | React Email v6 migration | Implemented; CI rerun pending |
+| Supabase SSR/JS SDK alignment | Implemented; TypeScript verification pending |
+| Zod v4 webhook schema | Implemented; TypeScript verification pending |
+| Next.js nested PostCSS override | Implemented; npm audit rerun pending |
 | Zod 4.6.7 | Implemented; typecheck pending |
 | Supabase CLI v3.5.0 and PostgreSQL 17 local config | Implemented; local CLI validation pending |
 | PostCSS, sharp, and tar overrides | Implemented; audit rerun pending |
