@@ -1,7 +1,7 @@
 -- Migration 017: Keep profile identity and onboarding fields server-controlled.
 -- Authenticated users may edit only their own display name and avatar URL via RLS.
 
-REVOKE UPDATE ON TABLE public.profiles
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.profiles
   FROM PUBLIC, anon, authenticated;
 
 GRANT UPDATE (full_name, avatar_url)
