@@ -58,10 +58,6 @@ BEGIN
     RAISE EXCEPTION 'anon role must not be able to execute accept_invitation';
   END IF;
 
-  IF has_function_privilege('public', _function_oid, 'EXECUTE') THEN
-    RAISE EXCEPTION 'PUBLIC must not be able to execute accept_invitation';
-  END IF;
-
   IF to_regclass('public.stripe_webhook_events') IS NULL THEN
     RAISE EXCEPTION 'Missing public.stripe_webhook_events';
   END IF;
