@@ -1,4 +1,5 @@
 import { SHOW_QUERY_LOGS } from "@/lib/constants";
+import { hashOneTimeToken } from "@/lib/token-security";
 import type { VerificationToken } from "@/sanity.types";
 import { sanityFetch } from "@/sanity/lib/fetch";
 
@@ -22,8 +23,8 @@ export const getVerificationTokenByEmail = async (email: string) => {
 export const getVerificationTokenByToken = async (token: string) => {
   try {
     const verToken = await sanityFetch<VerificationToken>({
-      query: '*[_type == "verificationToken" && token == $token][0]',
-      params: { token },
+      query: '*[_type == "verificationToken" && tokenHash == $tokenHash][0]',
+      params: { tokenHash: hashOneTimeToken(token) },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
