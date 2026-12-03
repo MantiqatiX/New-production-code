@@ -1,4 +1,4 @@
--- Runtime smoke tests for migrations 001-006 against a disposable PostgreSQL DB.
+-- Runtime smoke tests for migrations 001-007 against a disposable PostgreSQL DB.
 -- Run as the postgres test role after all migrations and schema contract tests.
 
 DO $$
@@ -17,12 +17,12 @@ DECLARE
   _last_owner_removal_blocked BOOLEAN := FALSE;
   _notification_forgery_blocked BOOLEAN := FALSE;
 BEGIN
-  INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
-    (_owner, 'owner@ci.example', '{}'::jsonb),
-    (_member, 'member@ci.example', '{}'::jsonb),
-    (_admin, 'admin@ci.example', '{}'::jsonb),
-    (_ordinary, 'ordinary@ci.example', '{}'::jsonb),
-    (_wrong_email_user, 'wrong@ci.example', '{}'::jsonb)
+  INSERT INTO auth.users (id, email, email_confirmed_at, raw_user_meta_data) VALUES
+    (_owner, 'owner@ci.example', now(), '{}'::jsonb),
+    (_member, 'member@ci.example', now(), '{}'::jsonb),
+    (_admin, 'admin@ci.example', now(), '{}'::jsonb),
+    (_ordinary, 'ordinary@ci.example', now(), '{}'::jsonb),
+    (_wrong_email_user, 'wrong@ci.example', now(), '{}'::jsonb)
   ON CONFLICT (id) DO NOTHING;
 
   -- Atomic workspace bootstrap: the owner row and organization appear together.
