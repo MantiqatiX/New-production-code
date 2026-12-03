@@ -33,6 +33,7 @@ The snapshots are preserved as source material. They have not been dependency-in
 - Resend is used for transactional email and newsletter flows.
 - AI SDK providers are included for Google, OpenAI, DeepSeek, xAI, and OpenRouter.
 - A pnpm lockfile is present.
+- The package manifest does not declare a test script, and no test/spec files were found by the repository-tree inventory. Treat test coverage as unverified and add targeted tests before production use.
 
 ### Useful entry points
 
@@ -78,6 +79,7 @@ These are review findings, not modifications to the upstream snapshot.
 - Middleware refreshes sessions with `supabase.auth.getUser()` and protects dashboard routes.
 - App routes cover authentication, onboarding, dashboard, team invitations, billing, analytics, API-key management, audit logs, organization settings, profiles, notifications, and Stripe webhooks.
 - Four SQL migration files are present.
+- No package lockfile, test script, or test/spec paths were present in the pinned snapshot. Generate and commit a lockfile, then add tests for auth, tenancy boundaries, invitation flows, billing webhooks, and RLS.
 
 ### Database migration inventory
 
@@ -126,6 +128,7 @@ These findings come from reading the pinned SQL and application files. No migrat
 - `packages/plugins/magento2-connector` — Magento connector.
 - `integration-tests`, `e2e-tests` — automated test suites. The integration suite contains HTTP tests across sellers, offers, commissions, payouts, orders, product edits, product attributes, reviews, permissions, Magento webhooks, and Stripe/payment flows; Playwright E2E tooling is included separately.
 - `templates`, `registry`, `static` — starter templates and registry assets.
+- A Bun lockfile is present, alongside approximately 244 files in test-related directories or with test/spec naming across the snapshot. The presence of tests is evidence of coverage, not proof that they pass in a new environment.
 
 ### Core marketplace modules found
 
