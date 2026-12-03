@@ -7,11 +7,11 @@ import {
 import { getVerificationTokenByIdentifierAndToken } from "@/data/verification-token";
 import { SHOW_QUERY_LOGS } from "@/lib/constants";
 import { hashOneTimeToken } from "@/lib/token-security";
+import { accountDocumentIdForProvider, normalizeAccountEmail, userDocumentIdForEmail } from "@/lib/identity-security";
 import { normalizeAccountEmail, userDocumentIdForEmail } from "@/lib/identity-security";
 import { UserRole } from "@/types/user-role";
 import type { Adapter } from "@auth/core/adapters";
 import type { SanityClient } from "@sanity/client";
-import { uuid } from "@sanity/uuid";
 
 /**
  * 1. Sanity Adapter for Authjs
@@ -131,8 +131,12 @@ export function SanityAdapter(
         // const userQry = `*[_type == "user" && _id== "${account.userId}"][0]`;
         // const user = await sanityClient.fetch(userQry);
         const user = await getUserById(account.userId);
+        if (!user) {
+          console.warn("getUserByAccount could not resolve the linked user");
+          return null;
+        }
         if (SHOW_QUERY_LOGS) {
-          console.log("getUserByAccount completed:", { found: Boolean(user) });
+          console.log("getUserByAccount completed:", { found: true });
         }
 
         return {
@@ -163,16 +167,16 @@ export function SanityAdapter(
           );
         }
 
-        const patchedUser = await sanityClient
+        const userPatch = sanityClient
           .patch(existingUser._id)
-          .set({
-            ...existingUser,
-            emailVerified:
-              updatedUser.emailVerified === null
-                ? undefined
-                : updatedUser.emailVerified,
-          })
-          .commit();
+          .ifRevisionId(existingUser._rev);
+
+        if (updatedUser.emailVerified === null) {
+          userPatch.unset(["emailVerified"]);
+        } else {
+          userPatch.set({ emailVerified: updatedUser.emailVerified });
+        }
+        const patchedUser = await userPatch.commit();
         if (SHOW_QUERY_LOGS) {
           console.log("updateUser completed:", { userId: patchedUser._id });
         }
@@ -196,10 +200,17 @@ export function SanityAdapter(
 
     async linkAccount(account) {
       try {
-        if (SHOW_QUERY_LOGS) {
-          console.log("linkAccount started");
+        const userToUpdate = await sanityClient.getDocument(account.userId);
+        if (!userToUpdate) {
+          throw new Error("Cannot link OAuth account to a missing user");
         }
-        const createdAccount = await sanityClient.create({
+
+        const accountId = accountDocumentIdForProvider(
+          account.provider,
+          account.providerAccountId,
+        );
+        const createdAccount = await sanityClient.createIfNotExists({
+          _id: accountId,
           _type: options.schemas.account,
           userId: account.userId,
           type: account.type,
@@ -217,67 +228,51 @@ export function SanityAdapter(
           },
         });
 
-        const userToUpdate = await sanityClient.getDocument(account.userId);
-        if (SHOW_QUERY_LOGS) {
-          console.log("linkAccount loaded account owner");
-        }
-
-        const updatedUserAccounts = {
+        const updatedUserAccount = {
           _type: "reference",
-          _key: `account.${uuid()}`,
+          _key: accountId,
           _ref: createdAccount._id,
         };
 
-        // https://github.com/javayhu/Authy/blob/main/adapters/sanity-adapter.ts#L140
-        // in this app, accounts is a references to account schema, not an array
+        // This schema stores one provider account reference on the user.
         await sanityClient
           .patch(userToUpdate._id)
+          .ifRevisionId(userToUpdate._rev)
           .set({
             emailVerified: new Date().toISOString(),
-            accounts: updatedUserAccounts,
+            accounts: updatedUserAccount,
           })
           .commit();
 
         return account;
       } catch (error) {
-        console.error("linkAccount, error link account", error);
-        throw new Error("linkAccount, error link account");
+        console.error("linkAccount failed");
+        throw new Error("linkAccount failed");
       }
     },
 
     async unlinkAccount({ providerAccountId, provider }) {
       try {
-        // @sanity-typegen-ignore
-        // const accountQry = `*[_type == "account" && provider == "${provider}" && providerAccountId == "${providerAccountId}"][0]`;
-        // const account = await sanityClient.fetch(accountQry);
         const account = await getAccountByProviderAccountId(
           providerAccountId,
           provider,
         );
-        if (!account) {
-          console.log("unlinkAccount, no account");
-          return;
-        }
+        if (!account) return;
 
-        // const accountUser = await sanityClient.getDocument<User>(account.userId);
         const accountUser = await getUserByIdWithAccounts(account.userId);
-        if (SHOW_QUERY_LOGS) {
-          console.log("unlinkAccount loaded account owner:", Boolean(accountUser));
+        if (!accountUser) {
+          throw new Error("Cannot unlink OAuth account from a missing user");
         }
 
-        // https://github.com/javayhu/Authy/blob/main/adapters/sanity-adapter.ts#L169
-        // accounts is a reference to account schema, not an array
         await sanityClient
           .patch(accountUser._id)
-          .set({
-            accounts: null,
-          })
+          .unset(["accounts"])
           .commit();
 
         await sanityClient.delete(account._id);
       } catch (error) {
-        console.error("unlinkAccount, error unlink account", error);
-        throw new Error("unlinkAccount, error unlink account");
+        console.error("unlinkAccount failed");
+        throw new Error("unlinkAccount failed");
       }
     },
 
