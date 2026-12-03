@@ -34,7 +34,7 @@ That's **4 weeks before you write a single line of your actual product**. This k
 | **Stripe billing** | Checkout, Billing Portal, and subscription webhook handlers; verify payment and webhook scenarios in Stripe test mode |
 | **Transactional emails** | Welcome/invite delivery flows plus an invoice React Email template — Resend |
 | **Notifications** | Notification API, unread badge, and mark-as-read flow |
-| **API key management** | SHA-256 hashed, revocable, org-scoped, reveal-once on creation |
+| **API key management** | SHA-256 hashed, revocable, org-scoped, reveal-once on creation; server-side Bearer verification and a protected reference endpoint |
 | **Audit log** | Append-only, 12 event types, admin-only view, SECURITY DEFINER insert |
 | **Dashboard** | Sidebar, notifications, settings; analytics and revenue metrics are explicitly marked as not connected |
 | **TypeScript** | Strict mode, full DB types, 3 hooks (useUser, useSubscription, useOrg) |
@@ -124,7 +124,7 @@ The migration chain is:
 
 Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs. Migration 020 revokes direct execution of trigger-only functions from browser-facing roles; existing triggers continue to work because PostgreSQL checks a trigger function's EXECUTE privilege when the trigger is created, not for each row operation. Migration 021 removes browser SELECT access to `api_keys.key_hash` while preserving access to safe metadata such as the name, prefix, expiry, and last-used fields. Migration 022 returns `already_member` without consuming a pending invitation when the accepting user is already a member of that organization; it also handles a concurrent duplicate membership insert. Migration 023 serializes owner demotion/removal through a write to the parent organization row, so concurrent owner removals cannot both pass against the same stale owner set; organization deletion cascades remain allowed. Migration 024 relocates tenant helper functions from the Supabase-managed `auth` schema to the internal `private` schema, updates all affected RLS policies including audit-log access, and grants only the schema usage/function execution needed by the roles evaluating those policies. Migration 025 adds a service-role-only Stripe event ledger. Each webhook attempt gets a UUID lease token; only the current lease can mark the event complete or failed. Processed duplicates are acknowledged, active duplicates receive a retryable non-2xx response, failed events can be retried, and abandoned processing leases can be reclaimed after 15 minutes.
 
-After `db reset`, the local regression suite consists of `security_privilege_checks.sql`, `functional_rls_checks.sql`, and `concurrent_owner_removal.sh`. The repository CI workflow runs all three against a disposable local Supabase database. Run them locally before proposing migration/security changes; do not treat a successful static review as a substitute for execution.
+After `db reset`, the local regression suite consists of `security_privilege_checks.sql`, `functional_rls_checks.sql`, and `concurrent_owner_removal.sh`. The application unit suite also tests API-key Bearer parsing and hashing. The repository CI workflow runs the database checks against a disposable local Supabase database and runs the unit suite, lint, typecheck, and production build. Run them locally before proposing migration/security changes; do not treat a successful static review as a substitute for execution.
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
@@ -189,7 +189,7 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 
 ---
 
-### App Router URL map
+### API-key protected reference endpoint\n\n`GET /api/v1/whoami` accepts a generated key in the `Authorization: Bearer sk_...` header. The server hashes the raw credential and looks up only its SHA-256 digest through a server-only service-role client; the digest is never returned. Revoked and expired keys are rejected, and accepted use updates `last_used_at`. Credentials in query strings and cookies are not accepted. The endpoint returns only the organization ID and safe key metadata.\n\nFor new endpoints, call `authenticateApiKey(request)` before doing any work and then enforce the permissions required by that endpoint. The helper authenticates a key and supplies its organization/user identity; it does not automatically authorize access to every resource.\n\n### App Router URL map
 
 The `(dashboard)` directory is a Next.js route group and does not become part of the URL:
 
@@ -251,7 +251,7 @@ This is an application starter, not a finished multi-tenant SaaS product. The fo
 
 - Analytics and revenue metrics are placeholders until an analytics and billing reporting source is connected.
 - The billing UI currently exposes monthly Checkout options; annual price IDs are configured but an annual/monthly selector is not implemented.
-- API keys can be created, listed, and revoked, but an API authentication middleware and protected public API surface are not included.
+- API keys can be created, listed, revoked, and verified server-side with `authenticateApiKey()`. `GET /api/v1/whoami` is a protected reference endpoint. Every additional `/api/v1` route must call the helper explicitly; the proxy only exempts the reference endpoint from cookie-session authentication. Rate limiting, per-key scopes, and endpoint-specific authorization still need product-specific implementation.
 - Webhook signing-secret storage is protected from browser reads, but an outbound event dispatcher, retry queue, and webhook-management UI are not included.
 - Notification delivery and mark-as-read work; user-level notification preference persistence is not implemented.
 - Team invitations and membership listing are included; member role-change and removal controls are not included in the UI.
