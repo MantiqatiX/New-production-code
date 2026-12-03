@@ -1,7 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { slugify } from '@/lib/utils'
 import { Building2, Users } from 'lucide-react'
 
 export const metadata = { title: 'Organization settings' }
@@ -14,25 +13,38 @@ async function updateOrg(formData: FormData) {
   if (!user) redirect('/login')
 
   // Only owners/admins can update org
-  const orgId = formData.get('org_id') as string
-  const { data: membership } = await supabase
+  const orgIdValue = formData.get('org_id')
+  const orgId = typeof orgIdValue === 'string' ? orgIdValue : ''
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orgId)) {
+    throw new Error('Invalid organization')
+  }
+
+  const { data: membership, error: membershipError } = await supabase
     .from('organization_members')
     .select('role')
     .eq('org_id', orgId)
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
-  if (!membership || !['owner', 'admin'].includes(membership.role)) {
+  if (membershipError || !membership || !['owner', 'admin'].includes(membership.role)) {
     throw new Error('Insufficient permissions')
   }
 
-  const name = (formData.get('name') as string)?.trim()
-  if (!name) return
+  const nameValue = formData.get('name')
+  const name = typeof nameValue === 'string' ? nameValue.trim() : ''
+  if (!name || name.length > 120) {
+    throw new Error('Organization name must contain 1 to 120 characters')
+  }
 
-  await supabase
+  const { error: updateError } = await supabase
     .from('organizations')
     .update({ name, updated_at: new Date().toISOString() })
     .eq('id', orgId)
+
+  if (updateError) {
+    console.error('Organization update failed:', updateError)
+    throw new Error('Organization settings could not be saved')
+  }
 
   revalidatePath('/org')
 }
