@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { sanityClient } from "@/sanity/lib/client";
+import { rateLimitBucketId } from "@/lib/rate-limit-key.mjs";
 
 type HeaderReader = {
   get(name: string): string | null;
@@ -26,19 +27,6 @@ function sha256(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
-export function rateLimitBucketId(
-  scope: string,
-  subject: string,
-  windowStartMs: number,
-): string {
-  if (!/^[a-z0-9_-]{1,40}$/.test(scope)) {
-    throw new Error("Invalid rate-limit scope");
-  }
-  if (!subject || subject.length > 512 || !Number.isSafeInteger(windowStartMs)) {
-    throw new Error("Invalid rate-limit subject or window");
-  }
-  return `rate.${sha256(`${scope}:${subject}:${windowStartMs}`)}`;
-}
 
 /**
  * Stores only a hash of the subject. Sanity increment patches are atomic, so
