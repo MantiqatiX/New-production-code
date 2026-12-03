@@ -185,7 +185,7 @@ SQL
 run_first_checkout() {
   docker exec "$DB_CONTAINER" psql -U postgres -d postgres -q -A -t -v ON_ERROR_STOP=1 <<SQL
 SELECT public.claim_checkout_attempt(
-  '$checkout_org_id', 'starter', 'price_checkout_concurrency_test', '$checkout_lease_a'
+  '$checkout_org_id', 'starter', 'price_checkout_concurrency_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', '$checkout_lease_a'
 ) ->> 'status';
 SELECT pg_sleep(1);
 SELECT public.complete_checkout_attempt(
@@ -204,7 +204,7 @@ checkout_pid_a=$!
 sleep 0.2
 docker exec "$DB_CONTAINER" psql -U postgres -d postgres -q -A -t -v ON_ERROR_STOP=1 \
   -c "SELECT public.claim_checkout_attempt(
-    '$checkout_org_id', 'starter', 'price_checkout_concurrency_test', '$checkout_lease_b'
+    '$checkout_org_id', 'starter', 'price_checkout_concurrency_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', '$checkout_lease_b'
   ) ->> 'status';" >"$checkout_log_b" 2>&1
 checkout_status_b=$?
 wait "$checkout_pid_a"
@@ -225,10 +225,10 @@ fi
 retry_result="$(docker exec "$DB_CONTAINER" psql -U postgres -d postgres -q -A -t -v ON_ERROR_STOP=1 \
   -c "SELECT jsonb_build_array(
     public.claim_checkout_attempt(
-      '$checkout_org_id', 'starter', 'price_checkout_concurrency_test', gen_random_uuid()
+      '$checkout_org_id', 'starter', 'price_checkout_concurrency_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', gen_random_uuid()
     ) ->> 'status',
     public.claim_checkout_attempt(
-      '$checkout_org_id', 'starter', 'price_checkout_concurrency_test', gen_random_uuid()
+      '$checkout_org_id', 'starter', 'price_checkout_concurrency_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', gen_random_uuid()
     ) ->> 'checkout_url'
   );")"
 
