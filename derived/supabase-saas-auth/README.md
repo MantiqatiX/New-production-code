@@ -68,7 +68,7 @@ The source package lives at `derived/supabase-saas-auth/` in this repository. Yo
 ```bash
 git clone https://github.com/MantiqatiX/New-production-code.git
 cd New-production-code/derived/supabase-saas-auth
-npm install
+npm ci
 ```
 
 To create a completely independent repository, copy the contents of this folder into the root of your new repository before installing dependencies. Keep the included `LICENSE` and upstream attribution.
