@@ -127,6 +127,7 @@ jobs:
           trap cleanup EXIT
 
           docker run --detach --name "$container_name" \
+            --health-interval=2s --health-timeout=3s --health-start-period=0s --health-retries=5 \
             --publish 127.0.0.1:38125:3000 \
             "p3-node-api-starter:${GITHUB_SHA}"
 
@@ -144,7 +145,7 @@ jobs:
           test "$ready" -eq 1
 
           docker_health=""
-          for attempt in $(seq 1 15); do
+          for attempt in $(seq 1 20); do
             docker_health="$(docker inspect --format '{{.State.Health.Status}}' "$container_name")"
             [[ "$docker_health" == "healthy" ]] && break
             sleep 2
