@@ -2,12 +2,16 @@ import type { Icons } from "@/components/icons/icons";
 import type {
   BlogPostListQueryResult,
   CollectionListQueryResult,
+  ItemByIdQueryResult,
   ItemFullInfoBySlugQueryResult,
   ItemListQueryResult,
 } from "@/sanity.types";
 
 // Itme
-export type ItemInfo = ItemListQueryResult[number];
+// Private owner/billing context used only by authenticated server actions.
+export type ItemInfo = ItemByIdQueryResult;
+// Public catalog data excludes notes, billing state, order references and moderation details.
+export type ItemPublicInfo = ItemListQueryResult[number];
 // ItemFullInfo has more fields (eg. introduction and related items)
 export type ItemFullInfo = ItemFullInfoBySlugQueryResult;
 // Blog
