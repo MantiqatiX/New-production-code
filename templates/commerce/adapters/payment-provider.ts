@@ -3,14 +3,15 @@
  *
  * Implementations must validate amounts/currency against trusted order data,
  * enforce idempotency, keep credentials server-side, and normalize provider
- * responses. Never accept a browser redirect as payment confirmation.
+ * responses. Validate requests with ../validation.mjs before calling a provider.
+ * Never accept a browser redirect as payment confirmation.
  * This interface is not a live Paymob integration.
  */
 
 export type CurrencyCode = string & { readonly __currencyCode: unique symbol };
 
 export interface Money {
-  /** Integer minor units; never a floating-point major-unit amount. */
+  /** Integer minor units; runtime validation must enforce Number.isSafeInteger and a positive value. */
   amountMinor: number;
   currency: CurrencyCode;
 }
