@@ -23,6 +23,7 @@ export function NotificationsBell() {
   const panelRef = useRef<HTMLDivElement>(null)
 
   const fetchNotifications = useCallback(async () => {
+    await Promise.resolve()
     setLoading(true)
     setError(null)
     try {
@@ -48,7 +49,7 @@ export function NotificationsBell() {
 
   // Fetch on mount and periodically
   useEffect(() => {
-    fetchNotifications()
+    void fetchNotifications()
     const interval = setInterval(fetchNotifications, 60_000) // poll every minute
     return () => clearInterval(interval)
   }, [fetchNotifications])
