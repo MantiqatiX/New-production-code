@@ -17,7 +17,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "biome check --write .",
+    "lint": "biome check .",
     "lint:fix": "biome check --fix --unsafe .",
     "format": "biome format --write .",
     "typegen": "sanity schema extract && sanity typegen generate",
@@ -37,7 +37,8 @@
     "batch:remove": "tsx scripts/batch-all.ts remove",
     "batch:import": "tsx scripts/batch-all.ts import",
     "batch:update": "tsx scripts/batch-all.ts update",
-    "test:security": "node --import tsx --test tests/payment-security.test.ts"
+    "test:security": "node --import tsx --test tests/payment-security.test.ts",
+    "test": "node --test src/lib/groq/*.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^0.1.0",
