@@ -42,6 +42,12 @@ BEGIN
      'rls-functional-test-invitation-token-00000000000000000000000000000000',
      'member', v_owner, now() + interval '1 day');
 
+  INSERT INTO public.invitations (org_id, email, token, role, invited_by, expires_at)
+  VALUES
+    (v_org, 'rls-owner@example.test',
+     'rls-existing-member-invitation-token-00000000000000000000000000000000',
+     'admin', v_owner, now() + interval '1 day');
+
   INSERT INTO public.webhooks (org_id, url, secret, events)
   VALUES
     (v_org, 'https://example.test/webhook',
@@ -145,6 +151,28 @@ BEGIN
   IF NOT v_forbidden THEN
     RAISE EXCEPTION 'API key digest protection did not reject the read';
   END IF;
+
+  DECLARE
+    v_invitation_result JSONB;
+    v_invitation_pending BOOLEAN;
+  BEGIN
+    v_invitation_result := public.accept_invitation(
+      'rls-existing-member-invitation-token-00000000000000000000000000000000'
+    );
+    IF v_invitation_result ->> 'error' <> 'already_member' THEN
+      RAISE EXCEPTION 'Existing organization member should receive already_member, got %', v_invitation_result;
+    END IF;
+
+    SELECT accepted_at IS NULL
+      INTO v_invitation_pending
+      FROM public.invitations
+     WHERE email = 'rls-owner@example.test'
+       AND org_id = '30000000-0000-0000-0000-000000000001';
+
+    IF v_invitation_pending IS DISTINCT FROM TRUE THEN
+      RAISE EXCEPTION 'Duplicate acceptance consumed the pending invitation';
+    END IF;
+  END;
 
   UPDATE public.notifications
      SET read = TRUE
