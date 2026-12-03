@@ -1,0 +1,160 @@
+name: External vendor build validation
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "docs/VENDOR-BUILD-VALIDATION-REQUEST.md"
+      - ".github/workflows/vendor-build-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vendor-build-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mkdirs:
+    name: Mkdirs isolated build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out pinned source snapshots
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Create isolated working copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/vendor-validation"
+          cp -a external-vendor/mkdirs "$RUNNER_TEMP/vendor-validation/mkdirs"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+          cache: pnpm
+          cache-dependency-path: external-vendor/mkdirs/pnpm-lock.yaml
+
+      - name: Activate pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.0 --activate
+          pnpm --version
+
+      - name: Install and validate Mkdirs
+        working-directory: ${{ runner.temp }}/vendor-validation/mkdirs
+        env:
+          NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+          NEXT_PUBLIC_SANITY_DATASET: "production"
+          NEXT_PUBLIC_SANITY_PROJECT_ID: "abc12345"
+          SANITY_API_TOKEN: "ci-placeholder-not-a-secret"
+          RESEND_API_KEY: "re_ci_placeholder"
+          RESEND_EMAIL_FROM: "ci@example.invalid"
+          RESEND_EMAIL_ADMIN: "ci@example.invalid"
+          AUTH_SECRET: "ci-placeholder-auth-secret-not-for-deployment"
+          AUTH_GOOGLE_ID: "ci-placeholder"
+          AUTH_GOOGLE_SECRET: "ci-placeholder"
+          AUTH_GITHUB_ID: "ci-placeholder"
+          AUTH_GITHUB_SECRET: "ci-placeholder"
+          STRIPE_API_KEY: "sk_test_ci_placeholder"
+          STRIPE_WEBHOOK_SECRET: "whsec_ci_placeholder"
+          NEXT_PUBLIC_STRIPE_PRO_PRICE_ID: "price_ci_pro"
+          NEXT_PUBLIC_STRIPE_SPONSOR_PRICE_ID: "price_ci_sponsor"
+          DEFAULT_AI_PROVIDER: "google"
+          GOOGLE_GENERATIVE_AI_API_KEY: "ci-placeholder"
+        shell: bash
+        run: |
+          set -uo pipefail
+          pnpm install --frozen-lockfile
+          INSTALL_EXIT=$?
+          if [ "$INSTALL_EXIT" -ne 0 ]; then
+            echo "Mkdirs dependency installation failed with exit $INSTALL_EXIT"
+            exit "$INSTALL_EXIT"
+          fi
+
+          pnpm exec biome check .
+          LINT_EXIT=$?
+          pnpm build
+          BUILD_EXIT=$?
+
+          {
+            echo "### Mkdirs isolated validation"
+            echo "- Frozen dependency install: $([ "$INSTALL_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
+            echo "- Read-only Biome check: $([ "$LINT_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
+            echo "- Next.js production build: $([ "$BUILD_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
+            echo "- Source snapshot: unchanged; checks ran in RUNNER_TEMP copy"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$LINT_EXIT" -ne 0 ] || [ "$BUILD_EXIT" -ne 0 ]; then
+            exit 1
+          fi
+
+  supabase-saas-auth:
+    name: Supabase SaaS Auth isolated build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out pinned source snapshots
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Create isolated working copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/vendor-validation"
+          cp -a external-vendor/supabase-saas-auth "$RUNNER_TEMP/vendor-validation/supabase-saas-auth"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install and validate Supabase SaaS Auth
+        working-directory: ${{ runner.temp }}/vendor-validation/supabase-saas-auth
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "ci-placeholder-anon-key"
+          SUPABASE_SERVICE_ROLE_KEY: "ci-placeholder-service-role-key"
+          STRIPE_SECRET_KEY: "sk_test_ci_placeholder"
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_ci_placeholder"
+          STRIPE_WEBHOOK_SECRET: "whsec_ci_placeholder"
+          STRIPE_PRICE_STARTER_MONTHLY: "price_ci_starter_monthly"
+          STRIPE_PRICE_STARTER_ANNUAL: "price_ci_starter_annual"
+          STRIPE_PRICE_PRO_MONTHLY: "price_ci_pro_monthly"
+          STRIPE_PRICE_PRO_ANNUAL: "price_ci_pro_annual"
+          RESEND_API_KEY: "re_ci_placeholder"
+          EMAIL_FROM: "ci@example.invalid"
+          NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+        shell: bash
+        run: |
+          set -uo pipefail
+          npm install --no-audit --no-fund --package-lock=false
+          INSTALL_EXIT=$?
+          if [ "$INSTALL_EXIT" -ne 0 ]; then
+            echo "Supabase SaaS Auth dependency installation failed with exit $INSTALL_EXIT"
+            exit "$INSTALL_EXIT"
+          fi
+
+          npm run typecheck
+          TYPECHECK_EXIT=$?
+          npm run build
+          BUILD_EXIT=$?
+
+          {
+            echo "### Supabase SaaS Auth isolated validation"
+            echo "- Dependency install (no committed lockfile): $([ "$INSTALL_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
+            echo "- TypeScript typecheck: $([ "$TYPECHECK_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
+            echo "- Next.js production build: $([ "$BUILD_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
+            echo "- Source snapshot: unchanged; checks ran in RUNNER_TEMP copy"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$TYPECHECK_EXIT" -ne 0 ] || [ "$BUILD_EXIT" -ne 0 ]; then
+            exit 1
+          fi
