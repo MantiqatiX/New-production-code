@@ -3,10 +3,11 @@ import { redirect } from 'next/navigation'
 import { AcceptInviteButton } from './accept-button'
 
 interface Props {
-  params: { token: string }
+  params: Promise<{ token: string }>
 }
 
 export default async function InvitePage({ params }: Props) {
+  const { token } = await params
   const supabase = await createClient()
   const adminClient = createAdminClient()
 
@@ -14,7 +15,7 @@ export default async function InvitePage({ params }: Props) {
   const { data: invitation } = await adminClient
     .from('invitations')
     .select('id, email, role, org_id, accepted_at, expires_at, organizations(name)')
-    .eq('token', params.token)
+    .eq('token', token)
     .single()
 
   if (!invitation) {
