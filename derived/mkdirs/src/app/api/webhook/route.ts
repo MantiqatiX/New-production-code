@@ -19,7 +19,6 @@ import type Stripe from "stripe";
 
 type PaymentItem = ItemInfo & {
   _rev: string;
-  order?: { _ref?: string } | null;
 };
 
 function getId(value: string | { id: string } | null | undefined): string | null {
@@ -33,11 +32,12 @@ function getOrderId(sessionId: string): string {
 }
 
 async function updateNotificationStatus(orderId: string, status: "sent" | "failed") {
-  const { error } = await sanityClient
-    .patch(orderId)
-    .set({ notificationStatus: status })
-    .commit();
-  if (error) {
+  try {
+    await sanityClient
+      .patch(orderId)
+      .set({ notificationStatus: status })
+      .commit();
+  } catch (error) {
     console.error("Unable to update order notification status:", error);
   }
 }
@@ -179,7 +179,12 @@ export async function POST(request: Request) {
       // and alert the operator that a separate completed payment needs review.
       if (customerId) {
         try {
-          await sendMessageToDiscord(session.id, customerId, user.name, amount);
+          await sendMessageToDiscord(
+            session.id,
+            customerId,
+            user.name ?? user.email ?? "Customer",
+            amount,
+          );
         } catch (error) {
           console.error("Unable to send duplicate-payment alert:", error);
         }
@@ -214,7 +219,7 @@ export async function POST(request: Request) {
     if (user.email && item.slug?.current) {
       notifications.push(
         sendPaymentSuccessEmail(
-          user.name,
+          user.name ?? user.email ?? "Customer",
           user.email,
           getItemLinkInWebsite(item.slug.current),
         ),
@@ -222,7 +227,12 @@ export async function POST(request: Request) {
     }
     if (customerId) {
       notifications.push(
-        sendMessageToDiscord(session.id, customerId, user.name, amount),
+        sendMessageToDiscord(
+          session.id,
+          customerId,
+          user.name ?? user.email ?? "Customer",
+          amount,
+        ),
       );
     }
 
