@@ -93,7 +93,14 @@ Priority: **P1 / reuse**
 | P1.3 Mercur isolated validation | Not started in this phase | Upstream CI evidence only; destination runtime validation pending |
 | P1.4 Generic capability packs | Not started in this phase | Existing guides are not complete runnable modules |
 
-## Latest P1.1 implementation update (2026-12-03)\n\n- Removed the redundant second `005` migration; the existing `005_security_consistency.sql` already owns the notification contract and API-key guard implementation.\n- Added `007_invitation_existing_member_guard.sql` as a distinct follow-up migration. It checks the canonical `auth.users` email, serializes acceptance, preserves pending invitations when membership already exists, prevents token reuse from recreating a removed member, and keeps the invited role allowlist narrow.\n- Expanded `007_tenant_runtime.sql` to exercise existing-member behavior, retry idempotency, expiration, API-key mutation denial, one-way revocation, and trusted service-role usage updates.\n- This implementation remains unverified until the latest branch CI run completes; the earlier green run covered the previous commit.\n\n## Explicit exclusions
+## Latest P1.1 implementation update (2026-12-03)
+
+- Removed the redundant second `005` migration; the existing `005_security_consistency.sql` already owns the notification contract and API-key guard implementation.
+- Added `007_invitation_existing_member_guard.sql` as a distinct follow-up migration. It checks the canonical `auth.users` email, serializes acceptance, preserves pending invitations when membership already exists, prevents token reuse from recreating a removed member, and keeps the invited role allowlist narrow.
+- Expanded `007_tenant_runtime.sql` to exercise existing-member behavior, retry idempotency, expiration, API-key mutation denial, one-way revocation, and trusted service-role usage updates.
+- This implementation remains unverified until the latest branch CI run completes; the earlier green run covered the previous commit.
+
+## Explicit exclusions
 
 - Do not merge this repository or its runtime modules into MantiqatiX.
 - Do not modify `external-vendor/` source snapshots.
