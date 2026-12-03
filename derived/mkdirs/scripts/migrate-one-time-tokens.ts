@@ -42,6 +42,7 @@ const documents = await client.fetch<LegacyTokenDocument[]>(
 );
 
 let migrated = 0;
+let wouldMigrate = 0;
 let alreadyHasHash = 0;
 
 for (const document of documents) {
@@ -62,6 +63,7 @@ for (const document of documents) {
 
   if (!apply) {
     // Never print or export the old token or the new hash.
+    wouldMigrate += 1;
     console.log(
       `DRY RUN: would remove legacy plaintext token from ${document._type} ${document._id}`,
     );
@@ -83,9 +85,10 @@ console.log(
     mode: apply ? "apply" : "dry-run",
     scanned: documents.length,
     migrated,
+    wouldMigrate,
     alreadyHasHash,
     remainingEstimate: Math.max(0, totalLegacy - migrated),
-    truncatedByLimit: totalLegacy > documents.length + migrated,
+    truncatedByLimit: totalLegacy > documents.length,
   }),
 );
 
