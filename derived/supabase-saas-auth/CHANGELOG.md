@@ -15,7 +15,7 @@ Format: [version] — date — description
 - Restricted authenticated writes to sensitive invitation, API-key, and profile columns.
 - Restricted notification mutations to read acknowledgements; notification content remains system-generated.
 - Moved invitation token retrieval to server-side email delivery only.
-- Hardened Stripe signature verification, subscription-to-tenant association, and organization plan synchronization.
+- Hardened Stripe signature verification, subscription-to-tenant association, organization plan synchronization, and failed-payment status refresh.
 - Hardened API-key creation/revocation and one-time key responses.
 - Added explicit middleware handling for signed webhooks, invitation pages, password recovery, and unauthenticated API requests.
 - Corrected App Router links and preserved invitation return paths through login and OAuth.
