@@ -15,6 +15,16 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
+  function getSafeRedirectPath() {
+    const requested = new URLSearchParams(window.location.search).get('redirectTo')
+    return requested &&
+      requested.startsWith('/') &&
+      !requested.startsWith('//') &&
+      !requested.includes('\\')
+      ? requested
+      : '/dashboard'
+  }
+
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
@@ -25,7 +35,7 @@ export default function SignupPage() {
       password,
       options: {
         data: { full_name: fullName },
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(getSafeRedirectPath()),
       },
     })
 
@@ -43,7 +53,7 @@ export default function SignupPage() {
     setLoading(true)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(getSafeRedirectPath()) },
     })
     if (error) setError(error.message)
     setLoading(false)
