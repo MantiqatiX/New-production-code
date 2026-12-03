@@ -64,3 +64,15 @@ Run only against a disposable Supabase project or local Supabase stack first.
 - No Supabase integration/RLS test has been run.
 - No production environment or credentials were accessed.
 - Do not mark P2 complete until the disposable-database cases above pass and the CI run is green.
+
+
+## Automated regression harness added
+
+The PR now includes:
+
+- `supabase/tests/005_p2_integrity_hardening.test.sql` — database assertions for successful invitation acceptance, replay protection, unverified and mismatched email rejection, expiry rejection, organization-scoped notification persistence, anonymous helper behavior, API-key immutability/one-way revocation, and supported/unsupported subscription statuses.
+- `.github/workflows/p2-supabase-validation.yml` — starts an ephemeral PostgreSQL 16 service, creates a minimal Supabase Auth compatibility schema, applies migrations 001, 003 and 005, then runs the P2 regression SQL.
+
+**Harness limitation:** This is an isolated PostgreSQL compatibility test for the P2 migration contract. It is not a full Supabase CLI stack, does not validate Auth server behavior, PostgREST JWT verification, Storage, realtime, Edge Functions, or live project policies. A real disposable Supabase integration/RLS run remains required before production approval.
+
+The workflow was observed queued after the PR update; its result has not yet been confirmed. Do not treat the presence of the workflow or SQL assertions as a passing test result.
