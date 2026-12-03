@@ -16,6 +16,7 @@ function validInput() {
     expected,
     session: {
       id: "cs_test_123",
+      client_reference_id: "item-1",
       mode: "payment",
       status: "complete",
       payment_status: "paid",
