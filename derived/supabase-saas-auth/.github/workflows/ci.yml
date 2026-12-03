@@ -58,6 +58,9 @@ jobs:
       - name: Install application dependencies
         run: pnpm install --no-frozen-lockfile --strict-peer-dependencies=false
 
+      - name: Billing tenant-binding regression tests
+        run: pnpm test
+
       - name: TypeScript validation
         run: pnpm typecheck
 
