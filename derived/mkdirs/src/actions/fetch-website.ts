@@ -1,6 +1,9 @@
 "use server";
 
 import { slugify } from "@/lib/utils";
+import { currentUser } from "@/lib/auth";
+import { SUPPORT_AI_SUBMIT } from "@/lib/constants";
+import { detectSupportedImageType, fetchPublicUrl, normalizePublicHttpsUrl } from "@/lib/fetch-public-url.mjs";
 import type { Category, Tag } from "@/sanity.types";
 import { sanityClient } from "@/sanity/lib/client";
 import { deepseek } from "@ai-sdk/deepseek";
@@ -51,6 +54,14 @@ export type ServerActionResponse = {
  */
 export async function fetchWebsite(url: string): Promise<ServerActionResponse> {
   try {
+    const user = await currentUser();
+    if (!user?.id) {
+      return { status: "error", message: "Please sign in to use AI submission" };
+    }
+    if (!SUPPORT_AI_SUBMIT) {
+      return { status: "error", message: "AI submission is disabled" };
+    }
+    const safeUrl = normalizePublicHttpsUrl(url).toString();
     if (!process.env.DEFAULT_AI_PROVIDER) {
       return {
         status: "error",
@@ -58,7 +69,7 @@ export async function fetchWebsite(url: string): Promise<ServerActionResponse> {
       };
     }
 
-    const data = await fetchWebsiteInfo(url);
+    const data = await fetchWebsiteInfo(safeUrl);
     if (data === null) {
       return {
         status: "error",
@@ -105,32 +116,46 @@ export const fetchWebsiteInfo = async (url: string) => {
   console.log("fetchWebsiteInfo, url:", url, "websiteInfo:", websiteInfo);
 
   if (websiteInfo.image && websiteInfo.icon) {
-    // Fetch icon and image
-    const [iconResponse, imageResponse] = await Promise.all([
-      fetch(websiteInfo.icon),
-      fetch(websiteInfo.image),
-    ]);
-
-    console.log("fetchWebsiteInfo, start fetching icon and image");
-    const [iconArrayBuffer, imageArrayBuffer] = await Promise.all([
-      iconResponse.arrayBuffer(),
-      imageResponse.arrayBuffer(),
-    ]);
-
-    // Convert ArrayBuffer to Buffer for Sanity upload
-    const [iconBuffer, imageBuffer] = [
-      Buffer.from(iconArrayBuffer),
-      Buffer.from(imageArrayBuffer),
+    // All AI-selected asset URLs pass through the same public HTTPS fetch gate.
+    // Each response is size-limited, MIME-allowlisted and checked against its
+    // actual byte signature before it reaches the privileged Sanity token.
+    const imageTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/avif",
     ];
-
-    console.log("fetchWebsiteInfo, start uploading icon and image to sanity");
-    // Upload icon and image to sanity
-    const [iconAsset, imageAsset] = await Promise.all([
-      sanityClient.assets.upload("image", iconBuffer, {
-        filename: `${slugify(websiteInfo.name)}_logo.png`,
+    const [iconResponse, imageResponse] = await Promise.all([
+      fetchPublicUrl(websiteInfo.icon, {
+        maxBytes: 5 * 1024 * 1024,
+        allowedContentTypes: imageTypes,
       }),
-      sanityClient.assets.upload("image", imageBuffer, {
-        filename: `${slugify(websiteInfo.name)}_image.png`,
+      fetchPublicUrl(websiteInfo.image, {
+        maxBytes: 5 * 1024 * 1024,
+        allowedContentTypes: imageTypes,
+      }),
+    ]);
+
+    const iconType = detectSupportedImageType(iconResponse.body);
+    const imageType = detectSupportedImageType(imageResponse.body);
+    if (
+      !iconType ||
+      !imageType ||
+      iconType !== iconResponse.contentType ||
+      imageType !== imageResponse.contentType
+    ) {
+      throw new Error("Remote image data did not match a supported image format");
+    }
+
+    console.log("fetchWebsiteInfo, start uploading validated images to Sanity");
+    const [iconAsset, imageAsset] = await Promise.all([
+      sanityClient.assets.upload("image", iconResponse.body, {
+        filename: `${slugify(websiteInfo.name)}_logo`,
+        contentType: iconType,
+      }),
+      sanityClient.assets.upload("image", imageResponse.body, {
+        filename: `${slugify(websiteInfo.name)}_image`,
+        contentType: imageType,
       }),
     ]);
 
@@ -160,12 +185,15 @@ export const fetchWebsiteInfoWithAI = async (url: string) => {
     const availableCategories = categories.map((cat) => cat.name);
     const availableTags = tags.map((tag) => tag.name);
 
-    const response = await fetch(url);
-    // TODO: we need to convert htmlContent to simple content for AI to analyze (save time and cost)
-    // TODO: if the content is too long, error will be thrown, so sometimes AI submit will fail
-    // Google Gemini model support more tokens than DeepSeek model, so we prefer Google Gemini model
-    // Thanks to Justin3go for the original implementation.
-    const htmlContent = (await response.text())
+    const safeUrl = normalizePublicHttpsUrl(url).toString();
+    const response = await fetchPublicUrl(safeUrl, {
+      maxBytes: 2 * 1024 * 1024,
+      allowedContentTypes: ["text/html", "application/xhtml+xml"],
+    });
+    // The public HTTPS fetch helper enforces redirects, DNS address checks,
+    // request timeout, MIME allowlist and a hard response-size limit.
+    const htmlContent = response.body
+      .toString("utf8")
       .replace(/class="[^"]*"/g, "")
       .replace(/<svg[^>]*>.*?<\/svg>/g, "")
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
