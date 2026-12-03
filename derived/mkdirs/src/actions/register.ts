@@ -49,7 +49,7 @@ export async function register(
         message: "If verification is required, instructions will be sent to that address",
       };
     }
-  } catch (rateLimitError) {
+  } catch {
     console.error("Registration rate-limit service unavailable");
     return { status: "error", message: "Registration is temporarily unavailable" };
   }
