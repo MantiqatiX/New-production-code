@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unable to load billing customer' }, { status: 500 })
   }
 
-  const subscription = subscriptions?.[0] ?? null
+  const subscription = subscriptions?.find((item) => item.stripe_customer_id) ?? null
   const hasManageableSubscription = subscriptions?.some((item) =>
     ['trialing', 'active', 'past_due', 'incomplete'].includes(item.status)
   ) ?? false
