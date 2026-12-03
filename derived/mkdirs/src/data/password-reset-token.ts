@@ -26,8 +26,11 @@ export const getPasswordResetTokenByEmail = async (email: string) => {
 export const getPasswordResetTokenByToken = async (token: string) => {
   try {
     const passResetToken = await sanityFetch<PasswordResetToken>({
-      query: '*[_type == "passwordResetToken" && tokenHash == $tokenHash][0]',
-      params: { tokenHash: hashOneTimeToken(token) },
+      query: '*[_type == "passwordResetToken" && tokenHash == $tokenHash && !defined(consumedAt) && expires > $now][0]',
+      params: {
+        tokenHash: hashOneTimeToken(token),
+        now: new Date().toISOString(),
+      },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
