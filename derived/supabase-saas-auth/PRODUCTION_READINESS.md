@@ -1,0 +1,124 @@
+# Supabase SaaS Auth — Hierarchical Production Readiness
+
+This file tracks the standalone package at `derived/supabase-saas-auth/`.
+It is intentionally independent of MantiqatiX and is not a production certification.
+
+## Level 0 — Independent package
+
+- [x] Package is isolated under `derived/supabase-saas-auth/`.
+- [x] No application-level merge into MantiqatiX.
+- [x] Upstream/vendor source snapshots are not modified by the hardening work.
+- [ ] Verify extraction into a clean, separate repository.
+- [ ] Verify a clean install from a committed lockfile.
+
+## Level 1 — Core domains
+
+### 1. Database and tenant security
+
+#### 1.1 Schema and migrations
+- [x] Initial schema and migrations 003–019 statically reviewed.
+- [x] Migration 020 removes direct EXECUTE grants from trigger-only functions.
+- [x] Migration 021 prevents duplicate invitation acceptance from consuming a pending invite.
+- [x] Migration 022 serializes owner demotion/deletion checks through an organization-row write.
+- [ ] Apply the complete migration chain to a disposable Supabase database.
+- [ ] Validate legacy invitation role constraints after reviewing existing rows.
+- [ ] Verify organization deletion cascades with the owner guard enabled.
+
+#### 1.2 RLS and database privileges
+- [x] RLS enabled on the core tenant tables in the migration design.
+- [x] Column-level protections reviewed for profiles, invitations, API keys, notifications, organizations, and webhooks.
+- [x] SQL privilege regression script extended.
+- [ ] Execute `supabase/checks/security_privilege_checks.sql` against the disposable database.
+- [ ] Run tenant-isolation pgTAP tests.
+- [ ] Run two-session owner-removal tests under READ COMMITTED and REPEATABLE READ.
+
+#### 1.3 Database test coverage
+- [x] Added `supabase/tests/rls_invitation_notifications.test.sql`.
+- [ ] Run `supabase test db` locally.
+- [ ] Add explicit concurrent owner-removal test harness.
+- [ ] Add tests for invitation expiry, email mismatch, token reuse, and parallel acceptance.
+
+### 2. Authentication and identity
+
+#### 2.1 Sign-in and session lifecycle
+- [ ] Audit signup, email confirmation, password reset, OAuth callback, logout, and session refresh end-to-end.
+- [ ] Verify redirect allowlists and production callback URLs.
+- [ ] Test account deletion and session revocation policy.
+
+#### 2.2 Profiles and onboarding
+- [x] Profile write privileges narrowed to display name and avatar.
+- [x] Onboarding completion is server-controlled after membership creation.
+- [ ] Test signup profile trigger, missing-profile recovery, and onboarding rollback behavior.
+
+#### 2.3 Team invitations
+- [x] Server-side token retrieval only.
+- [x] Invitation role allowlist and narrow write grants.
+- [x] Duplicate membership acceptance guard.
+- [ ] Execute the invitation pgTAP tests.
+- [ ] Test email delivery retries and concurrent reissue behavior.
+
+### 3. Billing and subscriptions
+
+Detailed findings and test matrix: [BILLING_AUDIT.md](BILLING_AUDIT.md).
+
+#### 3.1 Checkout and billing portal
+- [x] Owner/admin authorization reviewed.
+- [x] Price IDs are allowlisted from server environment.
+- [x] Existing manageable subscriptions are directed to the portal.
+- [ ] Add a database-backed checkout reservation or equivalent concurrency control.
+- [ ] Test repeated and concurrent checkout creation.
+- [ ] Test monthly/annual plan selection and customer reuse.
+
+#### 3.2 Stripe webhooks
+- [x] Signature verification reviewed.
+- [x] Subscription/customer tenant association checks reviewed.
+- [x] Subscription updates retrieve current Stripe state before persistence.
+- [ ] Add explicit webhook event processing/idempotency records and retry semantics.
+- [ ] Test duplicate, delayed, and out-of-order events in Stripe test mode.
+- [ ] Verify plan downgrade/grace-period policy for past-due subscriptions.
+
+### 4. API and application security
+
+#### 4.1 API routes
+- [x] Invitation, profile, notifications, API-key, checkout, portal, auth-trigger, and Stripe webhook routes inspected statically.
+- [ ] Complete route-by-route authorization and malformed-input tests.
+- [ ] Add rate limits to sensitive public endpoints.
+- [ ] Verify consistent no-store/cache headers for sensitive responses.
+
+#### 4.2 API keys and outbound webhooks
+- [x] API keys are hashed and revealed once; revocation-only mutation guard reviewed.
+- [x] Browser access to webhook signing secrets is restricted.
+- [ ] Verify API-key authentication middleware before advertising API keys as usable credentials.
+- [ ] Implement outbound webhook delivery, retries, signing, and management UI before claiming webhook delivery is complete.
+
+### 5. Build, CI, and release engineering
+
+- [x] Parent-repository workflow exists for the nested package.
+- [ ] Confirm latest PR head has completed lint, typecheck, and production build.
+- [ ] Replace `npm install` with reproducible `npm ci` after committing a verified lockfile.
+- [ ] Add database integration tests to a disposable CI service.
+- [ ] Verify deployment configuration in a clean independent repository.
+- [ ] Run dependency, secret, and CodeQL checks and resolve findings.
+
+## Level 2 — Release gates
+
+| Gate | Current state | Evidence required to pass |
+|---|---|---|
+| Schema/migrations | Review in progress | All migrations apply cleanly to a fresh disposable DB |
+| RLS/privileges | Review in progress | Privilege script and pgTAP suite pass |
+| Owner concurrency | Pending | Two-session tests pass at both isolation levels |
+| Authentication | Pending | End-to-end auth lifecycle tests pass |
+| Invitations | Review in progress | Invite lifecycle and duplicate acceptance tests pass |
+| Billing | Review in progress | Stripe test-mode scenarios pass |
+| API security | Review in progress | Route-level authorization and abuse tests pass |
+| CI/build | Pending | Latest commit has green required checks |
+| Independent reuse | Pending | Clean extraction, install, configuration, and startup pass |
+| Production certification | **Blocked** | Every required gate above passes |
+
+## Current change stack
+
+- PR #4: baseline Supabase SaaS Auth hardening.
+- PR #5: trigger-only function execution guards.
+- PR #14: invitation consistency, owner-removal serialization, and initial pgTAP coverage.
+
+All three are draft/unmerged work. The changes have not been applied to a live Supabase project.
