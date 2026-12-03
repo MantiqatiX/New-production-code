@@ -318,6 +318,12 @@ npm run db:types:remote   # remote project
 
 ---
 
+## Internal database schema
+
+The `private` schema contains internal RLS helper functions and must remain excluded from `[api].schemas` in `supabase/config.toml`. The committed configuration exposes only `public` and `graphql_public`. Do not add `private` to the PostgREST/Data API exposed schemas.
+
+See `PRODUCTION_READINESS.md` for the hierarchical release gates and evidence still required before production certification.
+
 ## Customization
 
 See [CUSTOMIZATION.md](CUSTOMIZATION.md) for the 12 most common modifications (add a new page, remove Stripe, swap Resend for another provider, etc.).
