@@ -1,17 +1,18 @@
 import { SHOW_QUERY_LOGS } from "@/lib/constants";
 import { hashOneTimeToken } from "@/lib/token-security";
+import { normalizeAccountEmail } from "@/lib/identity-security";
 import type { VerificationToken } from "@/sanity.types";
 import { sanityFetch } from "@/sanity/lib/fetch";
 
 export const getVerificationTokenByEmail = async (email: string) => {
   try {
     const verToken = await sanityFetch<VerificationToken>({
-      query: '*[_type == "verificationToken" && identifier == $email][0]',
-      params: { email },
+      query: '*[_type == "verificationToken" && lower(identifier) == $email][0]',
+      params: { email: normalizeAccountEmail(email) },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
-      console.log("getVerificationTokenByEmail, verToken:", verToken);
+      console.log("getVerificationTokenByEmail, found:", Boolean(verToken));
     }
     return verToken;
   } catch (error) {
@@ -31,7 +32,7 @@ export const getVerificationTokenByToken = async (token: string) => {
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
-      console.log("getVerificationTokenByToken, verToken:", verToken);
+      console.log("getVerificationTokenByToken, found:", Boolean(verToken));
     }
     return verToken;
   } catch (error) {
@@ -55,10 +56,7 @@ export const getVerificationTokenByIdentifierAndToken = async (
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
-      console.log(
-        "getVerificationTokenByIdentifierAndToken, verToken:",
-        verToken,
-      );
+      console.log("getVerificationTokenByIdentifierAndToken, found:", Boolean(verToken));
     }
     return verToken;
   } catch (error) {
