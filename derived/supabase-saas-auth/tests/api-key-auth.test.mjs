@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hashApiKey, isApiKeyRecordActive, parseApiKeyAuthorization, parseApiKeyRateLimitResult } from '../lib/api-keys/core.ts'
+import { hashApiKey, isApiKeyRecordActive, parseApiKeyAuthorization, parseApiKeyRateLimitResult, hasApiKeyScope } from '../lib/api-keys/core.ts'
 
 const apiKey = `sk_${'a'.repeat(64)}`
 
@@ -95,5 +95,20 @@ test('rejects malformed or contradictory rate-limit results', () => {
     { allowed: false, limit: 120, remaining: -1, retry_after_seconds: 2 },
   ]) {
     assert.equal(parseApiKeyRateLimitResult(value), null)
+  }
+})
+
+
+test('allows only explicitly granted API key scopes', () => {
+  const scopes = ['identity:read', 'billing:read']
+  assert.equal(hasApiKeyScope(scopes, 'identity:read'), true)
+  assert.equal(hasApiKeyScope(scopes, 'billing:read'), true)
+  assert.equal(hasApiKeyScope(scopes, 'team:read'), false)
+  assert.equal(hasApiKeyScope(scopes, 'api_keys:manage'), false)
+})
+
+test('fails closed for missing, empty, or unknown API key scope metadata', () => {
+  for (const scopes of [null, undefined, [], 'identity:read', ['identity:read', 'unknown:admin'], [1]]) {
+    assert.equal(hasApiKeyScope(scopes, 'identity:read'), false)
   }
 })
