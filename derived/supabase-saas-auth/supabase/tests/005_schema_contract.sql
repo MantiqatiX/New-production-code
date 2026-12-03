@@ -46,7 +46,7 @@ BEGIN
     RAISE EXCEPTION 'accept_invitation must be SECURITY DEFINER';
   END IF;
 
-  IF NOT coalesce(_function_config @> ARRAY['search_path=public'], false) THEN
+  IF NOT coalesce(_function_config @> ARRAY['search_path=""'], false) THEN
     RAISE EXCEPTION 'accept_invitation must pin search_path';
   END IF;
 
