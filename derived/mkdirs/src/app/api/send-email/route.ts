@@ -1,74 +1,76 @@
-import { getItemInfoById } from '@/data/item';
-import { sendApprovalEmail, sendRejectionEmail } from '@/lib/mail';
-import { PricePlans } from '@/lib/submission';
-import { getDashboardLink, getItemLinkInWebsite } from '@/lib/utils';
-import { headers } from 'next/headers';
-import { NextResponse } from 'next/server';
-
-function isValidOrigin(requestHeaders: Headers): boolean {
-  const origin = requestHeaders.get('origin');
-  const referer = requestHeaders.get('referer');
-  console.log('isValidOrigin, origin', origin);
-  console.log('isValidOrigin, referer', referer);
-
-  const allowedDomains = [
-    process.env.NEXT_PUBLIC_APP_URL,
-    'http://localhost:3000'
-  ].filter(Boolean);
-
-  return allowedDomains.some(domain => 
-    origin?.includes(domain as string) ||
-    referer?.includes(domain as string)
-  );
-}
+import { getItemInfoById } from "@/data/item";
+import { currentRole } from "@/lib/auth";
+import { sendApprovalEmail, sendRejectionEmail } from "@/lib/mail";
+import { PricePlans } from "@/lib/submission";
+import { getDashboardLink, getItemLinkInWebsite } from "@/lib/utils";
+import { UserRole } from "@/types/user-role";
+import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
+  // Origin checks alone are forgeable outside browsers. Require an authenticated
+  // administrator before using the privileged Resend account.
+  const role = await currentRole();
+  if (role !== UserRole.ADMIN) {
+    return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+  }
+
+  let body: unknown;
   try {
-    // check if the request is from a valid origin
-    const headersList = headers();
-    if (!isValidOrigin(headersList)) {
-      return NextResponse.json(
-        { message: 'Unauthorized request origin' },
-        { status: 403 }
-      );
-    }
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ message: "Invalid JSON" }, { status: 400 });
+  }
 
-    const { itemId } = await request.json();
+  const itemId =
+    body && typeof body === "object" && "itemId" in body
+      ? (body as { itemId?: unknown }).itemId
+      : null;
+  if (typeof itemId !== "string" || itemId.length < 1 || itemId.length > 128) {
+    return NextResponse.json({ message: "Invalid item ID" }, { status: 400 });
+  }
+
+  try {
     const item = await getItemInfoById(itemId);
-    if (!item || !item.submitter) {
+    if (!item || !item.submitter?.email) {
       return NextResponse.json(
-        { message: 'Item not found' },
-        { status: 404 }
+        { message: "Item or submitter email not found" },
+        { status: 404 },
       );
     }
 
-    console.log(`SendEmail, itemName: ${item.name}, 
-        userName: ${item.submitter.name}, 
-        userEmail: ${item.submitter.email}`);
-
-    // only send email for items in free plan and is approved or rejected
-    if (item.pricePlan === PricePlans.FREE) {
-      if (item.freePlanStatus === "approved") {
-        const itemLink = getItemLinkInWebsite(item.slug.current);
-        await sendApprovalEmail(item.submitter.name, item.submitter.email, itemLink);
-      } else if (item.freePlanStatus === "rejected") {
-        const dashboardLink = getDashboardLink();
-        await sendRejectionEmail(item.submitter.name, item.submitter.email, dashboardLink);
-      } else {
-        console.warn(`SendEmail, item ${item.name} is not approved or rejected`);
-        return NextResponse.json({ message: 'No email sent' }, { status: 200 });
-      }
-    } else {
-      console.warn(`SendEmail, item ${item.name} is not free plan`);
-      return NextResponse.json({ message: 'No email sent' }, { status: 200 });
+    const recipientName = item.submitter.name ?? item.submitter.email;
+    if (item.pricePlan !== PricePlans.FREE) {
+      return NextResponse.json(
+        { message: "No email sent for paid plans" },
+        { status: 200 },
+      );
     }
 
-    return NextResponse.json({ message: 'Email sent successfully' }, { status: 200 });
+    if (item.freePlanStatus === "approved") {
+      if (!item.slug?.current) {
+        return NextResponse.json({ message: "Item has no public slug" }, { status: 409 });
+      }
+      await sendApprovalEmail(
+        recipientName,
+        item.submitter.email,
+        getItemLinkInWebsite(item.slug.current),
+      );
+    } else if (item.freePlanStatus === "rejected") {
+      await sendRejectionEmail(
+        recipientName,
+        item.submitter.email,
+        getDashboardLink(),
+      );
+    } else {
+      return NextResponse.json(
+        { message: "Item is not approved or rejected" },
+        { status: 409 },
+      );
+    }
+
+    return NextResponse.json({ message: "Email sent successfully" }, { status: 200 });
   } catch (error) {
-    console.error('Error sending email:', error);
-    return NextResponse.json(
-      { message: 'Failed to send email' },
-      { status: 500 }
-    );
+    console.error("Admin email action failed:", error);
+    return NextResponse.json({ message: "Failed to send email" }, { status: 500 });
   }
 }
