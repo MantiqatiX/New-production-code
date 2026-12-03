@@ -114,6 +114,7 @@ jobs:
           src/lib/payment-security.ts
           src/lib/workflow-security.mjs
           src/lib/token-security.ts
+          src/lib/identity-security.ts
           src/lib/discord.ts
           src/lib/mail.ts
           src/lib/submission.ts
