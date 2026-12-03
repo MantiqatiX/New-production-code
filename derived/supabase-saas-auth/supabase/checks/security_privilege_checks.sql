@@ -28,6 +28,31 @@ BEGIN
     END IF;
   END LOOP;
 
+  IF to_regprocedure('private.user_org_ids()') IS NULL
+     OR to_regprocedure('private.user_org_role(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'Private tenant RLS helper functions are missing';
+  END IF;
+
+  IF NOT has_schema_privilege('authenticated', 'private', 'USAGE')
+     OR NOT has_function_privilege('authenticated', 'private.user_org_ids()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.user_org_role(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated role cannot execute the private tenant RLS helpers';
+  END IF;
+
+  IF has_schema_privilege('authenticated', 'private', 'CREATE')
+     OR has_schema_privilege('anon', 'private', 'CREATE') THEN
+    RAISE EXCEPTION 'browser-facing roles can create objects in the private helper schema';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM pg_policy p
+     WHERE pg_get_expr(p.polqual, p.polrelid) LIKE '%auth.user_org_%'
+        OR pg_get_expr(p.polwithcheck, p.polrelid) LIKE '%auth.user_org_%'
+  ) THEN
+    RAISE EXCEPTION 'An RLS policy still references a helper function in the protected auth schema';
+  END IF;
+
   IF has_column_privilege('authenticated', 'public.invitations', 'token', 'SELECT') THEN
     RAISE EXCEPTION 'authenticated role can read public.invitations.token';
   END IF;
