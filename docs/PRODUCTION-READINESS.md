@@ -17,6 +17,12 @@ Use this gate for each project separately. A repository template is not evidence
 | Backup and restore | Successful restore drill with recorded evidence | Operations | Not assessed |
 | Legal and policy | Applicable privacy, consumer, accessibility and sector obligations reviewed | Project owner | Not assessed |
 
+## P4 operations evidence
+
+Use the [P4 operations and recovery standard](P4-OPERATIONS-AND-RECOVERY.md), [restore drill evidence record](P4-RESTORE-DRILL-RECORD.md) and [rollback runbook](P4-ROLLBACK-RUNBOOK.md).
+
+The Deployment, Observability, and Backup and restore gates remain **Not assessed** until the target project's isolated preview, secret separation, tested alert delivery, log redaction review, successful restore drill, measured RPO/RTO and rollback rehearsal are evidenced against the exact release candidate. A repository template or successful CI run is not operational certification.
+
 ## Decision
 
 Do not mark a gate as passed because a configuration file exists. Record the date, reviewer, evidence link and any accepted risk for each completed item.
