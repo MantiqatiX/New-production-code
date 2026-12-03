@@ -8,6 +8,14 @@ const contractPath = resolve(repositoryRoot, "ops/p4/operations-contract.json");
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const nonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
 const validStatus = (value) => ["NOT_CONFIGURED", "CONFIGURED_PENDING_VERIFICATION", "VERIFIED"].includes(value);
+const validUtcTimestamp = (value) => {
+  if (typeof value !== "string") return false;
+  const match = /^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d{1,3}))?Z$/.exec(value);
+  if (!match) return false;
+  const canonical = `${match[1]}.${(match[2] ?? "").padEnd(3, "0")}Z`;
+  const parsed = new Date(value);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString() === canonical;
+};
 
 export function validateP4Contract(contract) {
   const errors = [];
@@ -95,7 +103,7 @@ export function validateP4Contract(contract) {
     } else if (drill.status === "PASS") {
       if (!nonEmpty(drill.evidence_ref)) add("A passed restore drill requires evidence_ref.");
       if (!nonEmpty(drill.backup_ref)) add("A passed restore drill requires backup_ref.");
-      if (!nonEmpty(drill.restored_at_utc)) add("A passed restore drill requires restored_at_utc.");
+      if (!validUtcTimestamp(drill.restored_at_utc)) add("A passed restore drill requires a valid ISO-8601 UTC restored_at_utc timestamp.");
       if (!nonEmpty(drill.restore_environment) || drill.restore_environment.toLowerCase() === "production") {
         add("A passed restore drill must identify an isolated non-production environment.");
       }
@@ -136,7 +144,7 @@ export function validateP4Contract(contract) {
     if (!isObject(alertDrill) || !["NOT_RUN", "PASS", "FAIL"].includes(alertDrill.status)) {
       add("observability.alert_delivery_drill must have status NOT_RUN, PASS or FAIL.");
     } else if (alertDrill.status === "PASS") {
-      if (!nonEmpty(alertDrill.evidence_ref) || !nonEmpty(alertDrill.tested_at_utc) ||
+      if (!nonEmpty(alertDrill.evidence_ref) || !validUtcTimestamp(alertDrill.tested_at_utc) ||
           !nonEmpty(alertDrill.alert_received_by) || !nonEmpty(alertDrill.synthetic_signal) ||
           alertDrill.recovery_confirmed !== true) {
         add("A passed alert delivery drill requires evidence, timestamp, recipient, synthetic signal and confirmed recovery.");
@@ -158,7 +166,7 @@ export function validateP4Contract(contract) {
     if (!isObject(drill) || !["NOT_RUN", "PASS", "FAIL"].includes(drill.status)) {
       add("incident_response.tabletop_drill must have status NOT_RUN, PASS or FAIL.");
     } else if (drill.status === "PASS") {
-      if (!nonEmpty(drill.evidence_ref) || !nonEmpty(drill.completed_at_utc) || drill.actions_tracked !== true) {
+      if (!nonEmpty(drill.evidence_ref) || !validUtcTimestamp(drill.completed_at_utc) || drill.actions_tracked !== true) {
         add("A passed incident tabletop drill requires evidence, completion time and tracked follow-up actions.");
       }
     }
@@ -182,7 +190,7 @@ export function validateP4Contract(contract) {
     if (!isObject(drill) || !["NOT_RUN", "PASS", "FAIL"].includes(drill.status)) {
       add("rollback.drill must have status NOT_RUN, PASS or FAIL.");
     } else if (drill.status === "PASS") {
-      if (!nonEmpty(drill.evidence_ref) || !nonEmpty(drill.previous_artifact_ref) || !nonEmpty(drill.completed_at_utc) || drill.health_checks_passed !== true) {
+      if (!nonEmpty(drill.evidence_ref) || !nonEmpty(drill.previous_artifact_ref) || !validUtcTimestamp(drill.completed_at_utc) || drill.health_checks_passed !== true) {
         add("A passed rollback drill requires evidence, previous artifact, completion time and successful health checks.");
       }
     }
