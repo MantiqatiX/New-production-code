@@ -1,0 +1,50 @@
+name: Derived Supabase SaaS validation
+
+on:
+  push:
+    paths:
+      - 'derived/supabase-saas-auth/**'
+      - '.github/workflows/derived-supabase-validation.yml'
+  pull_request:
+    paths:
+      - 'derived/supabase-saas-auth/**'
+      - '.github/workflows/derived-supabase-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: derived/supabase-saas-auth
+    env:
+      NEXT_PUBLIC_APP_URL: https://example.invalid
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key-for-build-only
+      SUPABASE_SERVICE_ROLE_KEY: placeholder-service-role-key-for-build-only
+      STRIPE_SECRET_KEY: sk_test_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_placeholder
+      STRIPE_PRICE_STARTER_MONTHLY: price_starter_monthly_placeholder
+      STRIPE_PRICE_STARTER_ANNUAL: price_starter_annual_placeholder
+      STRIPE_PRICE_PRO_MONTHLY: price_pro_monthly_placeholder
+      STRIPE_PRICE_PRO_ANNUAL: price_pro_annual_placeholder
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: TypeScript validation
+        run: npm run typecheck
+
+      - name: Production build
+        run: npm run build
