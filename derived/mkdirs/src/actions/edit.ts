@@ -14,23 +14,6 @@ import {
 import { sanityClient } from "@/sanity/lib/client";
 import { revalidatePath } from "next/cache";
 
-// biome-ignore format: conditional type
-// biome-ignore lint/complexity/noBannedTypes: support item icon
-// type IconField = typeof SUPPORT_ITEM_ICON extends true ? { iconId: string } : {};
-
-// export type EditFormData = {
-//   id: string;
-//   name: string;
-//   link: string;
-//   description: string;
-//   introduction: string;
-//   tags: string[];
-//   categories: string[];
-//   imageId: string;
-//   pricePlan: string;
-//   planStatus: string;
-// } & IconField;
-
 type BaseEditFormData = {
   id: string;
   name: string;
@@ -40,6 +23,8 @@ type BaseEditFormData = {
   tags: string[];
   categories: string[];
   imageId: string;
+  // Kept for compatibility with the existing form payload only. These values
+  // are never used to decide or update billing/review status.
   pricePlan: string;
   planStatus: string;
 };
@@ -53,20 +38,15 @@ export type ServerActionResponse = {
   message?: string;
 };
 
-/**
- * https://nextjs.org/learn/dashboard-app/mutating-data
- */
 export async function edit(
   formData: EditFormData,
 ): Promise<ServerActionResponse> {
   try {
     const user = await currentUser();
-    if (!user) {
+    if (!user?.id) {
       return { status: "error", message: "Unauthorized" };
     }
-    console.log("edit, user:", user);
 
-    // console.log("edit, data:", formData);
     const {
       id,
       name,
@@ -76,21 +56,31 @@ export async function edit(
       imageId,
       tags,
       categories,
-      pricePlan,
-      planStatus,
       ...rest
     } = EditSchema.parse(formData);
     const iconId = "iconId" in rest ? rest.iconId : undefined;
-    console.log("edit, name:", name, "link:", link);
 
-    // check if the user is the submitter of the item
+    if (typeof id !== "string" || id.length < 1 || id.length > 128) {
+      return { status: "error", message: "Invalid item ID" };
+    }
+
     const item = await getItemById(id);
     if (!item) {
-      return { status: "error", message: "Item not found!" };
+      return { status: "error", message: "Item not found" };
     }
-    if (item.submitter._ref !== user.id) {
-      return { status: "error", message: "You are not allowed to do this!" };
+    if (item.submitter?._ref !== user.id) {
+      return { status: "error", message: "You are not allowed to edit this item" };
     }
+
+    // The record in Sanity is authoritative. Client-provided pricePlan and
+    // planStatus fields must never reset payment or moderation state.
+    const requiresFreePlanReview =
+      item.pricePlan === PricePlans.FREE && item.paid !== true;
+    const nextFreePlanStatus = requiresFreePlanReview
+      ? item.freePlanStatus === FreePlanStatus.SUBMITTING
+        ? FreePlanStatus.SUBMITTING
+        : FreePlanStatus.PENDING
+      : undefined;
 
     const slug = slugify(name);
     const data = {
@@ -104,24 +94,16 @@ export async function edit(
       link,
       description,
       introduction,
-
-      // Free plan: update item leads to be unpublished and reviewed again
-      // remain submitted if the plan status is submitted, otherwise set to pending
-      ...(pricePlan === PricePlans.FREE && {
+      ...(requiresFreePlanReview && {
         publishDate: null,
-        freePlanStatus:
-          planStatus === FreePlanStatus.SUBMITTING
-            ? FreePlanStatus.SUBMITTING
-            : FreePlanStatus.PENDING,
+        freePlanStatus: nextFreePlanStatus,
       }),
-
-      // The _key only needs to be unique within the array itself, use index as the _key
-      tags: tags.map((tag, index) => ({
+      tags: [...new Set(tags)].map((tag, index) => ({
         _type: "reference",
         _ref: tag,
         _key: index.toString(),
       })),
-      categories: categories.map((category, index) => ({
+      categories: [...new Set(categories)].map((category, index) => ({
         _type: "reference",
         _ref: category,
         _key: index.toString(),
@@ -134,55 +116,56 @@ export async function edit(
           _ref: imageId,
         },
       },
-      icon: iconId
+      ...(iconId
         ? {
-            _type: "image",
-            alt: `icon of ${name}`,
-            asset: {
-              _type: "reference",
-              _ref: iconId,
+            icon: {
+              _type: "image",
+              alt: `icon of ${name}`,
+              asset: {
+                _type: "reference",
+                _ref: iconId,
+              },
             },
           }
-        : undefined,
+        : {}),
     };
 
-    // console.log("edit, data:", data);
-    const res = await sanityClient
+    await sanityClient
       .patch(id)
       .ifRevisionId(item._rev)
       .set(data)
       .commit();
-    if (!res) {
-      console.log("edit, fail");
-      return { status: "error", message: "Failed to update item" };
+
+    // Only an item moved back to the review queue generates a review email.
+    // Notification failure does not roll back the successfully saved edit.
+    if (
+      requiresFreePlanReview &&
+      nextFreePlanStatus === FreePlanStatus.PENDING &&
+      user.email
+    ) {
+      try {
+        await sendNotifySubmissionEmail(
+          user.name ?? user.email,
+          user.email,
+          name,
+          getItemStatusLinkInWebsite(id),
+          getItemLinkInStudio(id),
+        );
+      } catch (notificationError) {
+        console.error("Edit saved but review notification failed:", notificationError);
+      }
     }
-    // console.log("edit, success, res:", res);
 
-    // send notify email to admin and user
-    if (pricePlan === PricePlans.FREE) {
-      const statusLink = getItemStatusLinkInWebsite(id);
-      const reviewLink = getItemLinkInStudio(id);
-      sendNotifySubmissionEmail(
-        user.name,
-        user.email,
-        name,
-        statusLink,
-        reviewLink,
-      );
-    }
-
-    // Next.js has a Client-side Router Cache that stores the route segments in the user's browser for a time.
-    // Along with prefetching, this cache ensures that users can quickly navigate between routes
-    // while reducing the number of requests made to the server.
-    // Since you're updating the data displayed in the invoices route, you want to clear this cache and trigger a new request to the server.
-    // You can do this with the revalidatePath function from Next.js.
-
-    // redirect to the updated item, but not working, still showing the old item
     revalidatePath(`/edit/${id}`);
     revalidatePath(`/item/${slug}`);
+    revalidatePath("/dashboard");
+
     return { status: "success", message: "Successfully updated item" };
   } catch (error) {
-    console.log("edit, error", error);
-    return { status: "error", message: "Failed to update item" };
+    console.error("Edit action failed:", error);
+    return {
+      status: "error",
+      message: "Unable to update item; refresh and try again",
+    };
   }
 }
