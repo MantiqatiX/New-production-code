@@ -69,7 +69,7 @@ export function SanityAdapter(
           emailVerified: user.emailVerified,
         });
         if (SHOW_QUERY_LOGS) {
-          console.log("createUser, user:", user);
+          console.log("createUser completed:", { userId: createdUser._id });
         }
 
         return {
@@ -130,7 +130,7 @@ export function SanityAdapter(
         // const user = await sanityClient.fetch(userQry);
         const user = await getUserById(account.userId);
         if (SHOW_QUERY_LOGS) {
-          console.log("getUserByAccount, user:", user);
+          console.log("getUserByAccount completed:", { found: Boolean(user) });
         }
 
         return {
@@ -172,7 +172,7 @@ export function SanityAdapter(
           })
           .commit();
         if (SHOW_QUERY_LOGS) {
-          console.log("updateUser, user:", patchedUser);
+          console.log("updateUser completed:", { userId: patchedUser._id });
         }
 
         // biome-ignore lint/suspicious/noExplicitAny: <explanation>
@@ -195,7 +195,7 @@ export function SanityAdapter(
     async linkAccount(account) {
       try {
         if (SHOW_QUERY_LOGS) {
-          console.log("linkAccount, accountId:", account.userId);
+          console.log("linkAccount started");
         }
         const createdAccount = await sanityClient.create({
           _type: options.schemas.account,
@@ -217,7 +217,7 @@ export function SanityAdapter(
 
         const userToUpdate = await sanityClient.getDocument(account.userId);
         if (SHOW_QUERY_LOGS) {
-          console.log("linkAccount, user:", userToUpdate);
+          console.log("linkAccount loaded account owner");
         }
 
         const updatedUserAccounts = {
@@ -260,7 +260,7 @@ export function SanityAdapter(
         // const accountUser = await sanityClient.getDocument<User>(account.userId);
         const accountUser = await getUserByIdWithAccounts(account.userId);
         if (SHOW_QUERY_LOGS) {
-          console.log("unlinkAccount, user:", accountUser);
+          console.log("unlinkAccount loaded account owner:", Boolean(accountUser));
         }
 
         // https://github.com/javayhu/Authy/blob/main/adapters/sanity-adapter.ts#L169
@@ -355,7 +355,7 @@ export function SanityAdapter(
             .commit();
         } catch (consumeError) {
           // Revision conflict means another request already consumed the token.
-          console.info("Auth.js verification token was already consumed:", consumeError);
+          console.info("Auth.js verification token was already consumed or changed");
           return null;
         }
 
