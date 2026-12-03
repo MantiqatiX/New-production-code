@@ -374,8 +374,16 @@ export type Order = {
     _weak?: boolean;
     [internalGroqTypeReferenceTo]?: "item";
   };
-  status?: "success" | "failed";
+  status?: "success" | "failed" | "duplicate";
   date?: string;
+  stripeSessionId?: string;
+  stripePaymentIntentId?: string;
+  stripePriceId?: string;
+  pricePlan?: "pro" | "sponsor";
+  amountTotal?: number;
+  currency?: string;
+  duplicateOfId?: string;
+  notificationStatus?: "pending" | "sent" | "failed";
 };
 
 export type SanityImageCrop = {
