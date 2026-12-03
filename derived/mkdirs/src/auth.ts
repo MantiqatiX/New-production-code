@@ -57,7 +57,7 @@ export const {
     // Anything you return here will be saved in the JWT and forwarded to the session callback.
     jwt: async ({ token }) => {
       if (SHOW_QUERY_LOGS) {
-        console.log("auth callbacks jwt, start, token:", token);
+        console.log("auth callbacks jwt, start:", { hasSubject: Boolean(token.sub) });
       }
       if (!token.sub) return token;
 
@@ -73,7 +73,10 @@ export const {
       token.link = existingUser.link;
       token.role = existingUser.role;
       if (SHOW_QUERY_LOGS) {
-        console.log("auth callbacks jwt, end, token:", token);
+        console.log("auth callbacks jwt, completed:", {
+          hasSubject: Boolean(token.sub),
+          hasRole: Boolean(token.role),
+        });
       }
       return token;
     },
@@ -82,7 +85,10 @@ export const {
     // role and isOAuth are added to the token, so we can pass them to the session
     session: async ({ session, token }) => {
       if (SHOW_QUERY_LOGS) {
-        console.log("auth callbacks session, start, token:", token);
+        console.log("auth callbacks session, start:", {
+          hasSubject: Boolean(token.sub),
+          hasUser: Boolean(session.user),
+        });
       }
       if (token.sub && session.user) {
         session.user.id = token.sub;
@@ -103,7 +109,10 @@ export const {
       }
 
       if (SHOW_QUERY_LOGS) {
-        console.log("auth callbacks session, end, session:", session);
+        console.log("auth callbacks session, completed:", {
+          hasUser: Boolean(session.user),
+          hasRole: Boolean(session.user?.role),
+        });
       }
       return session;
     },
