@@ -1,5 +1,6 @@
 import { getPasswordResetTokenByEmail } from "@/data/password-reset-token";
 import { getVerificationTokenByEmail } from "@/data/verification-token";
+import { hashOneTimeToken } from "@/lib/token-security";
 import { sanityClient } from "@/sanity/lib/client";
 import { uuid } from "@sanity/uuid";
 
@@ -17,7 +18,7 @@ export const generateVerificationToken = async (email: string) => {
   const verificationToken = await sanityClient.create({
     _type: "verificationToken",
     identifier: email,
-    token,
+    tokenHash: hashOneTimeToken(token),
     expires,
   });
 
@@ -38,7 +39,7 @@ export const generatePasswordResetToken = async (email: string) => {
   const passwordResetToken = await sanityClient.create({
     _type: "passwordResetToken",
     identifier: email,
-    token,
+    tokenHash: hashOneTimeToken(token),
     expires,
   });
 
