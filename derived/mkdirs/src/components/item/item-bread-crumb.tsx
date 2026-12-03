@@ -6,7 +6,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import type { ItemInfo } from "@/types";
+import type { ItemPublicInfo } from "@/types";
 import { DropdownMenu } from "@radix-ui/react-dropdown-menu";
 import { ChevronsUpDownIcon, HomeIcon } from "lucide-react";
 import {
@@ -16,7 +16,7 @@ import {
 } from "../ui/dropdown-menu";
 
 interface ItemBreadCrumbProps {
-  item: ItemInfo;
+  item: ItemPublicInfo;
 }
 
 /**
