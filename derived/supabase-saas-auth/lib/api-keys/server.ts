@@ -2,7 +2,7 @@ import 'server-only'
 
 import { noStoreJson } from '@/lib/http'
 import { createAdminClient } from '@/lib/supabase/server'
-import { hashApiKey, parseApiKeyAuthorization } from './core'
+import { hashApiKey, isApiKeyRecordActive, parseApiKeyAuthorization } from './core'
 
 export interface ApiKeyPrincipal {
   id: string
@@ -58,12 +58,7 @@ export async function authenticateApiKey(request: Request): Promise<ApiKeyAuthen
     }
   }
 
-  if (!storedKey || storedKey.revoked_at) return unauthorized()
-
-  if (storedKey.expires_at) {
-    const expiry = new Date(storedKey.expires_at).getTime()
-    if (!Number.isFinite(expiry) || expiry <= Date.now()) return unauthorized()
-  }
+  if (!storedKey || !isApiKeyRecordActive(storedKey)) return unauthorized()
 
   // Touch only an unrevoked row. The conditional update makes a concurrent
   // revocation win if it commits before this update obtains the row.
