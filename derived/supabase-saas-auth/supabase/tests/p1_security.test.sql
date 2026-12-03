@@ -2,7 +2,7 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(17);
+SELECT extensions.plan(18);
 
 -- Disposable fixtures. The surrounding transaction rolls all data back.
 INSERT INTO auth.users (
