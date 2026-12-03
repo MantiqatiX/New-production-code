@@ -19,7 +19,7 @@ jobs:
     name: Review dependency changes
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       pull-requests: read
     steps:
       - name: Check out source
@@ -41,6 +41,19 @@ jobs:
       - name: Prepare npm lockfile for package audit
         working-directory: derived/supabase-saas-auth
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Commit lockfile on feature branch pushes
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add derived/supabase-saas-auth/package-lock.json
+          if git diff --cached --quiet; then
+            echo "Package lockfile is already current."
+          else
+            git commit -m "chore(deps): commit reproducible npm lockfile"
+            git push
+          fi
 
       - name: Audit installed package dependency graph
         working-directory: derived/supabase-saas-auth
