@@ -164,6 +164,13 @@ BEGIN
     RAISE EXCEPTION 'organization membership onboarding completion trigger is missing';
   END IF;
 
+  IF position(
+       'already_member'
+       IN pg_get_functiondef('public.accept_invitation(text)'::regprocedure)
+     ) = 0 THEN
+    RAISE EXCEPTION 'accept_invitation does not protect pending invitations for existing members';
+  END IF;
+
   -- Trigger functions are implementation details, not callable RPC endpoints.
   IF has_function_privilege('anon', 'public.set_updated_at()', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.set_updated_at()', 'EXECUTE')
