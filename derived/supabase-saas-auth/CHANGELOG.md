@@ -8,6 +8,12 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### P0 least-privilege API key scopes
+- Added migration 029 with four allowed immutable scopes: `identity:read`, `team:read`, `billing:read`, and `api_keys:manage`. Existing keys retain only `identity:read`.
+- API key creation validates and stores the requested scope set; the dashboard lets owners/admins choose scopes and lists them alongside key metadata.
+- Added fail-closed scope validation; `GET /api/v1/whoami` requires `identity:read`. Future API endpoints must check their own exact scope and resource authorization.
+- Added SQL checks for scope privileges/immutability, functional key creation checks, and unit tests for scope allow/deny. CI validation is pending.
+
 ### P0 distributed API-key rate limiting
 - Added migration 028 with a server-only PostgreSQL fixed-window counter per API key.
 - Added an atomic RPC so concurrent requests across application instances share the same bucket; current default is 120 requests per minute per key.
