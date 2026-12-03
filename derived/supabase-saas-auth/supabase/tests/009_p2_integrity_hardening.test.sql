@@ -63,7 +63,7 @@ $$;
 
 -- An invitation for another email cannot be accepted.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
-DO $
+DO $$
 DECLARE result JSONB;
 BEGIN
   result := public.accept_invitation(repeat('e', 64));
@@ -71,10 +71,10 @@ BEGIN
     RAISE EXCEPTION 'Email mismatch was not rejected: %', result;
   END IF;
 END;
-$;
+$$;
 
 -- An expired invitation cannot be accepted.
-DO $
+DO $$
 DECLARE result JSONB;
 BEGIN
   result := public.accept_invitation(repeat('c', 64));
@@ -82,7 +82,7 @@ BEGIN
     RAISE EXCEPTION 'Expired invitation was not rejected: %', result;
   END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- Notification trigger and org_id persistence.
