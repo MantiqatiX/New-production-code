@@ -43,7 +43,7 @@ That's **4 weeks before you write a single line of your actual product**. This k
 
 ## Framework baseline
 
-This starter targets Next.js 16.5.0, React 19.3.1, and Node.js 24 LTS. The request/session entrypoint is `proxy.ts`, following the Next.js 16 convention. Email templates use React Email 6.11.18 through the unified `react-email` package rather than the deprecated standalone component package. Supabase CLI 3.5.0 manages local migrations and schema generation.
+This starter targets Next.js 16.5.0, React 19.3.1, Node.js 24 LTS, and ESLint 10.16.0. The request/session entrypoint is `proxy.ts`, following the Next.js 16 convention. Email templates use React Email 6.11.18 through the unified `react-email` package rather than the deprecated standalone component package. Supabase CLI 3.5.0 manages local migrations and schema generation.
 
 ## Tech stack
 
