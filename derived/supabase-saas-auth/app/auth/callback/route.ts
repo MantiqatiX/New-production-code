@@ -47,7 +47,16 @@ export async function GET(request: NextRequest) {
           .maybeSingle()
 
         if (!profile?.onboarding_completed) {
-          return NextResponse.redirect(new URL('/onboarding', requestUrl.origin))
+          const { data: membership } = await supabase
+            .from('organization_members')
+            .select('org_id')
+            .eq('user_id', user.id)
+            .limit(1)
+            .maybeSingle()
+
+          if (!membership) {
+            return NextResponse.redirect(new URL('/onboarding', requestUrl.origin))
+          }
         }
       }
 
