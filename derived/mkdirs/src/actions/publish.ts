@@ -2,7 +2,7 @@
 
 import { getItemById } from "@/data/item";
 import { currentUser } from "@/lib/auth";
-import { FreePlanStatus, PricePlans, ProPlanStatus, SponsorPlanStatus } from "@/lib/submission";
+import { canPublishMkdirsItem } from "@/lib/workflow-security.mjs";
 import { sanityClient } from "@/sanity/lib/client";
 
 export type ServerActionResponse = {
@@ -31,19 +31,7 @@ export async function publish(itemId: string): Promise<ServerActionResponse> {
       return { status: "success", message: "Item is already published" };
     }
 
-    const freePlanApproved =
-      item.pricePlan === PricePlans.FREE &&
-      item.freePlanStatus === FreePlanStatus.APPROVED;
-    const proPlanPaid =
-      item.pricePlan === PricePlans.PRO &&
-      item.paid === true &&
-      item.proPlanStatus === ProPlanStatus.SUCCESS;
-    const sponsorPlanPaid =
-      item.pricePlan === PricePlans.SPONSOR &&
-      item.paid === true &&
-      item.sponsorPlanStatus === SponsorPlanStatus.SUCCESS;
-
-    if (!freePlanApproved && !proPlanPaid && !sponsorPlanPaid) {
+    if (!canPublishMkdirsItem(item)) {
       return {
         status: "error",
         message: "The item must be approved or fully paid before publishing",
