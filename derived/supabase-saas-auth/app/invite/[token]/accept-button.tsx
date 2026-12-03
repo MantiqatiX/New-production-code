@@ -9,28 +9,37 @@ export function AcceptInviteButton({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null)
 
   async function handleAccept() {
+    if (loading) return
     setLoading(true)
-    const res = await fetch('/api/invitations/accept', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
-    })
+    setError(null)
 
-    const data = await res.json()
-    if (!res.ok) {
-      setError(data.error ?? 'Failed to accept invitation')
+    try {
+      const res = await fetch('/api/invitations/accept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      })
+
+      const data = await res.json().catch(() => null) as { error?: string; success?: boolean } | null
+      if (!res.ok || !data?.success) {
+        setError(data?.error ?? 'Failed to accept invitation')
+        return
+      }
+
+      router.push('/dashboard')
+      router.refresh()
+    } catch (requestError) {
+      console.error('Invitation acceptance request failed:', requestError)
+      setError('Could not contact the server. Please try again.')
+    } finally {
       setLoading(false)
-      return
     }
-
-    router.push('/dashboard')
-    router.refresh()
   }
 
   return (
     <div>
       {error && (
-        <p className="mb-3 text-sm text-red-600 text-center">{error}</p>
+        <p className="mb-3 text-sm text-red-600 text-center" role="alert">{error}</p>
       )}
       <button
         onClick={handleAccept}
