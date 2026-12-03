@@ -67,7 +67,7 @@ export const itemSimpleFields = /* groq */ `
   proPlanStatus,
   sponsorPlanStatus,
   rejectionReason,
-  submitter->,
+  submitter->{ _id, name, image, link },
   collections[]->,
   categories[]->,
   tags[]->,
