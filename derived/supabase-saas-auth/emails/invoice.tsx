@@ -1,7 +1,7 @@
 import {
   Body, Button, Container, Head, Heading,
   Hr, Html, Preview, Row, Column, Section, Text,
-} from '@react-email/components'
+} from 'react-email'
 
 interface InvoiceEmailProps {
   customerName: string
