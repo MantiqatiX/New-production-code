@@ -35,6 +35,15 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Start local Supabase
+        run: npm run db:start
+
+      - name: Rebuild local database from migrations
+        run: npm run db:reset
+
+      - name: Generate database types from local schema
+        run: npm run db:types
+
       - name: Lint
         run: npm run lint
 
@@ -43,12 +52,6 @@ jobs:
 
       - name: Production build
         run: npm run build
-
-      - name: Start local Supabase
-        run: npm run db:start
-
-      - name: Rebuild local database from migrations
-        run: npm run db:reset
 
       - name: Run SQL privilege regression checks
         shell: bash
