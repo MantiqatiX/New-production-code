@@ -55,7 +55,7 @@ export async function createCheckoutSession(
     if (item.submitter?._id !== user.id) {
       return { status: "error", message: "You are not allowed to purchase this item" };
     }
-    if (item.paid || item.order?._id) {
+    if (item.paid || item.order?._ref) {
       return { status: "error", message: "This item has already been paid" };
     }
 
