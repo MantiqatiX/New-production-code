@@ -36,13 +36,14 @@ export function useSubscription(orgId: string | null): SubscriptionState {
       }
     }
 
+    const currentOrgId = orgId
     const supabase = createClient()
 
     async function loadSubscription() {
       const { data, error } = await supabase
         .from('subscriptions')
         .select('plan, status, current_period_end, cancel_at_period_end, created_at')
-        .eq('org_id', orgId)
+        .eq('org_id', currentOrgId)
         .order('created_at', { ascending: false })
 
       if (cancelled) return
