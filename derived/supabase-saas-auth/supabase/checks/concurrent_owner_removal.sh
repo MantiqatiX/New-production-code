@@ -183,7 +183,7 @@ VALUES ('$checkout_org_id', '$checkout_owner_id', 'owner');
 SQL
 
 run_first_checkout() {
-  docker exec "$DB_CONTAINER" psql -U postgres -d postgres -q -A -t -v ON_ERROR_STOP=1 <<SQL
+  docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -q -A -t -v ON_ERROR_STOP=1 <<SQL
 SELECT public.claim_checkout_attempt(
   '$checkout_org_id', 'starter', 'price_checkout_concurrency_test', NULL, 'https://app.example.test/billing?success=1', 'https://app.example.test/billing', '$checkout_lease_a'
 ) ->> 'status';
