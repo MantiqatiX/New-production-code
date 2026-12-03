@@ -15,53 +15,52 @@ export type ServerActionResponse = {
 export const submitToReview = async (
   itemId: string,
 ): Promise<ServerActionResponse> => {
-  console.log("submitToReview, itemId:", itemId);
   try {
     const user = await currentUser();
-    if (!user) {
+    if (!user?.id) {
       return { status: "error", message: "Unauthorized" };
     }
-    // console.log("submitToReview, user:", user);
+    if (typeof itemId !== "string" || itemId.length < 1 || itemId.length > 128) {
+      return { status: "error", message: "Invalid item ID" };
+    }
 
     const item = await getItemById(itemId);
     if (!item) {
-      return { status: "error", message: "Item not found!" };
+      return { status: "error", message: "Item not found" };
     }
-    if (item.submitter._ref !== user.id) {
-      return { status: "error", message: "You are not allowed to do this!" };
+    if (item.submitter?._ref !== user.id) {
+      return { status: "error", message: "You are not allowed to submit this item" };
     }
     if (
       item.pricePlan !== PricePlans.FREE ||
-      item.freePlanStatus !== FreePlanStatus.SUBMITTING
+      item.freePlanStatus !== FreePlanStatus.SUBMITTING ||
+      item.paid === true
     ) {
-      return { status: "error", message: "Item is not in right plan status!" };
+      return { status: "error", message: "Item is not eligible for free-plan review" };
     }
 
     const result = await sanityClient
       .patch(itemId)
+      .ifRevisionId(item._rev)
       .set({
         pricePlan: PricePlans.FREE,
         freePlanStatus: FreePlanStatus.PENDING,
       })
       .commit();
-    // console.log('submitToReview, result:', result);
-    if (!result) {
-      return { status: "error", message: "Failed to submit item to review!" };
-    }
 
     const statusLink = getItemStatusLinkInWebsite(itemId);
     const reviewLink = getItemLinkInStudio(itemId);
-    sendNotifySubmissionEmail(
-      user.name,
-      user.email,
-      result.name,
+    await sendNotifySubmissionEmail(
+      user.name ?? user.email ?? "User",
+      user.email ?? "",
+      result.name ?? item.name ?? "Directory item",
       statusLink,
       reviewLink,
     );
 
-    return { status: "success", message: "Item submitted to review!" };
+    return { status: "success", message: "Item submitted to review" };
   } catch (error) {
-    console.log("submitToReview, error", error);
-    return { status: "error", message: "Failed to submit item to review!" };
+    console.error("Submit-to-review action failed:", error);
+    return { status: "error", message: "Unable to submit item; refresh and try again" };
   }
 };
