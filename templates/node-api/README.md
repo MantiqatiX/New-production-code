@@ -1,18 +1,34 @@
 # Node.js API Template
 
-## Suitable for
+## Included runnable starter
 
-REST/GraphQL APIs, background workers and webhook consumers.
+This folder contains a minimal HTTP API using Node.js built-in modules and no third-party runtime dependencies.
 
-## Baseline
+- `src/server.js`: health/readiness routes, JSON status endpoint, safe default headers, exact-origin CORS allowlist, request timeout settings and graceful shutdown.
+- `src/server.test.js`: built-in Node test-runner coverage for health, status, CORS, 404 and method handling.
+- `package.json`: start, test and syntax-check scripts.
+- `.nvmrc`: Node.js 26 LTS baseline.
 
-- Select a supported Node.js LTS release and pin it in project tooling.
-- Add schema-based request validation and centralized error handling.
-- Apply authentication, object-level authorization and rate limits.
-- Set request, database and outbound HTTP timeouts.
-- Verify webhook signatures and make handlers idempotent.
-- Use structured logs with request IDs; redact credentials and personal data.
+## Run locally
 
-## Production checks
+```bash
+npm test
+npm run check
+npm start
+```
 
-Add unit/integration tests, health/readiness endpoints, graceful shutdown, migration strategy and dependency scanning. Document worker retry and dead-letter behavior where applicable.
+Open `http://127.0.0.1:3000/health/live` to verify the process is responding. Configure `HOST=0.0.0.0` only when required by the deployment platform. Configure `CORS_ALLOWED_ORIGINS` with exact trusted origins separated by commas.
+
+## Before production
+
+This is a deliberately small runtime skeleton, not a complete business API. It does not implement user authentication, authorization, database access, rate limiting, request-body parsing, distributed tracing or dependency health checks.
+
+Before adding protected endpoints:
+- add provider-backed authentication and server-side object/tenant authorization;
+- validate request schemas and body sizes;
+- add rate limiting and abuse protection;
+- connect dependencies with bounded timeouts and readiness checks;
+- define logs, metrics, alerts, migrations, backups and rollback;
+- add integration and end-to-end tests.
+
+Do not expose sensitive data or business actions through unauthenticated routes. Review the architecture and production checklists before deployment.
