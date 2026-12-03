@@ -14,7 +14,8 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:stop": "supabase stop",
-    "db:start:minimal": "supabase db start"
+    "db:start:minimal": "supabase db start",
+    "test:unit": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "next": "16.5.0",

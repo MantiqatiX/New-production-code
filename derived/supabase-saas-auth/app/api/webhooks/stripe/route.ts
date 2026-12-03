@@ -1,4 +1,5 @@
 import { noStoreJson } from '@/lib/http'
+import { selectEntitledSubscription } from '@/lib/billing/entitlements'
 import Stripe from 'stripe'
 import { createAdminClient } from '@/lib/supabase/server'
 import { z } from 'zod'
@@ -273,16 +274,7 @@ async function syncOrganizationPlan(
 
   if (subscriptionsError) throw subscriptionsError
 
-  const now = Date.now()
-  const currentSubscription = (subscriptions ?? [])
-    .filter((item) =>
-      ['active', 'trialing'].includes(item.status) &&
-      (!item.current_period_end || new Date(item.current_period_end).getTime() > now)
-    )
-    .sort((a, b) =>
-      new Date(b.current_period_end ?? 0).getTime() -
-      new Date(a.current_period_end ?? 0).getTime()
-    )[0]
+  const currentSubscription = selectEntitledSubscription(subscriptions ?? [])
 
   const plan = currentSubscription?.plan ?? 'free'
   const { error: organizationError } = await supabase

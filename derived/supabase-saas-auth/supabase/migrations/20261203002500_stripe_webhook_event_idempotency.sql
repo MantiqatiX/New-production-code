@@ -1,142 +1,163 @@
--- Migration 025: Persist and serialize Stripe webhook event processing.
--- This prevents duplicate deliveries from mutating billing records concurrently,
--- while allowing retries after a handler failure or an abandoned processing lease.
+name: Derived Supabase SaaS Auth checks
 
-CREATE TABLE IF NOT EXISTS public.stripe_webhook_events (
-  event_id TEXT PRIMARY KEY CHECK (length(event_id) BETWEEN 1 AND 255),
-  event_type TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('processing', 'processed', 'failed')),
-  attempt_count INTEGER NOT NULL DEFAULT 1 CHECK (attempt_count >= 1),
-  received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  locked_at TIMESTAMPTZ,
-  processed_at TIMESTAMPTZ,
-  last_error TEXT
-);
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/derived-supabase-saas-auth.yml"
+      - "derived/supabase-saas-auth/**"
+  push:
+    branches:
+      - main
+      - "derived/**"
+      - "fix/**"
+      - "feat/**"
+    paths:
+      - ".github/workflows/derived-supabase-saas-auth.yml"
+      - "derived/supabase-saas-auth/**"
 
-ALTER TABLE public.stripe_webhook_events ENABLE ROW LEVEL SECURITY;
+permissions:
+  contents: read
 
-REVOKE ALL ON TABLE public.stripe_webhook_events FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.stripe_webhook_events TO service_role;
+concurrency:
+  group: derived-supabase-saas-auth-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
-CREATE INDEX IF NOT EXISTS idx_stripe_webhook_events_status_received
-  ON public.stripe_webhook_events (status, received_at);
+jobs:
+  quality:
+    name: Lint, typecheck, and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: derived/supabase-saas-auth
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: placeholder-service-role-key
+      SUPABASE_AUTH_WEBHOOK_SECRET: placeholder-auth-webhook-secret
+      STRIPE_SECRET_KEY: sk_test_placeholder
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_placeholder
+      STRIPE_PRICE_STARTER_MONTHLY: price_starter_monthly
+      STRIPE_PRICE_STARTER_ANNUAL: price_starter_annual
+      STRIPE_PRICE_PRO_MONTHLY: price_pro_monthly
+      STRIPE_PRICE_PRO_ANNUAL: price_pro_annual
+      RESEND_API_KEY: re_placeholder
+      EMAIL_FROM: build@example.test
+      NEXT_PUBLIC_APP_URL: https://example.test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
 
-CREATE OR REPLACE FUNCTION public.claim_stripe_webhook_event(
-  p_event_id TEXT,
-  p_event_type TEXT
-)
-RETURNS TEXT
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $claim$
-DECLARE
-  v_claimed_event_id TEXT;
-  v_existing_status TEXT;
-BEGIN
-  IF p_event_id IS NULL OR length(p_event_id) < 1 OR length(p_event_id) > 255
-     OR p_event_type IS NULL OR length(p_event_type) < 1 OR length(p_event_type) > 255 THEN
-    RAISE EXCEPTION 'Invalid Stripe event identifier or type'
-      USING ERRCODE = '22023';
-  END IF;
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
 
-  INSERT INTO public.stripe_webhook_events (
-    event_id, event_type, status, attempt_count, locked_at
-  )
-  VALUES (
-    p_event_id, p_event_type, 'processing', 1, now()
-  )
-  ON CONFLICT (event_id) DO UPDATE
-    SET status = 'processing',
-        attempt_count = public.stripe_webhook_events.attempt_count + 1,
-        locked_at = now(),
-        last_error = NULL,
-        processed_at = NULL
-  WHERE public.stripe_webhook_events.event_type = EXCLUDED.event_type
-    AND (
-      public.stripe_webhook_events.status = 'failed'
-      OR (
-        public.stripe_webhook_events.status = 'processing'
-        AND public.stripe_webhook_events.locked_at < now() - interval '15 minutes'
-      )
-    )
-  RETURNING event_id INTO v_claimed_event_id;
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
 
-  IF v_claimed_event_id IS NOT NULL THEN
-    RETURN 'claimed';
-  END IF;
+      - name: Start local Supabase for schema type generation
+        run: npm run db:start:minimal
 
-  SELECT status
-    INTO v_existing_status
-    FROM public.stripe_webhook_events
-   WHERE event_id = p_event_id
-     AND event_type = p_event_type;
+      - name: Rebuild local database from committed migrations
+        run: npm run db:reset
 
-  IF NOT FOUND THEN
-    RETURN 'conflict';
-  END IF;
+      - name: Generate database types from the migrated schema
+        run: npm run db:types
 
-  IF v_existing_status = 'processed' THEN
-    RETURN 'processed';
-  END IF;
+      - name: Print generated database types for review
+        run: cat lib/database.types.ts
 
-  IF v_existing_status = 'processing' THEN
-    RETURN 'in_progress';
-  END IF;
+      - name: Lint
+        run: npm run lint
 
-  RETURN 'conflict';
-END;
-$claim$;
+      - name: TypeScript
+        run: npm run typecheck
 
-CREATE OR REPLACE FUNCTION public.complete_stripe_webhook_event(p_event_id TEXT)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $complete$
-BEGIN
-  UPDATE public.stripe_webhook_events
-     SET status = 'processed',
-         processed_at = now(),
-         locked_at = NULL,
-         last_error = NULL
-   WHERE event_id = p_event_id
-     AND status = 'processing';
+      - name: Billing unit tests
+        run: npm run test:unit
 
-  RETURN FOUND;
-END;
-$complete$;
+      - name: Production build
+        run: npm run build
 
-CREATE OR REPLACE FUNCTION public.fail_stripe_webhook_event(
-  p_event_id TEXT,
-  p_error TEXT
-)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $fail$
-BEGIN
-  UPDATE public.stripe_webhook_events
-     SET status = 'failed',
-         locked_at = NULL,
-         last_error = left(coalesce(p_error, 'Unknown Stripe webhook failure'), 1000)
-   WHERE event_id = p_event_id
-     AND status = 'processing';
+      - name: Stop local Supabase after quality checks
+        if: always()
+        run: npm run db:stop
 
-  RETURN FOUND;
-END;
-$fail$;
+      - name: Verify clean package extraction and independent install
+        shell: bash
+        run: |
+          set -euo pipefail
+          extracted="$RUNNER_TEMP/supabase-saas-auth-extracted"
+          mkdir -p "$extracted"
+          git -C "$GITHUB_WORKSPACE" archive --format=tar HEAD derived/supabase-saas-auth \
+            | tar -xf - --strip-components=2 -C "$extracted"
 
-REVOKE ALL ON FUNCTION public.claim_stripe_webhook_event(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.complete_stripe_webhook_event(TEXT) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.fail_stripe_webhook_event(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+          test -f "$extracted/package.json"
+          test -f "$extracted/package-lock.json"
+          test -f "$extracted/supabase/config.toml"
+          test -f "$extracted/.env.example"
 
-GRANT EXECUTE ON FUNCTION public.claim_stripe_webhook_event(TEXT, TEXT) TO service_role;
-GRANT EXECUTE ON FUNCTION public.complete_stripe_webhook_event(TEXT) TO service_role;
-GRANT EXECUTE ON FUNCTION public.fail_stripe_webhook_event(TEXT, TEXT) TO service_role;
+          cd "$extracted"
+          npm ci --no-audit --no-fund
 
-COMMENT ON TABLE public.stripe_webhook_events IS
-  'Server-only Stripe event idempotency ledger; never expose it through tenant-facing APIs.';
-COMMENT ON FUNCTION public.claim_stripe_webhook_event(TEXT, TEXT) IS
-  'Atomically claims a Stripe event and returns claimed, processed, in_progress, or conflict.';
+          cleanup() {
+            npm run db:stop || true
+          }
+          trap cleanup EXIT
+
+          npm run db:start:minimal
+          npm run db:reset
+
+          DB_CONTAINER="$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}' | head -n 1)"
+          test -n "$DB_CONTAINER"
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/security_privilege_checks.sql
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/functional_rls_checks.sql
+          bash supabase/checks/concurrent_owner_removal.sh "$DB_CONTAINER"
+
+          npm run db:stop
+          trap - EXIT
+
+          npm run lint
+          npm run typecheck
+          npm run test:unit
+          npm run build
+
+  database:
+    name: Supabase migrations and privilege checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: derived/supabase-saas-auth
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Start local Supabase
+        run: npm run db:start:minimal
+
+      - name: Rebuild local database from migrations
+        run: npm run db:reset
+
+      - name: Run SQL privilege regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_CONTAINER="$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}' | head -n 1)"
+          test -n "$DB_CONTAINER"
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/security_privilege_checks.sql
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/functional_rls_checks.sql
+          bash supabase/checks/concurrent_owner_removal.sh "$DB_CONTAINER"
+
+      - name: Stop local Supabase
+        if: always()
+        run: npm run db:stop
