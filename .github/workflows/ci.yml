@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify baseline files
         shell: bash
@@ -30,7 +30,11 @@ jobs:
           test -f SECURITY.md
           test -f docs/SECURITY-CHECKLIST.md
           test -f docs/REUSE-GUIDE.md
+          test -f docs/PRODUCTION-READINESS.md
           test -d templates
 
-      - name: Check whitespace errors
-        run: git diff --check
+      - name: Check whitespace errors in the submitted commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --check HEAD^ HEAD
