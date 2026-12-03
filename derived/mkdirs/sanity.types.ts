@@ -384,6 +384,8 @@ export type Order = {
   currency?: string;
   duplicateOfId?: string;
   notificationStatus?: "pending" | "sent" | "failed";
+  emailSentAt?: string;
+  discordSentAt?: string;
 };
 
 export type SanityImageCrop = {
