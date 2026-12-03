@@ -23,7 +23,10 @@ export async function getCollections({
  * build count and data query for get collections from sanity
  */
 const buildQuery = (currentPage = 1) => {
-  const offsetStart = (currentPage - 1) * COLLECTIONS_PER_PAGE;
+  const safePage = Number.isSafeInteger(currentPage)
+    ? Math.min(Math.max(currentPage, 1), 10_000)
+    : 1;
+  const offsetStart = (safePage - 1) * COLLECTIONS_PER_PAGE;
   const offsetEnd = offsetStart + COLLECTIONS_PER_PAGE;
 
   // @sanity-typegen-ignore
