@@ -3,6 +3,13 @@
 This document tracks the standalone package at `derived/supabase-saas-auth/`.
 It is intentionally independent of MantiqatiX. This is an evidence-based work log, not a production certification.
 
+## Framework upgrade branch
+
+- [x] Next.js 16.5.0 and React/React DOM 19.3.1 are pinned in the isolated upgrade branch.
+- [x] Node.js 24 is configured for package workflows.
+- [x] Legacy ESLint configuration is migrated to the Next.js 16 flat-config format.
+- [ ] Complete lint, TypeScript, production build, and database CI checks on this branch.
+
 ## Level 0 — Independent package
 
 - [x] Package is isolated under `derived/supabase-saas-auth/`.
