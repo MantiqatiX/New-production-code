@@ -11,7 +11,6 @@ import {
   Users,
   BarChart2,
   LogOut,
-  ChevronDown,
   Building2,
   Key,
   Shield,
@@ -57,7 +56,6 @@ export function Sidebar({ user, orgName }: SidebarProps) {
         <span className="text-sm font-medium text-white truncate flex-1">
           {orgName ?? 'My Workspace'}
         </span>
-        <ChevronDown className="w-4 h-4 text-gray-400 flex-shrink-0" />
       </div>
 
       {/* Navigation */}
