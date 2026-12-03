@@ -193,6 +193,41 @@ BEGIN
 END;
 $$;
 
+-- Replace the broad invitation-management policy with explicit role-aware
+-- policies. An admin may invite members/viewers, but only an owner may invite
+-- another admin. The invited_by claim must match the authenticated actor.
+DROP POLICY IF EXISTS "invitations: admins manage" ON public.invitations;
+DROP POLICY IF EXISTS "invitations: owners and admins read" ON public.invitations;
+DROP POLICY IF EXISTS "invitations: owners and admins create" ON public.invitations;
+DROP POLICY IF EXISTS "invitations: owners and admins update" ON public.invitations;
+DROP POLICY IF EXISTS "invitations: owners and admins delete" ON public.invitations;
+
+CREATE POLICY "invitations: owners and admins read"
+  ON public.invitations FOR SELECT
+  USING (auth.user_org_role(org_id) IN ('owner', 'admin'));
+
+CREATE POLICY "invitations: owners and admins create"
+  ON public.invitations FOR INSERT
+  WITH CHECK (
+    auth.user_org_role(org_id) IN ('owner', 'admin')
+    AND role IN ('admin', 'member', 'viewer')
+    AND (role <> 'admin' OR auth.user_org_role(org_id) = 'owner')
+    AND invited_by = auth.uid()
+  );
+
+CREATE POLICY "invitations: owners and admins update"
+  ON public.invitations FOR UPDATE
+  USING (auth.user_org_role(org_id) IN ('owner', 'admin'))
+  WITH CHECK (
+    auth.user_org_role(org_id) IN ('owner', 'admin')
+    AND role IN ('admin', 'member', 'viewer')
+    AND (role <> 'admin' OR auth.user_org_role(org_id) = 'owner')
+  );
+
+CREATE POLICY "invitations: owners and admins delete"
+  ON public.invitations FOR DELETE
+  USING (auth.user_org_role(org_id) IN ('owner', 'admin'));
+
 -- Stripe can legitimately emit these statuses; keep the DB constraint aligned
 -- with the webhook's explicit status allow-list.
 ALTER TABLE public.subscriptions
