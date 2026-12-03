@@ -39,9 +39,8 @@ These folders are useful engineering guidance, but must not be described as comp
 - Next.js production build: PASS.
 - Node API check and tests: PASS, 2/2 (run 47113706572 used Node v26.13.1 from the starter `.nvmrc`).
 - Python API dependency installation and unit tests: PASS, 2 tests.
-- Separate MantiqatiX reference helper tests: PASS, 4/4.
 
-The four MantiqatiX helper tests belong to the separate project-specific reference folder. They do not certify the generic templates or transform that folder into a general-purpose starter.
+The four MantiqatiX helper tests passed in a historical, separate workflow step but are now excluded from generic template validation. They do not certify the generic templates or transform that folder into a general-purpose starter.
 
 [Repository checks run 47112939825](https://github.com/MantiqatiX/New-production-code/actions/runs/47112939825) also passed on the later repository documentation commit.
 
