@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
-import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/supabase/server'
 import { sendInviteEmail } from '@/lib/email'
 import { z } from 'zod'
 
 const InviteSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
   role: z.enum(['admin', 'member', 'viewer']).default('member'),
   orgId: z.string().uuid(),
 })
@@ -17,53 +17,87 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const body = await request.json()
-  const parsed = InviteSchema.safeParse(body)
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  }
 
+  const parsed = InviteSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
+    return NextResponse.json({ error: 'Invalid invitation request' }, { status: 400 })
   }
 
   const { email, role, orgId } = parsed.data
 
-  // Check caller is admin/owner of the org
-  const { data: membership } = await supabase
+  // Verify permissions with the caller's RLS-scoped client.
+  const { data: membership, error: membershipError } = await supabase
     .from('organization_members')
     .select('role')
     .eq('org_id', orgId)
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
+
+  if (membershipError) {
+    console.error('Invitation membership lookup failed:', membershipError)
+    return NextResponse.json({ error: 'Unable to verify organization access' }, { status: 500 })
+  }
 
   if (!membership || !['owner', 'admin'].includes(membership.role)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  // Get org name and inviter profile
-  const adminClient = createAdminClient()
-  const [{ data: org }, { data: profile }] = await Promise.all([
-    adminClient.from('organizations').select('name').eq('id', orgId).single(),
-    adminClient.from('profiles').select('full_name, email').eq('id', user.id).single(),
+  const [{ data: org, error: orgError }, { data: profile, error: profileError }] = await Promise.all([
+    supabase.from('organizations').select('name').eq('id', orgId).single(),
+    supabase.from('profiles').select('full_name, email').eq('id', user.id).single(),
   ])
 
-  // Create invitation
-  const { data: invitation, error } = await adminClient
+  if (orgError || !org) {
+    console.error('Invitation organization lookup failed:', orgError)
+    return NextResponse.json({ error: 'Organization not found' }, { status: 404 })
+  }
+
+  if (profileError) {
+    console.error('Invitation inviter profile lookup failed:', profileError)
+  }
+
+  // The insert remains subject to the invitations table's RLS policy.
+  // Avoid using the service-role client for a user-authorized operation.
+  const { data: invitation, error: invitationError } = await supabase
     .from('invitations')
     .insert({ org_id: orgId, email, role, invited_by: user.id })
     .select('token')
     .single()
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  if (invitationError || !invitation) {
+    console.error('Invitation insert failed:', invitationError)
+    return NextResponse.json({ error: 'Unable to create invitation' }, { status: 500 })
   }
 
-  // Send email
-  await sendInviteEmail({
-    to: email,
-    invitedByName: profile?.full_name ?? profile?.email ?? 'Someone',
-    orgName: org?.name ?? 'the team',
-    role,
-    token: invitation.token,
-  })
+  try {
+    const emailResult = await sendInviteEmail({
+      to: email,
+      invitedByName: profile?.full_name ?? profile?.email ?? user.email ?? 'A team administrator',
+      orgName: org.name,
+      role,
+      token: invitation.token,
+    })
+
+    if (emailResult.error) {
+      console.error('Invitation email delivery failed:', emailResult.error)
+      return NextResponse.json(
+        { error: 'Invitation created, but email delivery failed. Please retry the invitation.' },
+        { status: 502 }
+      )
+    }
+  } catch (error) {
+    console.error('Invitation email delivery failed:', error)
+    return NextResponse.json(
+      { error: 'Invitation created, but email delivery failed. Please retry the invitation.' },
+      { status: 502 }
+    )
+  }
 
   return NextResponse.json({ success: true })
 }
