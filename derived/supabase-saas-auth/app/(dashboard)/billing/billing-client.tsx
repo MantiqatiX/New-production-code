@@ -46,7 +46,10 @@ export function BillingClient({ orgId, mode, priceId, label, disabled, className
       }
 
       const destination = new URL(payload.url)
-      if (destination.protocol !== 'https:') {
+      if (
+        destination.protocol !== 'https:' ||
+        !['checkout.stripe.com', 'billing.stripe.com'].includes(destination.hostname)
+      ) {
         setError('The billing service returned an unsafe destination.')
         return
       }
