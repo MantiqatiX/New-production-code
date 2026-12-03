@@ -51,8 +51,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
-          cache: "npm"
-          cache-dependency-path: derived/supabase-saas-auth/package.json
 
       - name: Install pnpm
         run: npm install --global pnpm@10
