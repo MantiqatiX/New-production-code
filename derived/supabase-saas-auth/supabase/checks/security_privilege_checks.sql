@@ -1,10 +1,11 @@
--- Run after replaying the complete timestamped migration chain through migration 024.
+-- Run after replaying the complete timestamped migration chain through migration 026.
 -- Raises an exception if a sensitive privilege regresses.
 
 DO $$
 DECLARE
   v_table_name TEXT;
   v_rls_enabled BOOLEAN;
+  v_api_key_trigger_definition TEXT;
 BEGIN
   FOREACH v_table_name IN ARRAY ARRAY[
     'profiles',
@@ -94,6 +95,14 @@ BEGIN
     RAISE EXCEPTION 'authenticated role cannot revoke an API key';
   END IF;
 
+  IF has_column_privilege('authenticated', 'public.api_keys', 'last_used_at', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role can rewrite API-key usage metadata';
+  END IF;
+
+  IF NOT has_column_privilege('service_role', 'public.api_keys', 'last_used_at', 'UPDATE') THEN
+    RAISE EXCEPTION 'service_role cannot update API-key usage metadata';
+  END IF;
+
   IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'SELECT')
      OR has_column_privilege('anon', 'public.api_keys', 'key_hash', 'SELECT')
      OR has_table_privilege('authenticated', 'public.api_keys', 'SELECT')
@@ -118,6 +127,13 @@ BEGIN
        AND NOT tgisinternal
   ) THEN
     RAISE EXCEPTION 'API key immutability/revocation trigger is missing';
+  END IF;
+
+  SELECT pg_get_functiondef('public.prevent_api_key_mutation_except_revocation()'::regprocedure)
+    INTO v_api_key_trigger_definition;
+  IF position('last_used_at' IN v_api_key_trigger_definition) = 0
+     OR position('service_role' IN v_api_key_trigger_definition) = 0 THEN
+    RAISE EXCEPTION 'API key trigger does not enforce service_role-only usage metadata updates';
   END IF;
 
   IF has_column_privilege('authenticated', 'public.profiles', 'onboarding_completed', 'UPDATE')

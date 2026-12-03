@@ -62,6 +62,16 @@ BEGIN
     (v_org, 'https://example.test/webhook',
      'rls-functional-test-webhook-secret', ARRAY['member.joined']);
 
+  INSERT INTO public.api_keys (id, org_id, user_id, name, key_hash, key_prefix)
+  VALUES (
+    '40000000-0000-0000-0000-000000000001',
+    v_org,
+    v_owner,
+    'RLS API key usage test',
+    repeat('a', 64),
+    'sk_test_rls...'
+  );
+
 END;
 $seed$;
 
@@ -162,6 +172,20 @@ BEGIN
   END;
   IF NOT v_forbidden THEN
     RAISE EXCEPTION 'API key digest protection did not reject the read';
+  END IF;
+
+  v_forbidden := FALSE;
+  BEGIN
+    UPDATE public.api_keys
+       SET last_used_at = now()
+     WHERE id = '40000000-0000-0000-0000-000000000001';
+    RAISE EXCEPTION 'Authenticated user unexpectedly updated API key usage metadata';
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_forbidden := TRUE;
+  END;
+  IF NOT v_forbidden THEN
+    RAISE EXCEPTION 'Authenticated API-key usage metadata write was not rejected';
   END IF;
 
   DECLARE
@@ -363,6 +387,21 @@ $assertions$;
 -- duplicate deliveries, failed retries, and abandoned processing leases.
 RESET ROLE;
 SET LOCAL ROLE service_role;
+
+DO $api_key_usage_assertions$
+DECLARE
+  v_rows INTEGER;
+BEGIN
+  UPDATE public.api_keys
+     SET last_used_at = now()
+   WHERE id = '40000000-0000-0000-0000-000000000001'
+     AND revoked_at IS NULL;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'service_role could not update last_used_at for a valid API key';
+  END IF;
+END;
+$api_key_usage_assertions$;
 
 DO $stripe_event_assertions$
 DECLARE

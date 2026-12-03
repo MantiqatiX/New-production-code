@@ -148,6 +148,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Add a server-only API-key verifier that hashes Bearer credentials, rejects revoked/expired keys, and updates last-used metadata.
 - [x] Add `GET /api/v1/whoami` as a reference route protected by the API-key verifier; every future `/api/v1` route must call the helper explicitly.
 - [ ] Complete route-level authorization, per-key scopes, rate limits, and abuse tests before exposing broader API resources.
+- [x] Add migration 026 for service_role-only `last_used_at` updates and functional SQL checks for server usage tracking vs. browser-role denial; awaiting the next CI run.
 - [ ] Implement outbound webhook delivery, retries, signing, and management UI before claiming webhook delivery is complete.
 
 ### 5. Build, CI, and release engineering
@@ -164,7 +165,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [ ] Verify the remote Supabase Project Settings → API Exposed schemas excludes `private`; local `config.toml` does not change remote dashboard settings.
 - [ ] Resolve all dependency, secret, and CodeQL findings.
 
-## Latest API-key authentication implementation\n\n- `lib/api-keys/core.ts` strictly parses a single `Authorization: Bearer sk_...` credential and hashes valid generated keys with SHA-256.\n- `lib/api-keys/server.ts` uses the server-only service-role client to look up the digest, reject revoked/expired credentials, and conditionally update `last_used_at`. Raw keys and digests are never returned.\n- `GET /api/v1/whoami` is the reference machine-authenticated route. The proxy exempts only this route from cookie-session authentication; each additional public API route must invoke `authenticateApiKey()` and implement its own resource authorization.\n- Unit tests cover valid/invalid Bearer parsing and stable SHA-256 hashing. CI for this change is pending; rate limits, key scopes, and broad route authorization remain open.\n\n## Level 2 — Release gates
+## Latest API-key authentication implementation\n\n- `lib/api-keys/core.ts` strictly parses a single `Authorization: Bearer sk_...` credential and hashes valid generated keys with SHA-256.\n- `lib/api-keys/server.ts` uses the server-only service-role client to look up the digest, reject revoked/expired credentials, and conditionally update `last_used_at`. Raw keys and digests are never returned.\n- `GET /api/v1/whoami` is the reference machine-authenticated route. The proxy exempts only this route from cookie-session authentication; each additional public API route must invoke `authenticateApiKey()` and implement its own resource authorization.\n- Unit tests cover valid/invalid Bearer parsing and stable SHA-256 hashing. Run 351 passed the helper's lint, TypeScript, build, and unit-test checks, but did not yet test the database trigger interaction. Migration 026 and a service-role-vs-authenticated SQL regression assertion now cover that interaction; the next CI run must pass before this integration gate is marked complete. Rate limits, key scopes, and broad route authorization remain open.\n\n## Level 2 — Release gates
 
 | Gate | State | Evidence required |
 |---|---|---|
