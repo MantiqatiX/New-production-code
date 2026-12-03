@@ -250,7 +250,7 @@ Do not expose these as completed product features until the corresponding servic
 5. The webhook validates the organization UUID, configured price, customer ownership, and existing subscription-to-tenant association before persistence
 6. It recalculates `organizations.plan` from current active/trialing subscriptions; the plan column is not writable by authenticated tenant users
 7. Existing active/trialing/past-due/incomplete subscriptions are managed through the Billing Portal rather than creating a second Checkout subscription
-8. RLS helper `auth.user_org_ids()` gates tenant data access
+8. RLS helper `app_private.user_org_ids()` gates tenant data access
 
 ---
 
@@ -261,14 +261,14 @@ The hardest part of multi-tenant SaaS on Supabase is avoiding infinite recursion
 ```sql
 -- Instead of joining organization_members inside each policy (causes recursion),
 -- a SECURITY DEFINER function caches the lookup:
-CREATE FUNCTION auth.user_org_role(org_id UUID)
+CREATE FUNCTION app_private.user_org_role(org_id UUID)
 RETURNS TEXT AS $$
   SELECT role FROM organization_members
   WHERE user_id = auth.uid() AND org_id = $1
 $$ LANGUAGE sql STABLE SECURITY DEFINER;
 ```
 
-Every table policy calls `auth.user_org_role()` instead of querying `organization_members` directly. See `supabase/migrations/001_initial_schema.sql` for the full implementation.
+Every table policy calls `app_private.user_org_role()` instead of querying `organization_members` directly. The helper functions live in the non-PostgREST-exposed `app_private` schema; only authenticated users receive schema usage and function execution, and anon/PUBLIC access is revoked. See `supabase/migrations/20261203000100_initial_schema.sql` for the full implementation.
 
 ---
 
