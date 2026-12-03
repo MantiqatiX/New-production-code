@@ -37,3 +37,44 @@ export function isApiKeyRecordActive(
   const expiry = new Date(record.expires_at).getTime()
   return Number.isFinite(expiry) && expiry > now
 }
+
+
+export interface ApiKeyRateLimitResult {
+  allowed: boolean
+  limit: number
+  remaining: number
+  retryAfterSeconds: number
+}
+
+/** Parse the server-only database rate-limit result and reject malformed RPC data. */
+export function parseApiKeyRateLimitResult(value: unknown): ApiKeyRateLimitResult | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+
+  const record = value as Record<string, unknown>
+  if (
+    typeof record.allowed !== 'boolean' ||
+    !Number.isInteger(record.limit) ||
+    typeof record.limit !== 'number' ||
+    record.limit < 1 ||
+    !Number.isInteger(record.remaining) ||
+    typeof record.remaining !== 'number' ||
+    record.remaining < 0 ||
+    record.remaining > record.limit ||
+    !Number.isInteger(record.retry_after_seconds) ||
+    typeof record.retry_after_seconds !== 'number' ||
+    record.retry_after_seconds < 0 ||
+    record.retry_after_seconds > 86400
+  ) {
+    return null
+  }
+
+  if (record.allowed && record.retry_after_seconds !== 0) return null
+  if (!record.allowed && record.retry_after_seconds < 1) return null
+
+  return {
+    allowed: record.allowed,
+    limit: record.limit,
+    remaining: record.remaining,
+    retryAfterSeconds: record.retry_after_seconds,
+  }
+}
