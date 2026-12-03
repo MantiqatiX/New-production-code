@@ -129,14 +129,16 @@ jobs:
       - name: Install and audit hash-pinned Python dependencies
         working-directory: templates/python-api
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r requirements.lock
-          python -m pip install --disable-pip-version-check "pip-audit==2.10.1"
-          pip-audit --require-hashes -r requirements.lock
+          python -m venv "${RUNNER_TEMP}/p3-python-api"
+          "${RUNNER_TEMP}/p3-python-api/bin/python" -m pip install --require-hashes -r requirements.lock
+
+          python -m venv "${RUNNER_TEMP}/p3-pip-audit"
+          "${RUNNER_TEMP}/p3-pip-audit/bin/python" -m pip install --disable-pip-version-check "pip-audit==2.10.1"
+          "${RUNNER_TEMP}/p3-pip-audit/bin/pip-audit" --require-hashes -r requirements.lock
 
       - name: Run Python API tests
         working-directory: templates/python-api
-        run: python -m unittest discover -s tests -v
+        run: "${RUNNER_TEMP}/p3-python-api/bin/python" -m unittest discover -s tests -v
 
       - name: Build and smoke-test Node API container
         shell: bash
