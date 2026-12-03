@@ -145,7 +145,9 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Browser roles cannot read stored API-key digests.
 - [x] API-key revocation UI is aligned with owner/creator authorization.
 - [x] Browser access to webhook signing secrets is restricted.
-- [ ] Verify API-key authentication middleware before advertising API keys as usable credentials.
+- [x] Add a server-only API-key verifier that hashes Bearer credentials, rejects revoked/expired keys, and updates last-used metadata.
+- [x] Add `GET /api/v1/whoami` as a reference route protected by the API-key verifier; every future `/api/v1` route must call the helper explicitly.
+- [ ] Complete route-level authorization, per-key scopes, rate limits, and abuse tests before exposing broader API resources.
 - [ ] Implement outbound webhook delivery, retries, signing, and management UI before claiming webhook delivery is complete.
 
 ### 5. Build, CI, and release engineering
@@ -162,7 +164,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [ ] Verify the remote Supabase Project Settings → API Exposed schemas excludes `private`; local `config.toml` does not change remote dashboard settings.
 - [ ] Resolve all dependency, secret, and CodeQL findings.
 
-## Level 2 — Release gates
+## Latest API-key authentication implementation\n\n- `lib/api-keys/core.ts` strictly parses a single `Authorization: Bearer sk_...` credential and hashes valid generated keys with SHA-256.\n- `lib/api-keys/server.ts` uses the server-only service-role client to look up the digest, reject revoked/expired credentials, and conditionally update `last_used_at`. Raw keys and digests are never returned.\n- `GET /api/v1/whoami` is the reference machine-authenticated route. The proxy exempts only this route from cookie-session authentication; each additional public API route must invoke `authenticateApiKey()` and implement its own resource authorization.\n- Unit tests cover valid/invalid Bearer parsing and stable SHA-256 hashing. CI for this change is pending; rate limits, key scopes, and broad route authorization remain open.\n\n## Level 2 — Release gates
 
 | Gate | State | Evidence required |
 |---|---|---|
@@ -172,7 +174,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 | Authentication | Pending | End-to-end auth lifecycle tests pass |
 | Invitations | In progress | Existing-member, expiry, mismatch, successful acceptance, and reuse passed in CI run 327; parallel acceptance and delivery retry scenarios remain |
 | Billing | In progress | Local event idempotency/lease fencing and past-due entitlement unit tests pass; Stripe test-mode checkout, renewal, failure, cancellation, delayed/out-of-order delivery and checkout concurrency remain |
-| API security | In progress | Sensitive JSON caching is disabled; route-level authorization, rate limiting, and abuse tests remain |
+| API security | In progress | API-key Bearer verification and a protected reference route have been added; CI verification is pending. Route-level authorization, rate limiting, and abuse tests remain |
 | CI/build | **Passed through run 334** | 25 migrations, SQL security suites, lint, TypeScript, billing unit tests, production build, and extracted-package checks passed on commit fa86d78 |
 | Independent reuse | **Passed in CI (temporary extraction)** | Clean-directory extraction, `npm ci`, local Supabase migration replay, SQL checks, unit tests, lint, typecheck, and build passed in CI runs 328 and 334; remote project setup remains pending |
 | Production certification | **Blocked** | Every required gate above passes |
