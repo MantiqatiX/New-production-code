@@ -45,6 +45,7 @@ That's **4 weeks before you write a single line of your actual product**. This k
 
 - React Email 6.11.18 uses the unified `react-email` package for components and preview tooling.
 - Supabase CLI 3.5.0 is used for local database lifecycle and schema type generation.
+- The application uses `@supabase/ssr` 0.12.7 and `@supabase/supabase-js` 2.120.0.
 - CI runs on Node.js 24.
 
 ## Tech stack
