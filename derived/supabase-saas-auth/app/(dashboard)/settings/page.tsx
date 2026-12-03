@@ -4,7 +4,6 @@ import { revalidatePath } from 'next/cache'
 
 export const metadata = { title: 'Settings' }
 
-// Server Action — runs on the server, no API route needed
 async function updateProfile(formData: FormData) {
   'use server'
 
@@ -12,15 +11,24 @@ async function updateProfile(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const full_name = (formData.get('full_name') as string)?.trim()
-  if (!full_name) return // validated client-side too
+  const nameValue = formData.get('full_name')
+  const fullName = typeof nameValue === 'string' ? nameValue.trim() : ''
+  if (!fullName || fullName.length > 100) {
+    redirect('/settings?status=profile_error')
+  }
 
-  await supabase
+  const { error } = await supabase
     .from('profiles')
-    .update({ full_name, updated_at: new Date().toISOString() })
+    .update({ full_name: fullName })
     .eq('id', user.id)
 
+  if (error) {
+    console.error('Profile update failed:', error)
+    redirect('/settings?status=profile_error')
+  }
+
   revalidatePath('/settings')
+  redirect('/settings?status=profile_saved')
 }
 
 async function changePassword(formData: FormData) {
@@ -30,16 +38,31 @@ async function changePassword(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const password = formData.get('password') as string
-  const confirm  = formData.get('confirm') as string
+  const passwordValue = formData.get('password')
+  const confirmValue = formData.get('confirm')
+  const password = typeof passwordValue === 'string' ? passwordValue : ''
+  const confirm = typeof confirmValue === 'string' ? confirmValue : ''
 
-  if (!password || password !== confirm || password.length < 8) return
+  if (!password || password !== confirm || password.length < 8) {
+    redirect('/settings?status=password_error')
+  }
 
-  await supabase.auth.updateUser({ password })
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) {
+    console.error('Password update failed:', error)
+    redirect('/settings?status=password_error')
+  }
+
   revalidatePath('/settings')
+  redirect('/settings?status=password_saved')
 }
 
-export default async function SettingsPage() {
+type SettingsPageProps = {
+  searchParams: Promise<{ status?: string }>
+}
+
+export default async function SettingsPage({ searchParams }: SettingsPageProps) {
+  const { status } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -50,15 +73,32 @@ export default async function SettingsPage() {
     .eq('id', user.id)
     .single()
 
+  const notices: Record<string, { kind: 'success' | 'error'; text: string }> = {
+    profile_saved: { kind: 'success', text: 'Profile changes saved.' },
+    profile_error: { kind: 'error', text: 'Profile changes could not be saved. Check the name and try again.' },
+    password_saved: { kind: 'success', text: 'Password updated successfully.' },
+    password_error: { kind: 'error', text: 'Password could not be updated. Check the confirmation and try again.' },
+  }
+  const notice = status ? notices[status] : undefined
+
   return (
     <div className="p-6 max-w-2xl mx-auto">
-      {/* Header */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
         <p className="mt-1 text-sm text-gray-500">Manage your account information and security.</p>
       </div>
 
-      {/* Profile section */}
+      {notice && (
+        <div
+          role={notice.kind === 'error' ? 'alert' : 'status'}
+          className={notice.kind === 'error'
+            ? 'mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700'
+            : 'mb-6 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700'}
+        >
+          {notice.text}
+        </div>
+      )}
+
       <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
         <h2 className="text-base font-semibold text-gray-900 mb-1">Profile</h2>
         <p className="text-sm text-gray-500 mb-5">Update your display name.</p>
@@ -108,7 +148,6 @@ export default async function SettingsPage() {
         </form>
       </div>
 
-      {/* Change password section */}
       <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
         <h2 className="text-base font-semibold text-gray-900 mb-1">Password</h2>
         <p className="text-sm text-gray-500 mb-5">Update your password. Must be at least 8 characters.</p>
@@ -151,16 +190,15 @@ export default async function SettingsPage() {
         </form>
       </div>
 
-      {/* Notifications section */}
       <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
         <h2 className="text-base font-semibold text-gray-900 mb-1">Notifications</h2>
         <p className="text-sm text-gray-500 mb-5">Choose what you want to be notified about.</p>
 
         <div className="space-y-4">
           {[
-            { key: 'new_member',   label: 'New team member',       desc: 'When someone joins your organization.' },
-            { key: 'invoice',      label: 'Billing & invoices',     desc: 'Payment receipts and subscription updates.' },
-            { key: 'security',     label: 'Security alerts',        desc: 'New sign-in from an unrecognized device.' },
+            { key: 'new_member', label: 'New team member', desc: 'When someone joins your organization.' },
+            { key: 'invoice', label: 'Billing & invoices', desc: 'Payment receipts and subscription updates.' },
+            { key: 'security', label: 'Security alerts', desc: 'New sign-in from an unrecognized device.' },
           ].map((item) => (
             <label key={item.key} className="flex items-start gap-3 cursor-pointer">
               <input
@@ -178,33 +216,11 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      {/* Danger zone */}
       <div className="bg-white rounded-xl border border-red-200 p-6">
         <h2 className="text-base font-semibold text-red-700 mb-1">Danger zone</h2>
         <p className="text-sm text-gray-500 mb-5">
-          These actions are permanent and cannot be undone.
+          Account deletion and global session revocation are not implemented in this starter yet.
         </p>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between py-3 border-b border-gray-100">
-            <div>
-              <p className="text-sm font-medium text-gray-800">Delete account</p>
-              <p className="text-xs text-gray-500">Permanently delete your account and all its data.</p>
-            </div>
-            <button className="px-3 py-1.5 bg-white border border-red-300 text-red-600 text-sm font-medium rounded-lg hover:bg-red-50 transition-colors">
-              Delete
-            </button>
-          </div>
-          <div className="flex items-center justify-between py-3">
-            <div>
-              <p className="text-sm font-medium text-gray-800">Sign out everywhere</p>
-              <p className="text-xs text-gray-500">Revoke all active sessions on all devices.</p>
-            </div>
-            <button className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">
-              Sign out all
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   )
