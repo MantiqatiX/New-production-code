@@ -1,10 +1,8 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  experimental: {
-    // Keep the email renderer on the server, outside browser bundles.
-    serverComponentsExternalPackages: ['react-email'],
-  },
+  // Keep the email renderer on the server, outside browser bundles.
+  serverExternalPackages: ['react-email'],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },
