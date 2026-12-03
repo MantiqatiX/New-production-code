@@ -10,13 +10,16 @@ const CheckoutSchema = z.object({
   orgId: z.string().uuid(),
 })
 
+const priceEntries: Array<[string | undefined, string]> = [
+  [process.env.STRIPE_PRICE_STARTER_MONTHLY, 'starter'],
+  [process.env.STRIPE_PRICE_STARTER_ANNUAL, 'starter'],
+  [process.env.STRIPE_PRICE_PRO_MONTHLY, 'pro'],
+  [process.env.STRIPE_PRICE_PRO_ANNUAL, 'pro'],
+]
 const configuredPrices = new Map<string, string>(
-  [
-    [process.env.STRIPE_PRICE_STARTER_MONTHLY, 'starter'],
-    [process.env.STRIPE_PRICE_STARTER_ANNUAL, 'starter'],
-    [process.env.STRIPE_PRICE_PRO_MONTHLY, 'pro'],
-    [process.env.STRIPE_PRICE_PRO_ANNUAL, 'pro'],
-  ].filter((entry): entry is [string, string] => Boolean(entry[0]))
+  priceEntries.filter((entry): entry is [string, string] =>
+    typeof entry[0] === 'string' && entry[0].length > 0
+  )
 )
 
 export async function POST(request: Request) {
@@ -87,9 +90,7 @@ export async function POST(request: Request) {
       client_reference_id: orgId,
       success_url: `${appUrl}/dashboard/billing?success=1`,
       cancel_url: `${appUrl}/dashboard/billing`,
-      subscription_data: {
-        metadata: { org_id: orgId, plan },
-      },
+      subscription_data: { metadata: { org_id: orgId, plan } },
       allow_promotion_codes: true,
     })
 
