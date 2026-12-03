@@ -1,0 +1,77 @@
+name: Template validation
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "templates/**"
+      - ".github/workflows/template-validation.yml"
+  pull_request:
+    paths:
+      - "templates/**"
+      - ".github/workflows/template-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: template-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node-starters:
+    name: Build Node.js starters
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.15.0"
+
+      - name: Test Node API
+        working-directory: templates/node-api
+        run: |
+          npm run check
+          npm test
+
+      - name: Build React + Vite
+        working-directory: templates/react-vite
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Build Next.js
+        working-directory: templates/nextjs
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+  python-api:
+    name: Test Python API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install API dependencies
+        working-directory: templates/python-api
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Python tests
+        working-directory: templates/python-api
+        run: python -m unittest discover -s tests -v
