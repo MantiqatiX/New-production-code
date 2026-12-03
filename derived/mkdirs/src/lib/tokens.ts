@@ -1,10 +1,12 @@
 import { getPasswordResetTokenByEmail } from "@/data/password-reset-token";
 import { getVerificationTokenByEmail } from "@/data/verification-token";
 import { hashOneTimeToken } from "@/lib/token-security";
+import { normalizeAccountEmail } from "@/lib/identity-security";
 import { sanityClient } from "@/sanity/lib/client";
 import { uuid } from "@sanity/uuid";
 
 export const generateVerificationToken = async (email: string) => {
+  email = normalizeAccountEmail(email);
   const token = `token.${uuid()}`;
 
   // expires in 1 hour
@@ -28,6 +30,7 @@ export const generateVerificationToken = async (email: string) => {
 };
 
 export const generatePasswordResetToken = async (email: string) => {
+  email = normalizeAccountEmail(email);
   const token = `token.${uuid()}`;
 
   // expires in 1 hour
