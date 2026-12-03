@@ -45,7 +45,7 @@ export function InviteEmail({
           <Hr style={hr} />
 
           <Text style={footer}>
-            If you weren't expecting this invitation, you can ignore this email.
+            If you weren&apos;t expecting this invitation, you can ignore this email.
           </Text>
           <Text style={footer}>
             Or copy this link:{' '}
