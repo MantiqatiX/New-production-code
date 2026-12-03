@@ -99,7 +99,7 @@ Migration 012 adds its invitation role constraint as `NOT VALID` so existing row
 The two-session owner-removal procedure is documented in `supabase/checks/owner_concurrency_two_session_test.md` and must also be run separately under READ COMMITTED and REPEATABLE READ. Database integration tests do not replace that concurrency verification.
 
 For a hosted project, explicitly select the intended remote target and review each command before using any remote CLI command. A local test must never target a production database.
- 
+
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
