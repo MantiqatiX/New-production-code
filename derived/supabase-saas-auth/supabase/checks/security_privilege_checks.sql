@@ -68,6 +68,18 @@ BEGIN
     RAISE EXCEPTION 'authenticated role cannot revoke an API key';
   END IF;
 
+  IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'SELECT')
+     OR has_column_privilege('anon', 'public.api_keys', 'key_hash', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.api_keys', 'SELECT')
+     OR has_table_privilege('anon', 'public.api_keys', 'SELECT') THEN
+    RAISE EXCEPTION 'browser-facing roles can read stored API key digests';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'key_prefix', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.api_keys', 'name', 'SELECT') THEN
+    RAISE EXCEPTION 'authenticated role lost safe API key metadata read access';
+  END IF;
+
   IF has_table_privilege('authenticated', 'public.api_keys', 'DELETE') THEN
     RAISE EXCEPTION 'authenticated role can hard-delete API key records instead of revoking them';
   END IF;
