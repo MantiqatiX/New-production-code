@@ -8,11 +8,23 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### Proxy route boundary
+- Narrowed the machine API proxy exception to the exact `GET /api/v1/whoami` path; nested paths and other methods remain session-protected.
+- Added route-policy unit tests for public prefixes and the exact machine endpoint.
+
+### CI verification
+- CI run 352 passed all 26 migrations, API-key usage/privilege regression tests, application quality checks, and clean package extraction checks.
+
 ### API-key usage tracking and database guard
 - Added migration 026 so only `service_role` may update `api_keys.last_used_at`; API key identity, tenant, hash, expiry, and creator remain immutable.
 - Extended local SQL regression coverage to prove authenticated users cannot update usage metadata and the trusted server role can update it for a valid key.
 
-### Machine API-key authentication\n- Added server-only SHA-256 Bearer-key verification, expiry/revocation checks, and `last_used_at` updates.\n- Added `GET /api/v1/whoami` as a reference API-key-protected endpoint and unit tests for credential parsing and hashing.\n- Added an explicit proxy exception for the reference endpoint only; additional API routes must authenticate and authorize keys themselves.\n\n### Framework baseline refresh
+### Machine API-key authentication
+- Added server-only SHA-256 Bearer-key verification, expiry/revocation checks, and `last_used_at` updates.
+- Added `GET /api/v1/whoami` as a reference API-key-protected endpoint and unit tests for credential parsing and hashing.
+- Added an explicit proxy exception for the reference endpoint only; additional API routes must authenticate and authorize keys themselves.
+
+### Framework baseline refresh
 - Upgrade `@supabase/ssr` to 0.12.7 and `@supabase/supabase-js` to 2.120.0 to align with the generated PostgREST v12 database type definitions.
 - Upgrade ESLint to the maintained 10.16.0 release; the previous ESLint 9 maintenance line is withdrawn.
 - Move tenant RLS helper functions from the protected `auth` schema to the non-exposed `private` schema, with a forward migration that updates existing policies.

@@ -190,7 +190,13 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 
 ---
 
-### API-key protected reference endpoint\n\n`GET /api/v1/whoami` accepts a generated key in the `Authorization: Bearer sk_...` header. The server hashes the raw credential and looks up only its SHA-256 digest through a server-only service-role client; the digest is never returned. Revoked and expired keys are rejected, and accepted use updates `last_used_at`. Credentials in query strings and cookies are not accepted. The endpoint returns only the organization ID and safe key metadata.\n\nFor new endpoints, call `authenticateApiKey(request)` before doing any work and then enforce the permissions required by that endpoint. The helper authenticates a key and supplies its organization/user identity; it does not automatically authorize access to every resource.\n\n### App Router URL map
+### API-key protected reference endpoint
+
+`GET /api/v1/whoami` accepts a generated key in the `Authorization: Bearer sk_...` header. The server hashes the raw credential and looks up only its SHA-256 digest through a server-only service-role client; the digest is never returned. Revoked and expired keys are rejected, and accepted use updates `last_used_at`. Credentials in query strings and cookies are not accepted. The endpoint returns only the organization ID and safe key metadata.
+
+For new endpoints, call `authenticateApiKey(request)` before doing any work and then enforce the permissions required by that endpoint. The helper authenticates a key and supplies its organization/user identity; it does not automatically authorize access to every resource.
+
+### App Router URL map
 
 The `(dashboard)` directory is a Next.js route group and does not become part of the URL:
 
@@ -252,7 +258,7 @@ This is an application starter, not a finished multi-tenant SaaS product. The fo
 
 - Analytics and revenue metrics are placeholders until an analytics and billing reporting source is connected.
 - The billing UI currently exposes monthly Checkout options; annual price IDs are configured but an annual/monthly selector is not implemented.
-- API keys can be created, listed, revoked, and verified server-side with `authenticateApiKey()`. `GET /api/v1/whoami` is a protected reference endpoint. Every additional `/api/v1` route must call the helper explicitly; the proxy only exempts the reference endpoint from cookie-session authentication. Rate limiting, per-key scopes, and endpoint-specific authorization still need product-specific implementation.
+- API keys can be created, listed, revoked, and verified server-side with `authenticateApiKey()`. `GET /api/v1/whoami` is a protected reference endpoint. Only this exact GET path is exempted from proxy cookie-session authentication; nested paths and other HTTP methods are not exempt. Every additional `/api/v1` route must call the helper explicitly. Rate limiting, per-key scopes, and endpoint-specific authorization still need product-specific implementation.
 - Webhook signing-secret storage is protected from browser reads, but an outbound event dispatcher, retry queue, and webhook-management UI are not included.
 - Notification delivery and mark-as-read work; user-level notification preference persistence is not implemented.
 - Team invitations and membership listing are included; member role-change and removal controls are not included in the UI.

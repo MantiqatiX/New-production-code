@@ -1,21 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import type { Database } from '@/lib/database.types'
 import { NextResponse, type NextRequest } from 'next/server'
-
-const PUBLIC_ROUTES = [
-  '/',
-  '/login',
-  '/signup',
-  '/forgot-password',
-  '/reset-password',
-  '/auth/callback',
-  '/invite',
-  '/pricing',
-  '/api/webhooks',
-  // This machine endpoint authenticates its own Authorization Bearer API key.
-  '/api/v1/whoami',
-  '/api/auth/trigger',
-]
+import { isPublicRoute } from '@/lib/routing/public-routes'
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -55,10 +41,10 @@ export async function proxy(request: NextRequest) {
   }
 
   const pathname = request.nextUrl.pathname
-  const isPublicRoute = PUBLIC_ROUTES.some(route => pathname === route || pathname.startsWith(route + '/'))
+  const isPublic = isPublicRoute(pathname, request.method)
 
   // Redirect unauthenticated users away from protected routes
-  if (!user && !isPublicRoute) {
+  if (!user && !isPublic) {
     if (pathname.startsWith('/api/')) {
       return withSessionCookies(NextResponse.json(
         { error: 'Unauthorized' },

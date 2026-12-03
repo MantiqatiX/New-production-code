@@ -44,7 +44,16 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - ESLint, TypeScript, five billing entitlement unit tests, and production build passed.
 - The latest package was extracted into a clean temporary directory; `npm ci`, local Supabase migration replay, SQL privilege/RLS/concurrency checks, unit tests, lint, typecheck, and production build passed from the extracted copy.
 
-### Verification boundary
+#### Run 351 — machine API-key authentication baseline
+- [Run 351](https://github.com/MantiqatiX/New-production-code/actions/runs/47199761362), commit `7cdc248a275b294b6c61c17d831c44df1231e0b5`.
+- Both jobs passed for the server-side Bearer-key helper, API-key parsing/hash/expiry unit tests, local schema generation, lint, TypeScript, billing tests, production build, and the database privilege/RLS suite. A follow-up database guard change was then added to cover the `last_used_at` trigger interaction.
+
+### Run 352 — API-key usage guard and 26-migration verification
+- [Run 352](https://github.com/MantiqatiX/New-production-code/actions/runs/47200712276), commit `94648f2252d9c8caefeb1fc2429fce35cf4a234c`.
+- Both jobs passed. All 26 migrations replayed on disposable local Supabase; privilege checks and functional RLS tests passed, including authenticated denial and service-role success for `api_keys.last_used_at`.
+- Generated database types, ESLint, TypeScript, billing/API-key unit tests, production build, clean package extraction, `npm ci`, local migration replay, and the extracted copy's SQL/unit/lint/typecheck/build checks passed.
+
+## Verification boundary
 - CI uses disposable local Supabase containers and placeholder build environment values. It does not verify real OAuth provider settings, confirmation/recovery email delivery, Stripe test-mode checkout/payment flows, remote Supabase dashboard settings, or production secrets.
 - The extraction test proves clean-directory reuse and build/database setup; it does not provision a new remote Supabase project or prove a production runtime deployment.
 
@@ -77,6 +86,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Migration 022 preserves pending invitations when an existing member tries to accept.
 - [x] Migration 023 serializes owner demotion/removal through the parent organization row.
 - [x] Migration 024 moves tenant RLS helpers into the non-exposed `private` schema and updates the policies that call them.
+- [x] Migration 026 allows only `service_role` to update API-key usage metadata while retaining authenticated revoke-only access.
 - [x] Supabase CLI timestamp naming is used for the complete migration chain.
 - [x] A successful CI run replayed migrations 001–021 before migrations 022–024 were added.
 - [x] Replay all 24 timestamped migrations on the verified branch head; CI run 316 completed the local database reset successfully.
@@ -87,10 +97,11 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] RLS is enabled on core tenant tables, including the Stripe webhook event ledger (service_role only).
 - [x] Column-level protections reviewed for profiles, invitations, API keys, notifications, organizations, and webhooks.
 - [x] Privilege regression script checks RLS, sensitive columns, RPC grants, trigger-only functions, and that only service_role can access the Stripe event ledger and its functions.
-- [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, invitation lifecycle, profile trigger and atomic onboarding, Stripe event deduplication/retry/lease fencing, and last-owner protection.
+- [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, invitation lifecycle, profile trigger and atomic onboarding, API-key usage tracking vs. browser-role denial, Stripe event deduplication/retry/lease fencing, and last-owner protection.
 - [x] Two-session owner-removal harness passed at READ COMMITTED and REPEATABLE READ in CI runs 316, 321, 324, and 327.
 - [x] Two-session Stripe duplicate-delivery claim test passed in CI runs 332 and 334.
 - [x] Re-ran privilege and functional SQL checks against the complete 25-migration chain in CI run 334.
+- [x] Replayed all 26 migrations and ran the expanded API-key usage regression checks successfully in CI run 352.
 
 ### 2. Authentication and identity
 
@@ -165,19 +176,26 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [ ] Verify the remote Supabase Project Settings → API Exposed schemas excludes `private`; local `config.toml` does not change remote dashboard settings.
 - [ ] Resolve all dependency, secret, and CodeQL findings.
 
-## Latest API-key authentication implementation\n\n- `lib/api-keys/core.ts` strictly parses a single `Authorization: Bearer sk_...` credential and hashes valid generated keys with SHA-256.\n- `lib/api-keys/server.ts` uses the server-only service-role client to look up the digest, reject revoked/expired credentials, and conditionally update `last_used_at`. Raw keys and digests are never returned.\n- `GET /api/v1/whoami` is the reference machine-authenticated route. The proxy exempts only this route from cookie-session authentication; each additional public API route must invoke `authenticateApiKey()` and implement its own resource authorization.\n- Unit tests cover valid/invalid Bearer parsing and stable SHA-256 hashing. Run 351 passed the helper's lint, TypeScript, build, and unit-test checks, but did not yet test the database trigger interaction. Migration 026 and a service-role-vs-authenticated SQL regression assertion now cover that interaction; the next CI run must pass before this integration gate is marked complete. Rate limits, key scopes, and broad route authorization remain open.\n\n## Level 2 — Release gates
+## Latest API-key authentication implementation
+
+- `lib/api-keys/core.ts` strictly parses a single `Authorization: Bearer sk_...` credential and hashes valid generated keys with SHA-256.
+- `lib/api-keys/server.ts` uses the server-only service-role client to look up the digest, reject revoked/expired credentials, and conditionally update `last_used_at`. Raw keys and digests are never returned.
+- `GET /api/v1/whoami` is the reference machine-authenticated route. The proxy exempts only this route from cookie-session authentication; each additional public API route must invoke `authenticateApiKey()` and implement its own resource authorization.
+- Unit tests cover valid/invalid Bearer parsing and stable SHA-256 hashing. Run 351 passed the helper's lint, TypeScript, build, and unit-test checks. Run 352 passed migration 026 and the service-role-vs-authenticated SQL regression assertion. Rate limits, key scopes, broad route authorization, and abuse testing remain open.
+
+## Level 2 — Release gates
 
 | Gate | State | Evidence required |
 |---|---|---|
-| Schema/migrations | **Passed in CI** | All 25 timestamped migrations replayed cleanly in CI run 334 |
-| RLS/privileges | **Passed in CI** | Privilege, functional RLS, invitation, onboarding, and Stripe lease checks passed in CI run 334 |
+| Schema/migrations | **Passed in CI** | All 26 timestamped migrations replayed cleanly in CI run 352 |
+| RLS/privileges | **Passed in CI** | Privilege/functional RLS checks, invitation/onboarding cases, Stripe lease tests, and API-key usage tracking passed in CI run 352 |
 | Owner concurrency | **Passed in CI** | Owner-removal concurrency and duplicate Stripe event two-session tests passed in CI run 334 |
 | Authentication | Pending | End-to-end auth lifecycle tests pass |
 | Invitations | In progress | Existing-member, expiry, mismatch, successful acceptance, and reuse passed in CI run 327; parallel acceptance and delivery retry scenarios remain |
 | Billing | In progress | Local event idempotency/lease fencing and past-due entitlement unit tests pass; Stripe test-mode checkout, renewal, failure, cancellation, delayed/out-of-order delivery and checkout concurrency remain |
 | API security | In progress | API-key Bearer verification and a protected reference route have been added; CI verification is pending. Route-level authorization, rate limiting, and abuse tests remain |
-| CI/build | **Passed through run 334** | 25 migrations, SQL security suites, lint, TypeScript, billing unit tests, production build, and extracted-package checks passed on commit fa86d78 |
-| Independent reuse | **Passed in CI (temporary extraction)** | Clean-directory extraction, `npm ci`, local Supabase migration replay, SQL checks, unit tests, lint, typecheck, and build passed in CI runs 328 and 334; remote project setup remains pending |
+| CI/build | **Passed through run 352** | 26 migrations, SQL security suites, lint, TypeScript, billing/API-key unit tests, production build, and extracted-package checks passed on commit 94648f2 |
+| Independent reuse | **Passed in CI (temporary extraction)** | Clean-directory extraction, `npm ci`, all 26 local migrations, SQL checks, unit tests, lint, typecheck, and build passed in CI run 352; remote project setup remains pending |
 | Production certification | **Blocked** | Every required gate above passes |
 
 ## Current change stack
