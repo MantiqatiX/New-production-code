@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 
 const UpdateProfileSchema = z.object({
-  full_name: z.string().min(1, 'Name is required').max(100),
+  full_name: z.string().trim().min(1, 'Name is required').max(100),
   avatar_url: z.string().url().optional().or(z.literal('')),
 })
 
@@ -43,7 +43,8 @@ export async function PATCH(request: Request) {
     .eq('id', user.id)
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('Profile API update failed:', error)
+    return NextResponse.json({ error: 'Unable to update profile' }, { status: 500 })
   }
 
   return NextResponse.json({ success: true })
@@ -65,7 +66,8 @@ export async function GET() {
     .single()
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('Profile API lookup failed:', error)
+    return NextResponse.json({ error: 'Unable to load profile' }, { status: 500 })
   }
 
   return NextResponse.json({ profile: data })
