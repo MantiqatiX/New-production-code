@@ -34,6 +34,10 @@ jobs:
         with:
           node-version: "22.15.0"
 
+      - name: Test imported MantiqatiX shared helpers
+        working-directory: templates/mantiqatix-core
+        run: node --test tests/*.test.mjs
+
       - name: Test Node API
         working-directory: templates/node-api
         run: |
