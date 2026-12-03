@@ -38,6 +38,12 @@ jobs:
         working-directory: templates/static-site
         run: node --test tests/*.test.mjs
 
+      - name: Test authentication, webhook and background-worker examples
+        run: |
+          node --test templates/auth/tests/*.test.mjs
+          node --test templates/webhook/tests/*.test.mjs
+          node --test templates/background-worker/tests/*.test.mjs
+
       - name: Install, audit and test Node API from lockfile
         working-directory: templates/node-api
         run: |
