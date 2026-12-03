@@ -13,21 +13,23 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 5. Create a project-specific architecture and deployment plan.
 6. Configure secrets in the deployment platform or GitHub Actions secrets. Never commit real credentials.
 7. Complete the [production readiness gate](docs/PRODUCTION-READINESS.md) and security checklist before launch.
+8. Adapt the [P4 operations and recovery pack](docs/P4-OPERATIONS-AND-RECOVERY.md) and record project-specific restore, alert, incident and rollback evidence before release.
 
 ## Repository map
 
 - `docs/` — architecture, deployment, data protection, incident response, backup/restore, release and readiness guidance, including the [P4 operations and recovery standard](docs/P4-OPERATIONS-AND-RECOVERY.md), [restore drill evidence record](docs/P4-RESTORE-DRILL-RECORD.md), and [rollback runbook](docs/P4-ROLLBACK-RUNBOOK.md), and the [P3 test and release evidence gate](docs/P3-TEST-AND-RELEASE-GATE.md), plus the [reuse decision matrix](docs/REUSE-DECISION-MATRIX.md), [template inventory](docs/TEMPLATE-INVENTORY-AND-GAPS.md), [external-source catalog](docs/EXTERNAL-SOURCE-CATALOG.md), [import rules](docs/EXTERNAL-SOURCE-IMPORTS.md), and [2026-12-03 source completeness/reuse audit](docs/SOURCE-COMPLETENESS-AUDIT-2026-12-03.md), and [isolated vendor build results](docs/VENDOR-BUILD-VALIDATION-RESULTS-2026-12-03.md), and [source quality/readiness audit](docs/SOURCE-QUALITY-AUDIT.md).
+- `ops/p4/` — reusable operations contract, provider-neutral runbooks and evidence templates for environment separation, secret handling, restore, alert delivery, incident response and rollback. The default contract intentionally remains NOT CONFIGURED / NOT RUN.
 - `templates/` — runnable static-site, React/Vite, Next.js, Node.js API and Python API starters; a server-side auth guard; signed webhook and background-worker examples; and a disposable PostgreSQL RLS contract. Provider-specific identity setup, durable event/queue adapters, container scanning and production operations still require project integration. See the [template inventory and verification gaps](docs/TEMPLATE-INVENTORY-AND-GAPS.md) before treating a starter example as a production system.
 - `derived/` — independently hardened working copies (currently the Supabase SaaS starter); fixes and validation never alter the preserved upstream snapshots. Each derived copy records its source revision, license and known validation limits.
 - `external-vendor/` — complete, independently pinned public-source snapshots for a directory application, a Supabase SaaS starter, and a multi-vendor marketplace. These are committed files, not submodules, and are not integrated into one another or MantiqatiX.
-- `.github/workflows/` — baseline CI, dependency review, CodeQL, OpenSSF Scorecard, source snapshot verification and isolated vendor build probes.
+- `.github/workflows/` — baseline CI, P4 operations-contract validation, dependency review, CodeQL, OpenSSF Scorecard, source snapshot verification and isolated vendor build probes.
 - `.github/ISSUE_TEMPLATE/` — consistent bug and feature reports.
 
 ## Principles
 
 - Secure defaults and least privilege.
 - No secrets in source control.
-- Separate development, staging and production environments.
+- Separate development, preview and production environments.
 - Explicit database migrations and tested backup/restore procedures.
 - Observable deployments with a rollback path.
 - Automated checks before merging.
@@ -40,6 +42,8 @@ This repository is an independent reusable library. It does not build, deploy or
 ## Important
 
 This baseline does not make an application production-ready by itself. Production readiness depends on the actual code, infrastructure, data sensitivity, threat model, operational requirements and successful verification in the target environment. The workflows validate this repository's baseline, build the runnable React/Vite and Next.js starters, test the Node.js and Python API starters, and run selected code/supply-chain checks. They do not test or certify every downstream application.
+
+The P4 checker validates only contract structure and safe defaults. It does not configure cloud providers, inspect live secrets, execute a backup, restore data, deliver alerts or perform rollback. See the [P4 operations pack](docs/P4-OPERATIONS-AND-RECOVERY.md).
 
 The dependency-review and Scorecard workflows have GitHub plan and visibility requirements. Review [GitHub setup](docs/GITHUB-SETUP.md) before switching this repository to private or reusing these workflows elsewhere.
 
