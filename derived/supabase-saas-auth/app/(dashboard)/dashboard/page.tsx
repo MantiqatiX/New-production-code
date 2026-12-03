@@ -49,9 +49,9 @@ export default async function DashboardPage() {
         <div className="space-y-3">
           {[
             { label: 'Create your account', done: true },
-            { label: 'Invite team members', done: false, href: '/dashboard/team' },
-            { label: 'Set up billing', done: false, href: '/dashboard/billing' },
-            { label: 'Connect your first integration', done: false, href: '/dashboard/settings' },
+            { label: 'Invite team members', done: false, href: '/team' },
+            { label: 'Set up billing', done: false, href: '/billing' },
+            { label: 'Connect your first integration', done: false, href: '/settings' },
           ].map((item) => (
             <div key={item.label} className="flex items-center gap-3">
               <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
