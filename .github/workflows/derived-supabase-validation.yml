@@ -96,6 +96,9 @@ jobs:
       - name: Install frozen dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Regenerate Sanity schema and TypeScript contracts
+        run: pnpm typegen
+
       - name: GROQ query-builder regression tests
         run: pnpm test
 
@@ -109,9 +112,22 @@ jobs:
           src/data/blog.ts
           src/data/account.ts
           src/lib/payment-security.ts
+          src/lib/workflow-security.mjs
+          src/lib/token-security.ts
+          src/lib/discord.ts
+          src/lib/mail.ts
+          src/lib/submission.ts
           src/app/api/webhook/route.ts
           src/actions/create-checkout-session.ts
+          src/actions/publish.ts
+          src/actions/edit.ts
           src/sanity/schemas/documents/order/order.ts
+          src/sanity/schemas/documents/auth/verification-token.ts
+          src/sanity/schemas/documents/auth/password-reset-token.ts
+          tests/payment-security.test.ts
+          tests/workflow-security.test.mjs
+          tests/token-security.test.ts
+          scripts/migrate-one-time-tokens.ts
 
       - name: TypeScript validation
         run: pnpm exec tsc --noEmit
