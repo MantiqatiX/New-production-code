@@ -95,7 +95,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unable to create API key' }, { status: 500 })
   }
 
-  return NextResponse.json({ key: rawKey, meta: data }, { status: 201 })
+  return NextResponse.json(
+    { key: rawKey, meta: data },
+    { status: 201, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+  )
 }
 
 // DELETE /api/api-keys — revoke a key
