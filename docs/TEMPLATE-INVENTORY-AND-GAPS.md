@@ -21,10 +21,10 @@
 | Folder | Current contents | What it does not provide |
 |---|---|---|
 | `supabase/` | Setup guidance, env example and one illustrative RLS-protected profiles migration | No complete Auth implementation, tenant model, Storage policy pack, generated types, test harness or deployment automation |
-| `auth/` | Provider-neutral checklist for authentication, authorization and operations | No login UI, provider SDK setup, session implementation or executable tests |
-| `webhook/` | Guidance for signature verification, idempotency, replay protection and retries | No provider-specific endpoint, event table, queue or test fixture |
-| `background-worker/` | Operational design checklist for retries, idempotency, concurrency and monitoring | No runnable worker, queue adapter, persistence schema or tests |
-| `docker/` | Container-hardening guidance | Not a complete Dockerfile or container build/test workflow |
+| `auth/` | Provider-backed server-side Bearer-session guard, fail-closed resource authorization and negative/positive tests | Still requires a real identity-provider verifier, login/recovery/MFA lifecycle, session revocation, cookie/CSRF policy and database permission adapter |
+| `webhook/` | Runnable HMAC-signed webhook handler with raw-body signature checks, replay window, body limit, event-store claim contract and tests | No provider-specific signing adapter or durable event-store/queue implementation; production processing must be idempotent |
+| `background-worker/` | Runnable worker loop with concurrency, bounded exponential retries, dead-letter handoff, fail-stop queue error behavior and graceful shutdown tests | No durable queue/lease adapter, persistence schema, job scheduler or deployed monitoring |
+| `docker/` | Container-hardening guidance; the Node API starter also includes a non-root Dockerfile and CI runtime smoke check | Generic image vulnerability scan, SBOM/provenance and production deployment proof remain open |
 
 These folders are useful engineering guidance, but must not be described as complete systems or production-ready implementations.
 
@@ -44,17 +44,29 @@ The four MantiqatiX helper tests passed in a historical, separate workflow step 
 
 [Repository checks run 47112939825](https://github.com/MantiqatiX/New-production-code/actions/runs/47112939825) also passed on the later repository documentation commit.
 
-### What has not been verified
+### P3 capability test update — 2026-12-04
 
-- Real static-site browser, responsive, link-navigation and assistive-technology checks; the Node smoke tests are not a full accessibility audit.
-- Real authentication provider configuration or account recovery.
-- Supabase Auth, RLS, Storage, multi-tenant isolation or migration rollback against a live or disposable Supabase database.
-- Webhook signature/replay/idempotency behavior in executable code.
-- Background queue delivery, retry and dead-letter behavior.
-- Docker image build, vulnerability scan, SBOM or runtime hardening.
-- Production deployment, monitoring, backup/restore drill or rollback.
+Local isolated validation on Node.js 22.16.0 passed:
+- Authentication guard: **6/6** tests.
+- Webhook handler: **5/5** tests.
+- Background worker: **5/5** tests.
+- Static site: **9/9** tests.
+- Node API: **2/2** tests.
+- Python API: **2/2** tests using the runner's already-installed FastAPI/Uvicorn packages; this is not an install-from-lock verification.
 
-A passing starter build is not evidence that downstream project operations are ready.
+These are local source tests, not the exact-head GitHub Actions result. The Node API template declares Node.js 26, and the locked install, Docker, disposable PostgreSQL, dependency audit and CodeQL checks must be read from CI before those gates can be marked passed.
+
+### What remains not verified or incomplete
+
+- Provider-specific authentication configuration, account lifecycle, session revocation and MFA.
+- Durable webhook event persistence/atomic claims and real provider signature fixtures.
+- Durable worker queue adapter, leases, scheduling, dead-letter monitoring and production replay controls.
+- Full browser, responsive, keyboard and assistive-technology checks.
+- Docker image vulnerability scan, SBOM and provenance.
+- Staging deployment, production secrets, monitoring, alert delivery, backup/restore drill and rollback.
+- Real Supabase Auth/JWT behavior and tenant-level RLS integration; the disposable PostgreSQL contract covers only the illustrative profiles migration.
+
+A passing source-level example test does not prove its external provider or production adapter is configured.
 
 ## 3. Dependency reproducibility gaps
 
@@ -75,12 +87,12 @@ Do not create lockfiles by hand or copy one project's lockfile into another star
 
 ## 5. Prioritized completion work
 
-1. Add a generic, executable authentication example with server-validated sessions, logout and tests; keep provider choice explicit.
-2. Add a runnable Supabase adapter example with safe SSR clients, server-only admin client, migrations, RLS tests and disposable-database integration checks.
-3. Add executable provider-neutral webhook and worker examples with idempotency persistence, retries and tests.
-4. Add lockfile generation and `npm ci` to JS starter workflows.
-5. Add static-site accessibility/link verification and Docker image build/security checks.
-6. Keep all new examples stack-scoped and isolated; do not merge them with Mercur, Mkdirs or the Supabase SaaS Auth snapshot.
+1. Connect the auth guard to one explicitly selected, maintained identity provider and test signup/login/recovery/logout/MFA/session revocation in a disposable provider environment.
+2. Implement a durable Supabase/PostgreSQL event-store adapter for webhook claims and a durable queue/lease adapter for workers; test concurrency, retries, abandoned leases and dead-letter replay.
+3. Extend the current profiles-only PostgreSQL policy contract to real Supabase CLI/Auth/JWT and tenant/branch isolation tests.
+4. Add real browser tests for the static site and React/Next.js starters, including mobile viewport and keyboard-only journeys.
+5. Add container vulnerability scanning, SBOM/provenance and a controlled staging deployment with health, rollback and recovery evidence.
+6. Keep examples stack-scoped and isolated; do not merge them with vendor snapshots or MantiqatiX-specific project code.
 
 ## 6. Decision
 
