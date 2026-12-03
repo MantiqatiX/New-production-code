@@ -76,44 +76,30 @@ cp .env.example .env.local
 # Fill in all values — see comments in .env.example
 ```
 
-### 3. Run database migrations
+### 3. Run database migrations and local tests
 
-For local development and database tests, this package includes `supabase/config.toml` targeting an isolated PostgreSQL 17 stack. Start it with `npm run db:start`, open the local Studio at `http://127.0.0.1:54323`, and use its SQL Editor to apply the migration files below in order. Do not paste these migrations into a hosted project when you intend to run local tests.
+The package includes an isolated Supabase configuration targeting PostgreSQL 17. Migration filenames use Supabase's 14-digit timestamp format, so the CLI can replay the entire chain in order.
 
-The SQL files in this starter are a numbered sequence. For this copy, apply them in order through the Supabase SQL Editor unless you have converted the filenames to the timestamp format required by your Supabase CLI workflow.
+From this package directory:
 
-Run these files in order:
+```bash
+npm run db:start
+npm run db:reset
+npx supabase db query --file supabase/checks/security_privilege_checks.sql
+npm run db:test
+npm run db:stop
+```
 
-1. `001_initial_schema.sql`
-2. `003_notifications_triggers.sql`
-3. `004_audit_log.sql`
-4. `005_accept_invitation.sql`
-5. `006_notification_compatibility.sql`
-6. `007_security_hardening.sql`
-7. `008_member_profile_relationship.sql`
-8. `009_atomic_organization_onboarding.sql`
-9. `010_membership_role_guard.sql`
-10. `011_organization_settings_admin_access.sql`
-11. `012_invitation_and_webhook_access.sql`
-12. `013_organization_plan_write_protection.sql`
-13. `014_invite_acceptance_completes_onboarding.sql`
-14. `015_invitation_token_server_only.sql`
-15. `016_invitation_and_api_key_write_guards.sql`
-16. `017_profile_write_guards.sql`
-17. `018_notification_write_guards.sql`
-18. `019_membership_completes_onboarding.sql`
-19. `020_trigger_function_execute_guards.sql`
-20. `021_invitation_existing_member_guard.sql`
-21. `022_owner_removal_serialization.sql`
+Supabase CLI v3 runs database commands against the local stack by default. These commands intentionally do not use `--remote`; do not add it when testing this starter locally. `db:reset` drops and recreates only the local development database before replaying every migration. The pgTAP suite is in `supabase/tests/rls_invitation_notifications.test.sql`.
 
-`002_onboarding.sql` is documentation only and adds no database objects. Do not skip migrations 005–019: they complete invitation acceptance, notification compatibility, security hardening, team profile joins, atomic first-owner onboarding, organization-role safeguards, organization settings RLS, invitation role constraints, server-only webhook signing-secret access, billing-controlled organization plan protection, onboarding completion for invited users, and server-only reads of invitation bearer tokens, narrow invitation/API-key write privileges, protected profile onboarding fields, system-generated notification content, server-side onboarding completion when an organization membership is created, removal of direct EXECUTE privileges from trigger-only functions, and prevention of invitation consumption when the accepting user is already a member, and transaction-safe owner removal checks.
+Migration 002 from the upstream source was documentation only and has been moved to [ONBOARDING_MIDDLEWARE_NOTES.md](docs/ONBOARDING_MIDDLEWARE_NOTES.md); it is not part of the database migration chain. The numbered database migrations 001 and 003–022 are preserved in their original order with timestamped filenames.
 
 Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs. Migration 020 revokes direct execution of trigger-only functions from browser-facing roles; installed triggers continue to run normally. Migration 021 returns `already_member` without consuming a pending invitation when the user already belongs to the target organization, including a concurrent duplicate-membership attempt. Migration 022 serializes owner demotions/deletions through an organization-row write so concurrent transactions cannot both validate against an outdated owner set; cascading organization deletion is allowed.
 
-After applying the migrations to the local stack, run `supabase/checks/security_privilege_checks.sql` in the local Studio SQL Editor. It raises an exception if browser roles regain access to invitation/webhook secrets or the organization plan column. Run `npm run db:test` to execute the pgTAP suite. The two-session owner-removal procedure is documented in `supabase/checks/owner_concurrency_two_session_test.md` and remains a separate manual test under READ COMMITTED and REPEATABLE READ. Run `npm run db:stop` when finished.
+The two-session owner-removal procedure is documented in `supabase/checks/owner_concurrency_two_session_test.md` and must also be run separately under READ COMMITTED and REPEATABLE READ. Database integration tests do not replace that concurrency verification.
 
-For a hosted project, explicitly link the intended project and review each command target before using any remote CLI command.
-
+For a hosted project, explicitly select the intended remote target and review each command before using any remote CLI command. A local test must never target a production database.
+ 
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
