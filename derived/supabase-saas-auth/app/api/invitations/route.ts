@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   // failure does not create a second live token for the same recipient.
   const { data: existingInvitation, error: existingInvitationError } = await supabase
     .from('invitations')
-    .select('token')
+    .select('token, role')
     .eq('org_id', orgId)
     .eq('email', email)
     .is('accepted_at', null)
@@ -81,6 +81,20 @@ export async function POST(request: Request) {
   }
 
   let token = existingInvitation?.token
+
+  if (existingInvitation && existingInvitation.role !== role) {
+    const { error: roleUpdateError } = await supabase
+      .from('invitations')
+      .update({ role, invited_by: user.id })
+      .eq('org_id', orgId)
+      .eq('token', existingInvitation.token)
+      .is('accepted_at', null)
+
+    if (roleUpdateError) {
+      console.error('Pending invitation role update failed:', roleUpdateError)
+      return NextResponse.json({ error: 'Unable to update pending invitation' }, { status: 500 })
+    }
+  }
 
   if (!token) {
     // The insert remains subject to the invitations table's RLS policy.
