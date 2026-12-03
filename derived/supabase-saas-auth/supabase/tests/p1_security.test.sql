@@ -606,4 +606,38 @@ END;
 $p1test$;
 
 
+
+-- API-key verifiers are server-only. Browsers can list safe metadata and
+-- perform one-way revocation, while creation and all verifier access stay
+-- behind the authenticated server route using service_role.
+DO $p1test$
+BEGIN
+  IF has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'SELECT')
+     OR has_column_privilege('anon', 'public.api_keys', 'key_hash', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.api_keys', 'key_hash', 'UPDATE') THEN
+    RAISE EXCEPTION 'Browser clients retain access to API-key verifier hashes';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'key_prefix', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.api_keys', 'revoked_at', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated users are missing safe API-key metadata or revocation access';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.api_keys', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.api_keys', 'DELETE')
+     OR has_table_privilege('anon', 'public.api_keys', 'SELECT') THEN
+    RAISE EXCEPTION 'Browser roles retain forbidden API-key table privileges';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.api_keys', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.api_keys', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.api_keys', 'UPDATE')
+     OR NOT has_table_privilege('service_role', 'public.api_keys', 'DELETE') THEN
+    RAISE EXCEPTION 'Service role is missing API-key management privileges';
+  END IF;
+END;
+$p1test$;
+
+
 ROLLBACK;
