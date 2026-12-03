@@ -64,6 +64,29 @@ export async function POST(request: Request) {
     return noStoreJson({ error: 'Forbidden' }, { status: 403 })
   }
 
+  const { data: subscriptions, error: subscriptionError } = await supabase
+    .from('subscriptions')
+    .select('stripe_customer_id, status')
+    .eq('org_id', orgId)
+    .order('created_at', { ascending: false })
+
+  if (subscriptionError) {
+    console.error('Checkout subscription lookup failed:', subscriptionError)
+    return noStoreJson({ error: 'Unable to load billing customer' }, { status: 500 })
+  }
+
+  const subscription = subscriptions?.find((item) => item.stripe_customer_id) ?? null
+  const hasManageableSubscription = subscriptions?.some((item) =>
+    ['trialing', 'active', 'past_due', 'incomplete'].includes(item.status)
+  ) ?? false
+
+  if (hasManageableSubscription) {
+    return noStoreJson(
+      { error: 'An existing subscription must be managed from the billing portal.' },
+      { status: 409 }
+    )
+  }
+
   const appUrl = process.env.NEXT_PUBLIC_APP_URL
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY
   if (!appUrl || !stripeSecretKey) {
@@ -117,7 +140,8 @@ export async function POST(request: Request) {
       {
         mode: 'subscription',
         payment_method_types: ['card'],
-        customer_email: user.email ?? undefined,
+        customer: subscription?.stripe_customer_id ?? undefined,
+        customer_email: subscription?.stripe_customer_id ? undefined : user.email ?? undefined,
         line_items: [{ price: priceId, quantity: 1 }],
         client_reference_id: orgId,
         success_url: appUrl + '/billing?success=1',
