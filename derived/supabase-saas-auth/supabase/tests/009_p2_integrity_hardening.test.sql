@@ -78,7 +78,7 @@ END;
 $$;
 
 -- An expired invitation cannot be accepted.
-DO $
+DO $$
 DECLARE result JSONB;
 BEGIN
   result := public.accept_invitation(repeat('c', 64));
@@ -96,14 +96,14 @@ BEGIN
     RAISE EXCEPTION 'Unknown invitation token was not rejected: %', result;
   END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- Authenticated session without a user identity is rejected.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '', true);
 SELECT set_config('request.jwt.claims', '{}', true);
-DO $
+DO $$
 DECLARE result JSONB;
 BEGIN
   result := public.accept_invitation(repeat('a', 64));
@@ -111,7 +111,7 @@ BEGIN
     RAISE EXCEPTION 'Missing authenticated identity was not rejected: %', result;
   END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- Notification trigger and org_id persistence.
@@ -204,7 +204,7 @@ VALUES (
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","email":"member@example.test"}', true);
-DO $
+DO $$
 DECLARE blocked BOOLEAN := FALSE;
 BEGIN
   BEGIN
