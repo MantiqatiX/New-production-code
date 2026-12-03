@@ -19,16 +19,28 @@ export function NotificationsBell() {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
   const fetchNotifications = useCallback(async () => {
     setLoading(true)
+    setError(null)
     try {
       const res = await fetch('/api/notifications?limit=10')
-      if (!res.ok) return
-      const data = await res.json()
-      setNotifications(data.notifications ?? [])
-      setUnreadCount(data.unreadCount ?? 0)
+      const data = await res.json().catch(() => null) as
+        | { notifications?: Notification[]; unreadCount?: number; error?: string }
+        | null
+
+      if (!res.ok) {
+        setError(data?.error ?? 'Unable to load notifications.')
+        return
+      }
+
+      setNotifications(data?.notifications ?? [])
+      setUnreadCount(data?.unreadCount ?? 0)
+    } catch (requestError) {
+      console.error('Notification request failed:', requestError)
+      setError('Could not contact the server while loading notifications.')
     } finally {
       setLoading(false)
     }
@@ -54,25 +66,47 @@ export function NotificationsBell() {
   }, [open])
 
   async function markAllRead() {
-    await fetch('/api/notifications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ all: true }),
-    })
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
-    setUnreadCount(0)
+    setError(null)
+    try {
+      const response = await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ all: true }),
+      })
+      const payload = await response.json().catch(() => null) as { error?: string } | null
+      if (!response.ok) {
+        setError(payload?.error ?? 'Unable to mark notifications as read.')
+        return
+      }
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+      setUnreadCount(0)
+    } catch (requestError) {
+      console.error('Mark-all-read request failed:', requestError)
+      setError('Could not contact the server while updating notifications.')
+    }
   }
 
   async function markRead(id: string) {
-    await fetch('/api/notifications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: [id] }),
-    })
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    )
-    setUnreadCount((c) => Math.max(0, c - 1))
+    setError(null)
+    try {
+      const response = await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [id] }),
+      })
+      const payload = await response.json().catch(() => null) as { error?: string } | null
+      if (!response.ok) {
+        setError(payload?.error ?? 'Unable to update the notification.')
+        return
+      }
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+      )
+      setUnreadCount((c) => Math.max(0, c - 1))
+    } catch (requestError) {
+      console.error('Mark-read request failed:', requestError)
+      setError('Could not contact the server while updating the notification.')
+    }
   }
 
   const typeIcons: Record<string, string> = {
@@ -112,6 +146,12 @@ export function NotificationsBell() {
               </button>
             )}
           </div>
+
+          {error && (
+            <p role="alert" className="px-4 py-2 text-xs text-red-700 bg-red-50">
+              {error}
+            </p>
+          )}
 
           {/* List */}
           <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
