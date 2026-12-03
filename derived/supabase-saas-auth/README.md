@@ -1,6 +1,6 @@
 # Next.js + Supabase SaaS Starter Kit
 
-> Production-ready SaaS boilerplate — auth, multi-tenant orgs, Stripe billing, transactional emails, and 57 files ready to deploy. Ship in days, not weeks.
+> A Next.js + Supabase starter with authentication, organizations, roles, billing, transactional emails, and a dashboard. This is a reusable starting point, not a production-certified deployment. Configure and test it in an isolated environment before launch.
 
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org)
 [![Supabase](https://img.shields.io/badge/Supabase-ready-3ECF8E?logo=supabase)](https://supabase.com)
@@ -31,11 +31,11 @@ That's **4 weeks before you write a single line of your actual product**. This k
 | Feature | Details |
 |---------|---------|
 | **Auth** | Email/password + Google OAuth + forgot/reset. `@supabase/ssr` — uses `getUser()`, not `getSession()` |
-| **Multi-tenant orgs** | Owner, admin, member, viewer — enforced at DB level with RLS |
+| **Multi-tenant orgs** | Owner, admin, member, viewer — starter RLS policies are included; verify tenant isolation before production |
 | **Team invitations** | Token-based, email delivery, role assignment, pending invites list |
-| **Stripe billing** | Checkout + Billing Portal + 4 webhooks handled. Subscription status never drifts. |
+| **Stripe billing** | Checkout, Billing Portal, and subscription webhook handlers; verify payment and webhook scenarios in Stripe test mode |
 | **Transactional emails** | Welcome, invite, invoice — React Email + Resend |
-| **Notifications** | Real-time bell, unread badge, mark-as-read |
+| **Notifications** | Notification API, unread badge, and mark-as-read flow |
 | **API key management** | SHA-256 hashed, revocable, org-scoped, reveal-once on creation |
 | **Audit log** | Append-only, 12 event types, admin-only view, SECURITY DEFINER insert |
 | **Dashboard** | Sidebar, stats, settings, analytics placeholder |
@@ -82,14 +82,24 @@ cp .env.example .env.local
 ### 3. Run database migrations
 
 ```bash
-# Option A: Supabase CLI
+# Recommended: apply every versioned migration in order
 npx supabase link --project-ref YOUR_PROJECT_ID
 npx supabase db push
 
-# Option B: SQL editor
-# Paste supabase/migrations/001_initial_schema.sql and run
-# Then paste 003_notifications_triggers.sql
-# Then paste 004_audit_log.sql
+# Manual alternative: run these SQL files in order in the Supabase SQL Editor
+# 001_initial_schema.sql
+# 003_notifications_triggers.sql
+# 004_audit_log.sql
+# 005_accept_invitation.sql
+# 006_notification_compatibility.sql
+# 007_security_hardening.sql
+# 008_member_profile_relationship.sql
+# 009_atomic_organization_onboarding.sql
+#
+# 002_onboarding.sql is documentation only and adds no database objects.
+# Do not skip migrations 005–009: they complete invitation acceptance,
+# notification compatibility, security hardening, team profile joins,
+# and atomic first-owner onboarding.
 ```
 
 ### 4. Configure Supabase Auth
