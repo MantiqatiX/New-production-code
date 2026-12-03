@@ -55,3 +55,50 @@ test("rejects raw card storage and client-bundle secrets", () => {
   assert.ok(errors.some((error) => error.includes("Raw card data")));
   assert.ok(errors.some((error) => error.includes("client bundles")));
 });
+
+test("rejects a financial domain marked VERIFIED without implementation and review evidence", () => {
+  const candidate = structuredClone(contract);
+  candidate.accounting.status = "VERIFIED";
+  const errors = validateP5CommerceContract(candidate);
+  assert.ok(errors.some((error) => error.includes("accounting.implementation_ref")));
+  assert.ok(errors.some((error) => error.includes("accounting.evidence_ref")));
+  assert.ok(errors.some((error) => error.includes("accounting.reviewer")));
+  assert.ok(errors.some((error) => error.includes("accounting.verified_at_utc")));
+});
+
+test("accepts a domain marked VERIFIED only with complete UTC evidence", () => {
+  const candidate = structuredClone(contract);
+  Object.assign(candidate.orders, {
+    status: "VERIFIED",
+    implementation_ref: "src/orders/",
+    evidence_ref: "evidence://orders-state-machine-tests",
+    reviewer: "security-review",
+    verified_at_utc: "2026-12-04T10:00:00Z",
+  });
+  assert.deepEqual(validateP5CommerceContract(candidate), []);
+});
+
+test("requires provider sandbox and verification evidence before webhook VERIFIED", () => {
+  const candidate = structuredClone(contract);
+  candidate.webhooks.status = "VERIFIED";
+  const errors = validateP5CommerceContract(candidate);
+  assert.ok(errors.some((error) => error.includes("webhooks require provider and sandbox evidence")));
+  assert.ok(errors.some((error) => error.includes("webhooks.evidence_ref")));
+});
+
+test("requires an evidence-backed sandbox and reviewer before payment VERIFIED", () => {
+  const candidate = structuredClone(contract);
+  candidate.payments.status = "VERIFIED";
+  candidate.payments.provider = "example-provider";
+  candidate.payments.sandbox_evidence_ref = "evidence://sandbox";
+  const errors = validateP5CommerceContract(candidate);
+  assert.ok(errors.some((error) => error.includes("payments.implementation_ref")));
+  assert.ok(errors.some((error) => error.includes("payments.evidence_ref")));
+  assert.ok(errors.some((error) => error.includes("payments.reviewer")));
+});
+
+test("refuses to weaken settlement reconciliation controls", () => {
+  const candidate = structuredClone(contract);
+  candidate.settlements.unresolved_differences_must_block_close = false;
+  assert.ok(validateP5CommerceContract(candidate).some((error) => error.includes("unresolved_differences_must_block_close")));
+});
