@@ -88,7 +88,7 @@ Priority: **P1 / reuse**
 
 | Work package | Status | Evidence |
 |---|---|---|
-| P1.1 Supabase derived implementation | In progress | Migrations 001–013 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, protect notifications, serialize workspace creation and last-owner changes, restrict organization plan writes, and isolate API-key verifiers and webhook secrets from browser roles. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests, including a real concurrent workspace-bootstrap race test; latest result is pending. |
+| P1.1 Supabase derived implementation | In progress | Migrations 001–014 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, protect notifications, serialize workspace creation and last-owner changes, restrict organization plan writes, and isolate API-key verifiers and webhook secrets from browser roles. Migration 014 enforces immutable Stripe subscription tenant/customer bindings at the database write boundary, including `ON CONFLICT DO UPDATE` webhook upserts. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests, including a real concurrent workspace-bootstrap race test; latest result is pending. |
 | P1.2 Mkdirs derived implementation | Not started in this phase | Known blockers catalogued; remediation not yet verified |
 | P1.3 Mercur isolated validation | Not started in this phase | Upstream CI evidence only; destination runtime validation pending |
 | P1.4 Generic capability packs | Not started in this phase | Existing guides are not complete runnable modules |
@@ -96,7 +96,7 @@ Priority: **P1 / reuse**
 ## Latest P1.1 implementation update (2026-12-03)
 
 - Removed the redundant second `005` migration; the original `005_security_consistency.sql` remains the sole migration for notification schema consistency and API-key revocation guards.
-- Kept the migration sequence unique and ordered through `013_api_key_verifiers_server_only.sql`: migration 011 serializes initial workspace creation, migration 012 reserves webhook endpoint and signing-secret management for `service_role`, and migration 013 exposes only safe API-key metadata while keeping key hashes unreadable to browser roles.
+- Kept the migration sequence unique and ordered through `014_immutable_stripe_subscription_binding.sql`: migration 011 serializes initial workspace creation, migration 012 reserves webhook endpoint and signing-secret management for `service_role`, migration 013 exposes only safe API-key metadata while keeping key hashes unreadable to browser roles, and migration 014 makes persisted Stripe subscription tenant/customer bindings immutable.
 - Moved custom tenant lookup functions out of Supabase-managed `auth` into a non-exposed `private` schema, with explicit grants for authenticated RLS evaluation and no anonymous access.
 - Pinned security-definer and trigger function search paths, made authorization guard triggers explicitly invoker-only, narrowed organization membership and invitation role changes, and revoked direct notification insert/delete privileges.
 - Invitation acceptance now checks the canonical `auth.users` email and confirmation state, locks the invitation row, preserves pending invitations for existing members, and prevents a consumed token from recreating a removed member. Migration 009 normalizes token case and further hardens notification read-state transitions.
@@ -145,7 +145,7 @@ Priority: **P1 / reuse**
 - Extended `p1_security.test.sql` to fail when the user-row lock or membership guard is absent.
 - **Verification limit:** the new SQL assertion verifies the lock is present in the deployed function definition. A true two-session race test is still required before claiming concurrent runtime behavior is fully verified.
 
-## P1.1 database-enforced Stripe binding — 2026-12-04
+## P1.1 database-enforced Stripe binding — 2026-12-03
 
 - Added migration `014_immutable_stripe_subscription_binding.sql`. Once a subscription has a non-null Stripe subscription ID, updates cannot change its organization, Stripe subscription ID, or Stripe customer ID.
 - The guard runs on the database write path, so it also rejects a conflicting `INSERT ... ON CONFLICT DO UPDATE` from two concurrent webhook deliveries; application-side lookup/validation alone cannot provide this guarantee.
