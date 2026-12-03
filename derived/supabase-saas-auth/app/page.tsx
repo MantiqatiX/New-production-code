@@ -16,7 +16,14 @@ export default async function RootPage() {
       .single()
 
     if (!profile?.onboarding_completed) {
-      redirect('/onboarding')
+      const { data: membership } = await supabase
+        .from('organization_members')
+        .select('org_id')
+        .eq('user_id', user.id)
+        .limit(1)
+        .maybeSingle()
+
+      if (!membership) redirect('/onboarding')
     }
 
     redirect('/dashboard')
