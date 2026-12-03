@@ -143,4 +143,4 @@ Detailed findings and test matrix: [BILLING_AUDIT.md](BILLING_AUDIT.md).
 - PR #14: invitation consistency, owner-removal serialization, and initial pgTAP coverage.
 - PR #15: lint/build, patched dependency tree, timestamped Supabase migrations, and local database integration in CI.
 
-All three are draft/unmerged work. The changes have not been applied to a live Supabase project.
+All four are draft/unmerged work. The changes have not been applied to a live Supabase project.
