@@ -1,0 +1,101 @@
+# P1 — Reusable Foundation Hardening
+
+**Branch:** `phase/p1-reusable-foundation`  
+**Started:** 2026-12-03  
+**Status:** In progress  
+**Boundary:** This work remains an independent reusable library. It is not an integration with MantiqatiX.
+
+## Objective
+
+Turn the P0 source-acquisition baseline into reusable, independently validated capabilities. Preserve every upstream snapshot under `external-vendor/` byte-for-byte; all remediation belongs in separately named derived implementations or generic templates.
+
+## P1 acceptance rules
+
+- No source snapshot is edited in place.
+- No project-specific credentials, URLs, branding, or database IDs are introduced into generic templates.
+- A feature is marked complete only with executable tests or a documented external verification result.
+- Build success alone does not certify authentication, authorization, RLS, billing, webhooks, deployment, backups, or production readiness.
+- License and provenance metadata accompany every derived source.
+
+## Work packages
+
+### P1.1 — Supabase SaaS Auth derived implementation
+
+Priority: **P1 / security and correctness**
+
+1. Reconcile the missing `accept_invitation` RPC with a versioned migration. Validate the authenticated user, token, expiry, invited email, organization membership, and single-use semantics atomically.
+2. Reconcile notification schema, trigger, and API contracts. Use one canonical set of columns and test create/list/read transitions.
+3. Restrict API-key mutation so clients cannot alter ownership, key hashes, scopes, or metadata when only revocation is intended.
+4. Restrict webhook secret access to server-only code and verify webhook writes fail closed on database errors.
+5. Review every `SECURITY DEFINER` function for fixed `search_path`, least privilege, and explicit authorization.
+6. Generate database types from the reviewed schema; type SSR cookie callbacks; fix Next.js route parameter typing and React Email peer compatibility.
+7. Generate a real lockfile from the selected supported toolchain; use frozen/clean installs in CI.
+8. Add tests for invitation lifecycle, tenant isolation, notification lifecycle, API-key ownership/revocation, billing authorization, webhook idempotency, and RLS policies.
+
+**Exit evidence:** clean install, TypeScript, production build, migration application on a disposable Supabase database, passing automated authorization/RLS/webhook tests, and a recorded list of remaining external configuration requirements.
+
+### P1.2 — Mkdirs derived implementation
+
+Priority: **P1 / application security**
+
+1. Replace interpolated GROQ values with parameterized query values.
+2. Derive Stripe plan and Price ID from a server-side allow-list.
+3. Verify paid status, actual line items, amount/currency, listing ownership, and expected metadata before granting paid listing state.
+4. Make webhook order creation idempotent under duplicate and concurrent delivery; handle asynchronous payment events and partial downstream failures.
+5. Resolve static-analysis diagnostics only in the derived copy; do not run mutating lint commands against the preserved vendor source.
+6. Add tests for auth, listing ownership, GROQ parameterization, payment state transitions, webhook replay, and publish status.
+
+**Exit evidence:** frozen dependency install, read-only lint, production build using a controlled non-production Sanity project or deterministic fixtures, and passing security/regression tests.
+
+### P1.3 — Mercur derived deployment validation
+
+Priority: **P1 / operational readiness**
+
+1. Remove insecure production secret fallbacks; fail startup when required secrets are missing or weak.
+2. Verify public file storage URL, PostgreSQL, Redis, CORS, app URLs, Stripe Connect and payout callbacks.
+3. Ensure demo identities and seed credentials cannot be exposed in deployed environments.
+4. Run upstream build, integration, and E2E suites in an isolated staging environment.
+
+**Exit evidence:** reproducible install/build, passing integration/E2E suite, deployment configuration review, and documented rollback/staging evidence.
+
+### P1.4 — Generic reusable capability packs
+
+Priority: **P1 / reuse**
+
+1. Add a runnable provider-neutral authentication/session example with server-side authorization and tests.
+2. Add a Supabase adapter example with separate public/server-admin clients, versioned migrations, RLS policies, and disposable-database tests.
+3. Add executable webhook and background-worker examples with signature validation, idempotency persistence, bounded retries, and dead-letter behavior.
+4. Add deterministic lockfile/clean-install conventions to JavaScript starter workflows.
+5. Add static-site accessibility/link checks and Docker build/security checks.
+
+## Execution order
+
+1. P1.1 database and authorization blockers.
+2. P1.1 type/build reproducibility and regression tests.
+3. P1.2 payment and query security blockers.
+4. P1.3 production secret/configuration and isolated runtime validation.
+5. P1.4 generic capability packs and workflow coverage.
+
+## Current verified baseline (2026-12-03)
+
+- Three upstream snapshots are preserved: Mercur (7,313 files), Mkdirs (422), Supabase SaaS Auth (67); 7,802 upstream files total.
+- Snapshot path/mode/type/blob integrity was verified with zero missing or mismatched files.
+- Static-site, React/Vite, Next.js, Node API, and Python API starter checks passed in the recorded template workflow.
+- Supabase SaaS Auth derived build/type validation has known failures; Mkdirs has static-analysis and controlled-build gaps.
+- No live deployment, live payment, live email delivery, production database, or production backup/restore has been certified.
+
+## Status ledger
+
+| Work package | Status | Evidence |
+|---|---|---|
+| P1.1 Supabase derived implementation | Not started in this phase | Known blockers catalogued; remediation not yet verified |
+| P1.2 Mkdirs derived implementation | Not started in this phase | Known blockers catalogued; remediation not yet verified |
+| P1.3 Mercur isolated validation | Not started in this phase | Upstream CI evidence only; destination runtime validation pending |
+| P1.4 Generic capability packs | Not started in this phase | Existing guides are not complete runnable modules |
+
+## Explicit exclusions
+
+- Do not merge this repository or its runtime modules into MantiqatiX.
+- Do not modify `external-vendor/` source snapshots.
+- Do not mark any application production-ready based only on repository CI or template builds.
+- Do not add live credentials or connect to a user's production services as part of this phase.
