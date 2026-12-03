@@ -262,6 +262,10 @@ CREATE POLICY "notifications: mark own read"
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+-- Notification creation and deletion are server-owned operations. RLS remains
+-- an additional row-level boundary; table privileges reject these writes early.
+REVOKE INSERT, DELETE ON public.notifications FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.guard_notification_updates()
 RETURNS TRIGGER
 LANGUAGE plpgsql
