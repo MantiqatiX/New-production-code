@@ -1,0 +1,64 @@
+name: Derived Supabase SaaS Auth checks
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/derived-supabase-saas-auth.yml"
+      - "derived/supabase-saas-auth/**"
+  push:
+    branches:
+      - main
+      - "derived/**"
+    paths:
+      - ".github/workflows/derived-supabase-saas-auth.yml"
+      - "derived/supabase-saas-auth/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: derived-supabase-saas-auth-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, typecheck, and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: derived/supabase-saas-auth
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: placeholder-service-role-key
+      SUPABASE_AUTH_WEBHOOK_SECRET: placeholder-auth-webhook-secret
+      STRIPE_SECRET_KEY: sk_test_placeholder
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_placeholder
+      STRIPE_PRICE_STARTER_MONTHLY: price_starter_monthly
+      STRIPE_PRICE_STARTER_ANNUAL: price_starter_annual
+      STRIPE_PRICE_PRO_MONTHLY: price_pro_monthly
+      STRIPE_PRICE_PRO_ANNUAL: price_pro_annual
+      RESEND_API_KEY: re_placeholder
+      EMAIL_FROM: build@example.test
+      NEXT_PUBLIC_APP_URL: https://example.test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: Production build
+        run: npm run build
