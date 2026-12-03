@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useOrg } from '@/hooks/use-org'
+import { useUser } from '@/hooks/use-user'
 import { formatDate } from '@/lib/utils'
 import { Key, Plus, Trash2, Copy, Check, AlertTriangle } from 'lucide-react'
 
 interface ApiKey {
   id: string
+  user_id: string
   name: string
   key_prefix: string
   last_used_at: string | null
@@ -16,6 +18,7 @@ interface ApiKey {
 
 export default function ApiKeysPage() {
   const { membership, isAdmin, loading: orgLoading } = useOrg()
+  const { user } = useUser()
   const orgId = membership?.org_id
   const [keys, setKeys] = useState<ApiKey[]>([])
   const [loading, setLoading] = useState(true)
@@ -242,7 +245,7 @@ export default function ApiKeysPage() {
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Key</th>
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Last used</th>
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Created</th>
-                {isAdmin && <th className="px-4 py-3" />}
+                <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -267,8 +270,8 @@ export default function ApiKeysPage() {
                   <td className="px-4 py-3 text-sm text-gray-500">
                     {formatDate(key.created_at)}
                   </td>
-                  {isAdmin && (
-                    <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right">
+                    {(membership?.role === 'owner' || key.user_id === user?.id) && (
                       <button
                         onClick={() => revokeKey(key.id)}
                         disabled={revoking === key.id}
@@ -277,8 +280,8 @@ export default function ApiKeysPage() {
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
-                    </td>
-                  )}
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
