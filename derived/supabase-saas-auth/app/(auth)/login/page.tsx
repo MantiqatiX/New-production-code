@@ -28,7 +28,7 @@ export default function LoginPage() {
     setLoading(true)
     setError(null)
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
     if (error) {
       setError(error.message)
@@ -36,7 +36,18 @@ export default function LoginPage() {
       return
     }
 
-    router.push(getSafeRedirectPath())
+    let destination = getSafeRedirectPath()
+    if (data.user && destination !== '/onboarding' && !destination.startsWith('/invite/')) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('onboarding_completed')
+        .eq('id', data.user.id)
+        .maybeSingle()
+
+      if (!profile?.onboarding_completed) destination = '/onboarding'
+    }
+
+    router.push(destination)
     router.refresh()
   }
 
