@@ -6,6 +6,10 @@ on:
     paths:
       - "docs/VENDOR-BUILD-VALIDATION-REQUEST.md"
       - ".github/workflows/vendor-build-validation.yml"
+  pull_request:
+    paths:
+      - "derived/supabase-saas-auth/**"
+      - ".github/workflows/vendor-build-validation.yml"
   workflow_dispatch:
 
 permissions:
@@ -17,6 +21,7 @@ concurrency:
 
 jobs:
   mkdirs:
+    if: github.event_name != 'pull_request'
     name: Mkdirs isolated build
     runs-on: ubuntu-latest
     timeout-minutes: 35
