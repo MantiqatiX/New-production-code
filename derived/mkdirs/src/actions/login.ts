@@ -27,7 +27,7 @@ export async function login(
   const { email, password } = validatedFields.data;
   const existingUser = await getUserByEmail(email);
   if (!existingUser || !existingUser.email || !existingUser.password) {
-    return { status: "error", message: "User does not exist!" };
+    return { status: "error", message: "Unable to sign in. Check your credentials and email verification." };
   }
 
   if (!existingUser.emailVerified) {
@@ -40,7 +40,7 @@ export async function login(
     );
     return {
       status: "success",
-      message: "Please check your email for verification",
+      message: "Unable to sign in. Check your credentials and email verification.",
     };
   }
 
@@ -64,7 +64,7 @@ export async function login(
     if (error instanceof AuthError) {
       switch (error.type) {
         case "CredentialsSignin":
-          return { status: "error", message: "Invalid credentials!" };
+          return { status: "error", message: "Unable to sign in. Check your credentials and email verification." };
         default:
           return { status: "error", message: "Something went wrong!" };
       }
