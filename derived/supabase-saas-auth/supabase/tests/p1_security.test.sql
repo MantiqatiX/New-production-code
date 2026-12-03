@@ -28,7 +28,8 @@ VALUES
   ('20000000-0000-4000-8000-000000000001', 'p1-invitee@example.test', repeat('a', 64), 'member', '10000000-0000-4000-8000-000000000001', now() + interval '1 day'),
   ('20000000-0000-4000-8000-000000000001', 'someone-else@example.test', repeat('b', 64), 'member', '10000000-0000-4000-8000-000000000001', now() + interval '1 day'),
   ('20000000-0000-4000-8000-000000000001', 'p1-invitee@example.test', repeat('c', 64), 'viewer', '10000000-0000-4000-8000-000000000001', now() - interval '1 day'),
-  ('20000000-0000-4000-8000-000000000001', 'p1-unverified@example.test', repeat('f', 64), 'member', '10000000-0000-4000-8000-000000000001', now() + interval '1 day');
+  ('20000000-0000-4000-8000-000000000001', 'p1-unverified@example.test', repeat('f', 64), 'member', '10000000-0000-4000-8000-000000000001', now() + interval '1 day'),
+  ('20000000-0000-4000-8000-000000000001', 'p1-owner@example.test', repeat('g', 64), 'member', '10000000-0000-4000-8000-000000000001', now() + interval '1 day');
 
 INSERT INTO public.api_keys (id, org_id, user_id, name, key_hash, key_prefix)
 VALUES (
@@ -88,7 +89,7 @@ $$;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-DO $$
+DO $
 DECLARE
   v_result JSONB;
 BEGIN
@@ -97,7 +98,26 @@ BEGIN
     RAISE EXCEPTION 'Repeated invitation acceptance was not idempotent: %', v_result;
   END IF;
 END;
-$$;
+$;
+
+-- A user who already belongs to the organization must not consume a pending invite.
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+DO $
+DECLARE
+  v_result JSONB;
+BEGIN
+  v_result := public.accept_invitation(repeat('g', 64));
+  IF v_result ->> 'already_member' <> 'true' OR v_result ? 'error' THEN
+    RAISE EXCEPTION 'Existing member was not handled safely: %', v_result;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.invitations
+     WHERE token = repeat('g', 64) AND accepted_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Existing-member acceptance consumed a pending invitation';
+  END IF;
+END;
+$;
 
 -- A different email and an unverified email must not consume a token.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
@@ -198,11 +218,56 @@ BEGIN
      WHERE id = '30000000-0000-4000-8000-000000000001';
     RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: revoked API key was reactivated';
   EXCEPTION
-    WHEN SQLSTATE '42501' THEN
-      IF SQLERRM <> 'API keys may only be revoked' THEN RAISE; END IF;
+    WHEN SQLSTATE 'P0001' THEN
+      IF SQLERRM <> 'API keys may only be revoked once' THEN RAISE; END IF;
   END;
 END;
-$$;
+$;
+RESET ROLE;
+
+-- The trusted server may still update API-key usage metadata, and a consumed
+-- single-use token cannot recreate a member after that member is removed.
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+UPDATE public.api_keys
+   SET last_used_at = now()
+ WHERE id = '30000000-0000-4000-8000-000000000001';
+
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.api_keys
+     WHERE id = '30000000-0000-4000-8000-000000000001'
+       AND last_used_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Service role could not update API-key usage metadata';
+  END IF;
+END;
+$;
+
+DELETE FROM public.organization_members
+ WHERE org_id = '20000000-0000-4000-8000-000000000001'
+   AND user_id = '10000000-0000-4000-8000-000000000003';
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+DO $
+DECLARE
+  v_result JSONB;
+BEGIN
+  v_result := public.accept_invitation(repeat('a', 64));
+  IF v_result ->> 'error' <> 'invitation_already_used' THEN
+    RAISE EXCEPTION 'Consumed invitation recreated a removed member: %', v_result;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.organization_members
+     WHERE org_id = '20000000-0000-4000-8000-000000000001'
+       AND user_id = '10000000-0000-4000-8000-000000000003'
+  ) THEN
+    RAISE EXCEPTION 'Consumed invitation recreated a removed membership';
+  END IF;
+END;
+$;
 RESET ROLE;
 
 -- A tenant cannot orphan its organization by removing its last owner.
@@ -229,7 +294,7 @@ BEGIN
     RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: notification content was changed';
   EXCEPTION
     WHEN SQLSTATE '42501' THEN
-      IF SQLERRM <> 'Notification fields are immutable; only read_at may be set' THEN RAISE; END IF;
+      IF SQLERRM <> 'Notification content is immutable for end users' THEN RAISE; END IF;
   END;
 
   UPDATE public.notifications
