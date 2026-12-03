@@ -7,7 +7,7 @@ This folder contains a minimal HTTP API using Node.js built-in modules and no th
 - `src/server.js`: health/readiness routes, JSON status endpoint, safe default headers, exact-origin CORS allowlist, request timeout settings and graceful shutdown.
 - `src/server.test.js`: built-in Node test-runner coverage for health, status, CORS, 404 and method handling.
 - `package.json`: start, test and syntax-check scripts.
-- `.nvmrc`: Node.js 26 LTS baseline.
+- `.nvmrc`: Node.js 26 runtime baseline.
 
 ## Run locally
 
@@ -18,6 +18,17 @@ npm start
 ```
 
 Open `http://127.0.0.1:3000/health/live` to verify the process is responding. Configure `HOST=0.0.0.0` only when required by the deployment platform. Configure `CORS_ALLOWED_ORIGINS` with exact trusted origins separated by commas.
+
+## Container
+
+Build from this directory:
+
+```bash
+docker build -t node-api-starter .
+docker run --rm -p 3000:3000 node-api-starter
+```
+
+The image runs as the unprivileged `node` user and includes a liveness health check. Verify the health check with the container runtime used by your platform.
 
 ## Before production
 
