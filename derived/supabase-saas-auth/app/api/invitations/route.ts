@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { sendInviteEmail } from '@/lib/email'
 import { z } from 'zod'
 
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   // failure does not create a second live token for the same recipient.
   const { data: existingInvitation, error: existingInvitationError } = await supabase
     .from('invitations')
-    .select('token, role')
+    .select('id, role')
     .eq('org_id', orgId)
     .eq('email', email)
     .is('accepted_at', null)
@@ -80,14 +80,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unable to load pending invitation' }, { status: 500 })
   }
 
-  let token = existingInvitation?.token
+  let invitationId = existingInvitation?.id
 
   if (existingInvitation && existingInvitation.role !== role) {
     const { error: roleUpdateError } = await supabase
       .from('invitations')
       .update({ role, invited_by: user.id })
       .eq('org_id', orgId)
-      .eq('token', existingInvitation.token)
+      .eq('id', existingInvitation.id)
       .is('accepted_at', null)
 
     if (roleUpdateError) {
@@ -96,13 +96,13 @@ export async function POST(request: Request) {
     }
   }
 
-  if (!token) {
+  if (!invitationId) {
     // The insert remains subject to the invitations table's RLS policy.
     // Avoid using the service-role client for a user-authorized operation.
     const { data: invitation, error: invitationError } = await supabase
       .from('invitations')
       .insert({ org_id: orgId, email, role, invited_by: user.id })
-      .select('token')
+      .select('id')
       .single()
 
     if (invitationError || !invitation) {
@@ -110,7 +110,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unable to create invitation' }, { status: 500 })
     }
 
-    token = invitation.token
+    invitationId = invitation.id
+  }
+
+  // Invitation tokens are not readable by browser clients. Retrieve the token
+  // with the service-role client only inside this server-side email workflow.
+  const adminClient = createAdminClient()
+  const { data: storedInvitation, error: tokenError } = await adminClient
+    .from('invitations')
+    .select('token')
+    .eq('id', invitationId)
+    .single()
+
+  if (tokenError || !storedInvitation?.token) {
+    console.error('Invitation token lookup failed:', tokenError)
+    return NextResponse.json({ error: 'Unable to prepare invitation email' }, { status: 500 })
   }
 
   try {
@@ -119,7 +133,7 @@ export async function POST(request: Request) {
       invitedByName: profile?.full_name ?? profile?.email ?? user.email ?? 'A team administrator',
       orgName: org.name,
       role,
-      token,
+      token: storedInvitation.token,
     })
 
     if (emailResult.error) {
