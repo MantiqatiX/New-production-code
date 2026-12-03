@@ -7,6 +7,7 @@ import {
 import { getVerificationTokenByIdentifierAndToken } from "@/data/verification-token";
 import { SHOW_QUERY_LOGS } from "@/lib/constants";
 import { hashOneTimeToken } from "@/lib/token-security";
+import { normalizeAccountEmail, userDocumentIdForEmail } from "@/lib/identity-security";
 import { UserRole } from "@/types/user-role";
 import type { Adapter } from "@auth/core/adapters";
 import type { SanityClient } from "@sanity/client";
@@ -45,7 +46,8 @@ export function SanityAdapter(
         // const existingUser = await sanityClient.fetch(existingUserQry);
         // if (existingUser) return existingUser;
 
-        const existingUser = await getUserByEmail(user.email);
+        const normalizedEmail = normalizeAccountEmail(user.email);
+        const existingUser = await getUserByEmail(normalizedEmail);
         if (existingUser) {
           return {
             ...existingUser,
@@ -59,12 +61,12 @@ export function SanityAdapter(
           };
         }
 
-        const createdUser = await sanityClient.create({
+        const createdUser = await sanityClient.createIfNotExists({
           _type: options.schemas.user,
-          _id: `user.${uuid()}`,
+          _id: userDocumentIdForEmail(normalizedEmail),
           role: UserRole.USER,
           name: user.name,
-          email: user.email,
+          email: normalizedEmail,
           image: user.image,
           emailVerified: user.emailVerified,
         });
