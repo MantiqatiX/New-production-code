@@ -44,7 +44,7 @@ export async function login(
         message: "Unable to sign in. Check your credentials and email verification.",
       };
     }
-  } catch (rateLimitError) {
+  } catch {
     console.error("Login rate-limit service unavailable");
     return {
       status: "error",
