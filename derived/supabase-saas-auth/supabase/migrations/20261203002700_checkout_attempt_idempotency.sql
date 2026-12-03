@@ -207,7 +207,7 @@ REVOKE ALL ON FUNCTION public.claim_checkout_attempt(UUID, TEXT, TEXT, TEXT, TEX
 REVOKE ALL ON FUNCTION public.complete_checkout_attempt(UUID, UUID, TEXT, TEXT, TIMESTAMPTZ)
   FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.claim_checkout_attempt(UUID, TEXT, TEXT, UUID)
+GRANT EXECUTE ON FUNCTION public.claim_checkout_attempt(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, UUID)
   TO service_role;
 GRANT EXECUTE ON FUNCTION public.complete_checkout_attempt(UUID, UUID, TEXT, TEXT, TIMESTAMPTZ)
   TO service_role;
