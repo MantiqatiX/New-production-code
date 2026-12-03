@@ -32,6 +32,7 @@ VALUES
 -- Valid invitation succeeds once and replays are rejected.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","email":"member@example.test"}', true);
 
 DO $$
 DECLARE
@@ -52,6 +53,7 @@ $$;
 
 -- An unverified identity cannot accept an invitation.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","email":"unverified@example.test"}', true);
 DO $$
 DECLARE result JSONB;
 BEGIN
@@ -64,6 +66,7 @@ $$;
 
 -- An invitation for another email cannot be accepted.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000004","role":"authenticated","email":"other@example.test"}', true);
 DO $$
 DECLARE result JSONB;
 BEGIN
@@ -105,6 +108,7 @@ $$;
 
 -- Anonymous callers can execute policy helper functions but see no memberships.
 SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '{}', true);
 SET LOCAL ROLE anon;
 DO $$
 BEGIN
