@@ -46,6 +46,13 @@ jobs:
         working-directory: derived/supabase-saas-auth
         run: npm audit --audit-level=high
 
+      - name: Upload generated npm lockfile for reproducible install
+        uses: actions/upload-artifact@v4
+        with:
+          name: saas-auth-package-lock
+          path: derived/supabase-saas-auth/package-lock.json
+          retention-days: 2
+
       - name: Report dependency graph availability
         if: github.event_name == 'pull_request' && steps.dependency-review.outcome == 'failure'
         run: echo "::warning::GitHub Dependency Review API was unavailable. npm audit still ran; enable the repository dependency graph to restore full PR diff review."
