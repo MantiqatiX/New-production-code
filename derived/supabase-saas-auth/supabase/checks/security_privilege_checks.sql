@@ -171,6 +171,13 @@ BEGIN
     RAISE EXCEPTION 'accept_invitation does not protect pending invitations for existing members';
   END IF;
 
+  IF position(
+       'UPDATE public.organizations'
+       IN pg_get_functiondef('public.guard_organization_membership_mutation()'::regprocedure)
+     ) = 0 THEN
+    RAISE EXCEPTION 'owner removal guard does not serialize through the organization row';
+  END IF;
+
   -- Trigger functions are implementation details, not callable RPC endpoints.
   IF has_function_privilege('anon', 'public.set_updated_at()', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.set_updated_at()', 'EXECUTE')
