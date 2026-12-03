@@ -24,7 +24,7 @@
 | `auth/` | Provider-backed server-side Bearer-session guard, fail-closed resource authorization and negative/positive tests | Still requires a real identity-provider verifier, login/recovery/MFA lifecycle, session revocation, cookie/CSRF policy and database permission adapter |
 | `webhook/` | Runnable HMAC-signed webhook handler with raw-body signature checks, replay window, body limit, event-store claim contract and tests | No provider-specific signing adapter or durable event-store/queue implementation; production processing must be idempotent |
 | `background-worker/` | Runnable worker loop with concurrency, bounded exponential retries, dead-letter handoff, fail-stop queue error behavior and graceful shutdown tests | No durable queue/lease adapter, persistence schema, job scheduler or deployed monitoring |
-| `docker/` | Container-hardening guidance; the Node API starter also includes a non-root Dockerfile and CI runtime smoke check | Generic image vulnerability scan, SBOM/provenance and production deployment proof remain open |
+| `docker/` | Container-hardening guidance; the Node API starter includes a non-root Dockerfile, CI runtime smoke check, Trivy HIGH/CRITICAL image scan and CycloneDX SBOM artifact | Exact-head scan/SBOM execution, image provenance/attestation and production deployment proof remain open |
 
 These folders are useful engineering guidance, but must not be described as complete systems or production-ready implementations.
 
