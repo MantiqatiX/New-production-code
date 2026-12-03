@@ -97,6 +97,24 @@ BEGIN
     RAISE EXCEPTION 'authenticated role cannot revoke an API key';
   END IF;
 
+  IF NOT has_column_privilege('authenticated', 'public.api_keys', 'scopes', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.api_keys', 'scopes', 'INSERT') THEN
+    RAISE EXCEPTION 'authenticated role cannot read or create API key scopes';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.api_keys', 'scopes', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated role can rewrite API key scopes after creation';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_constraint
+     WHERE conrelid = 'public.api_keys'::regclass
+       AND conname = 'api_keys_scopes_allowed'
+  ) THEN
+    RAISE EXCEPTION 'API key allowed-scope constraint is missing';
+  END IF;
+
   IF has_column_privilege('authenticated', 'public.api_keys', 'last_used_at', 'UPDATE') THEN
     RAISE EXCEPTION 'authenticated role can rewrite API-key usage metadata';
   END IF;
