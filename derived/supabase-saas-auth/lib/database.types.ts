@@ -213,6 +213,13 @@ export type Database = {
     }
     Views: { [_ in never]: never }
     Functions: {
+      create_organization: {
+        Args: {
+          p_name: string
+          p_slug: string
+        }
+        Returns: string
+      }
       accept_invitation: {
         Args: { invite_token: string }
         Returns: Json
