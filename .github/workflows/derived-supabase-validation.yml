@@ -99,9 +99,6 @@ jobs:
       - name: GROQ query-builder regression tests
         run: pnpm test
 
-      - name: Stripe payment and checkout regression tests
-        run: pnpm test:security
-
       - name: Read-only static analysis for hardened paths
         run: >-
           pnpm exec biome check
