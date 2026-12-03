@@ -3,7 +3,6 @@ import Stripe from 'stripe'
 import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
 const PortalSchema = z.object({ orgId: z.string().uuid() })
 
 export async function POST(request: Request) {
@@ -47,6 +46,8 @@ export async function POST(request: Request) {
     .from('subscriptions')
     .select('stripe_customer_id')
     .eq('org_id', orgId)
+    .order('created_at', { ascending: false })
+    .limit(1)
     .maybeSingle()
 
   if (subscriptionError) {
@@ -59,14 +60,16 @@ export async function POST(request: Request) {
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL
-  if (!appUrl) {
+  const stripeSecretKey = process.env.STRIPE_SECRET_KEY
+  if (!appUrl || !stripeSecretKey) {
     return NextResponse.json({ error: 'Billing is not configured' }, { status: 503 })
   }
 
   try {
+    const stripe = new Stripe(stripeSecretKey)
     const portal = await stripe.billingPortal.sessions.create({
       customer: subscription.stripe_customer_id,
-      return_url: `${appUrl}/dashboard/billing`,
+      return_url: \`\${appUrl}/dashboard/billing\`,
     })
     return NextResponse.json({ url: portal.url })
   } catch (error) {
