@@ -1,7 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { slugify } from '@/lib/utils'
 import { Building2, Users } from 'lucide-react'
 
 export const metadata = { title: 'Organization settings' }
@@ -47,9 +46,9 @@ export default async function OrgPage() {
     .from('organization_members')
     .select('role, org_id, organizations(id, name, slug, plan, created_at)')
     .eq('user_id', user.id)
-    .order('created_at', { ascending: true })
+    .order('joined_at', { ascending: true })
     .limit(1)
-    .single()
+    .maybeSingle()
 
   if (!membership) redirect('/onboarding')
 

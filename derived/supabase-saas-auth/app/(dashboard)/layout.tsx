@@ -22,10 +22,12 @@ export default async function DashboardLayout({
       .eq('user_id', user.id)
       .order('joined_at', { ascending: true })
       .limit(1)
-      .single(),
+      .maybeSingle(),
   ])
 
-  const orgName = (orgMember?.organizations as { name: string } | null)?.name
+  if (!orgMember) redirect('/onboarding')
+
+  const orgName = (orgMember.organizations as { name: string } | null)?.name
 
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">

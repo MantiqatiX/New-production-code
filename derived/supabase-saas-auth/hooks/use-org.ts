@@ -22,35 +22,51 @@ interface OrgState {
   canManageMembers: boolean
 }
 
+const EMPTY_STATE: OrgState = {
+  membership: null,
+  loading: false,
+  isOwner: false,
+  isAdmin: false,
+  canManageMembers: false,
+}
+
 /**
- * useOrg — returns the current user's primary organization membership.
- * Pass orgId to look up a specific org, or omit to get the user's first org.
+ * useOrg returns the user's primary organization membership.
+ * Pass orgId to look up a specific organization.
  */
 export function useOrg(orgId?: string | null): OrgState {
   const [state, setState] = useState<OrgState>({
-    membership: null,
+    ...EMPTY_STATE,
     loading: true,
-    isOwner: false,
-    isAdmin: false,
-    canManageMembers: false,
   })
-
   const supabase = createClient()
 
   useEffect(() => {
-    let query = supabase
-      .from('organization_members')
-      .select('org_id, role, organizations(id, name, slug, plan)')
+    let cancelled = false
 
-    if (orgId) {
-      query = query.eq('org_id', orgId) as typeof query
-    } else {
-      query = query.order('created_at', { ascending: true }).limit(1) as typeof query
-    }
+    async function loadMembership() {
+      let query = supabase
+        .from('organization_members')
+        .select('org_id, role, organizations(id, name, slug, plan)')
 
-    query.single().then(({ data }) => {
+      if (orgId) {
+        query = query.eq('org_id', orgId) as typeof query
+      } else {
+        // organization_members stores joined_at, not created_at.
+        query = query.order('joined_at', { ascending: true }).limit(1) as typeof query
+      }
+
+      const { data, error } = await query.maybeSingle()
+      if (cancelled) return
+
+      if (error) {
+        console.error('Unable to load organization membership:', error.message)
+        setState(EMPTY_STATE)
+        return
+      }
+
       if (!data) {
-        setState({ membership: null, loading: false, isOwner: false, isAdmin: false, canManageMembers: false })
+        setState(EMPTY_STATE)
         return
       }
 
@@ -60,14 +76,20 @@ export function useOrg(orgId?: string | null): OrgState {
         org: data.organizations as OrgMembership['org'],
       }
 
+      const canManageMembers = ['owner', 'admin'].includes(membership.role)
       setState({
         membership,
         loading: false,
         isOwner: membership.role === 'owner',
-        isAdmin: ['owner', 'admin'].includes(membership.role),
-        canManageMembers: ['owner', 'admin'].includes(membership.role),
+        isAdmin: canManageMembers,
+        canManageMembers,
       })
-    })
+    }
+
+    void loadMembership()
+    return () => {
+      cancelled = true
+    }
   }, [orgId, supabase])
 
   return state
