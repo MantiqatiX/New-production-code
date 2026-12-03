@@ -5,6 +5,29 @@ import { createAdminClient } from '@/lib/supabase/server'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
 
+const priceEntries: Array<[string | undefined, string]> = [
+  [process.env.STRIPE_PRICE_STARTER_MONTHLY, 'starter'],
+  [process.env.STRIPE_PRICE_STARTER_ANNUAL, 'starter'],
+  [process.env.STRIPE_PRICE_PRO_MONTHLY, 'pro'],
+  [process.env.STRIPE_PRICE_PRO_ANNUAL, 'pro'],
+]
+const PRICE_TO_PLAN = new Map<string, string>(
+  priceEntries.filter((entry): entry is [string, string] =>
+    typeof entry[0] === 'string' && entry[0].length > 0
+  )
+)
+
+const STATUS_TO_DATABASE: Record<string, 'trialing' | 'active' | 'past_due' | 'canceled' | 'incomplete'> = {
+  trialing: 'trialing',
+  active: 'active',
+  past_due: 'past_due',
+  unpaid: 'past_due',
+  paused: 'past_due',
+  canceled: 'canceled',
+  incomplete: 'incomplete',
+  incomplete_expired: 'canceled',
+}
+
 export async function POST(request: Request) {
   const body = await request.text()
   const headersList = await headers()
@@ -14,16 +37,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Missing signature' }, { status: 400 })
   }
 
-  let event: Stripe.Event
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
+  if (!webhookSecret) {
+    console.error('Stripe webhook secret is not configured')
+    return NextResponse.json({ error: 'Webhook is not configured' }, { status: 503 })
+  }
 
+  let event: Stripe.Event
   try {
-    event = stripe.webhooks.constructEvent(
-      body,
-      signature,
-      process.env.STRIPE_WEBHOOK_SECRET!
-    )
-  } catch (err) {
-    console.error('Stripe webhook signature verification failed:', err)
+    event = stripe.webhooks.constructEvent(body, signature, webhookSecret)
+  } catch (error) {
+    console.error('Stripe webhook signature verification failed:', error)
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
   }
 
@@ -34,10 +58,15 @@ export async function POST(request: Request) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session
         if (session.mode === 'subscription' && session.subscription) {
-          const subscription = await stripe.subscriptions.retrieve(
-            session.subscription as string
-          )
-          await upsertSubscription(supabase, subscription, session.client_reference_id)
+          if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') {
+            break
+          }
+
+          const subscriptionId =
+            typeof session.subscription === 'string' ? session.subscription : session.subscription.id
+          const subscription = await stripe.subscriptions.retrieve(subscriptionId)
+          const orgId = session.client_reference_id ?? subscription.metadata.org_id
+          await upsertSubscription(supabase, subscription, orgId)
         }
         break
       }
@@ -45,34 +74,37 @@ export async function POST(request: Request) {
       case 'invoice.payment_succeeded': {
         const invoice = event.data.object as Stripe.Invoice
         if (invoice.subscription) {
-          const subscription = await stripe.subscriptions.retrieve(
-            invoice.subscription as string
-          )
-          await upsertSubscription(supabase, subscription)
+          const subscriptionId =
+            typeof invoice.subscription === 'string' ? invoice.subscription : invoice.subscription.id
+          const subscription = await stripe.subscriptions.retrieve(subscriptionId)
+          await upsertSubscription(supabase, subscription, subscription.metadata.org_id)
         }
         break
       }
 
       case 'customer.subscription.updated': {
         const subscription = event.data.object as Stripe.Subscription
-        await upsertSubscription(supabase, subscription)
+        await upsertSubscription(supabase, subscription, subscription.metadata.org_id)
         break
       }
 
       case 'customer.subscription.deleted': {
         const subscription = event.data.object as Stripe.Subscription
-        await supabase
+        const { error } = await supabase
           .from('subscriptions')
-          .update({ status: 'canceled' })
+          .update({ status: 'canceled', cancel_at_period_end: false })
           .eq('stripe_subscription_id', subscription.id)
+
+        if (error) throw error
         break
       }
 
       default:
-        console.log(`Unhandled event type: ${event.type}`)
+        // Unknown event types do not affect this application's billing records.
+        break
     }
-  } catch (err) {
-    console.error(`Error processing event ${event.type}:`, err)
+  } catch (error) {
+    console.error(`Error processing Stripe event ${event.type}:`, error)
     return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
   }
 
@@ -85,30 +117,34 @@ async function upsertSubscription(
   orgId?: string | null
 ) {
   const priceId = subscription.items.data[0]?.price.id
-  const plan = getPlanFromPriceId(priceId)
+  const plan = priceId ? PRICE_TO_PLAN.get(priceId) : undefined
+  const status = STATUS_TO_DATABASE[subscription.status]
 
-  const data = {
-    stripe_subscription_id: subscription.id,
-    stripe_customer_id: subscription.customer as string,
-    plan,
-    status: subscription.status,
-    current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
-    current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
-    cancel_at_period_end: subscription.cancel_at_period_end,
-    ...(orgId && { org_id: orgId }),
+  if (!plan) {
+    throw new Error('Stripe subscription has an unrecognized price ID')
+  }
+  if (!status) {
+    throw new Error(`Stripe subscription has an unsupported status: ${subscription.status}`)
+  }
+  if (!orgId) {
+    throw new Error('Stripe subscription is missing organization metadata')
   }
 
-  await supabase
+  const customerId =
+    typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
+
+  const { error } = await supabase
     .from('subscriptions')
-    .upsert(data, { onConflict: 'stripe_subscription_id' })
-}
+    .upsert({
+      stripe_subscription_id: subscription.id,
+      stripe_customer_id: customerId,
+      org_id: orgId,
+      plan,
+      status,
+      current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
+      current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+      cancel_at_period_end: subscription.cancel_at_period_end,
+    }, { onConflict: 'stripe_subscription_id' })
 
-function getPlanFromPriceId(priceId?: string): string {
-  const priceMap: Record<string, string> = {
-    [process.env.STRIPE_PRICE_STARTER_MONTHLY!]: 'starter',
-    [process.env.STRIPE_PRICE_STARTER_ANNUAL!]: 'starter',
-    [process.env.STRIPE_PRICE_PRO_MONTHLY!]: 'pro',
-    [process.env.STRIPE_PRICE_PRO_ANNUAL!]: 'pro',
-  }
-  return priceMap[priceId ?? ''] ?? 'free'
+  if (error) throw error
 }
