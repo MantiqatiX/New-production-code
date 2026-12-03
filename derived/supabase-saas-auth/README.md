@@ -90,6 +90,8 @@ From this package directory, start the local Supabase stack and rebuild its data
 ```bash
 npm run db:start
 npm run db:reset
+
+`npm run db:start` starts the full local Supabase stack for application development. CI uses `npm run db:start:minimal`, which starts only PostgreSQL because the migration, schema-generation, and RLS regression jobs do not need Studio, Auth API, REST, Storage, or Realtime services.
 ```
 
 `db reset` is destructive to the **local development database**: it recreates that local database and replays every migration. Do not add `--linked` to this command for a real or shared database.
