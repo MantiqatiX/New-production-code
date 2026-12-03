@@ -101,6 +101,7 @@ export function validateMkdirsCheckoutPayment(input: {
   expected: ResolvedPaidPlan;
   item: CheckoutItemLike;
   user: CheckoutUserLike;
+  allowAlreadyPaid?: boolean;
 }): CheckoutValidation {
   const { session, lineItems, expected, item, user } = input;
   const metadata = session.metadata ?? {};
@@ -131,7 +132,7 @@ export function validateMkdirsCheckoutPayment(input: {
   if (!submitterId || submitterId !== user._id) {
     return { ok: false, reason: "item_owner_mismatch" };
   }
-  if (item.paid) {
+  if (item.paid && input.allowAlreadyPaid !== true) {
     return { ok: false, reason: "item_already_paid" };
   }
   if (lineItems.length !== 1) {
