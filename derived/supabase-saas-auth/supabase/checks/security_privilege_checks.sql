@@ -1,4 +1,4 @@
--- Run manually in the Supabase SQL Editor after applying migrations 001 and 003-015.
+-- Run manually in the Supabase SQL Editor after applying migrations 001 and 003-019.
 -- Raises an exception if a sensitive privilege regresses.
 
 DO $$
@@ -138,6 +138,16 @@ BEGIN
 
   IF NOT has_function_privilege('authenticated', 'public.create_organization(text,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'authenticated role cannot execute public.create_organization(text,text)';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_trigger
+     WHERE tgname = 'tr_complete_profile_on_organization_membership'
+       AND tgrelid = 'public.organization_members'::regclass
+       AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'organization membership onboarding completion trigger is missing';
   END IF;
 END;
 $$;
