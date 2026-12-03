@@ -77,7 +77,8 @@ The destination repository's [Repository checks run 47112424264](https://github.
 1. `apps/api/medusa-config.ts` defaults `JWT_SECRET` and `COOKIE_SECRET` to `supersecret`. Production must require long, random, separately managed values and fail closed when they are absent.
 2. The local file provider falls back to `http://localhost:9000/static`. Set and verify the public file backend URL in each deployment.
 3. Configure and test the PostgreSQL, Redis, CORS, backend/storefront/vendor URLs, Stripe Connect, payout callbacks and notification integrations for the actual environment.
-4. Use the upstream integration/E2E suites and a staging database before production; the upstream CI pass is useful evidence, not a guarantee for a new environment.
+4. The upstream README advertises a seeded demo seller account with a sample password. Treat all seed/demo identities as local-only; remove or disable them and rotate credentials before exposing any deployed environment.
+5. Use the upstream integration/E2E suites and a staging database before production; the upstream CI pass is useful evidence, not a guarantee for a new environment.
 
 ### B. Mkdirs — directory/listing website
 
@@ -111,7 +112,8 @@ The destination repository's [Repository checks run 47112424264](https://github.
 5. The subscriptions table CHECK constraint permits only `trialing`, `active`, `past_due`, `canceled` and `incomplete`, while the webhook writes Stripe's raw subscription status. Map all relevant Stripe states or deliberately handle unsupported states before persistence.
 6. Review the API-key update policy: the comment says only `revoked_at` may change, but the RLS policy checks row ownership/role and does not restrict the updated columns. Enforce the intended column-level restriction with database privileges or a narrow RPC.
 7. Review all `SECURITY DEFINER` functions, ownership, safe search paths, execute grants and RLS behavior under separate owner/admin/member/viewer accounts. In particular, migration 001's auth helper functions and signup trigger do not set a fixed safe search path.
-8. No test/spec paths or test script were found. No package lockfile is committed. Add a lockfile and automated tests for auth/session flows, tenant isolation, RLS, invitations, API-key authorization and billing webhooks before relying on this starter.
+8. The `webhooks.secret` column is stored as text with an application-layer encryption comment. Verify that the application encrypts it before storage, that only authorized server code can read it, and that plaintext is never returned to clients.
+9. No test/spec paths or test script were found. No package lockfile is committed. Add a lockfile and automated tests for auth/session flows, tenant isolation, RLS, invitations, API-key authorization and billing webhooks before relying on this starter.
 
 ## 5. Repository governance observation
 
