@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "contract_kind": "reusable-commerce-template",
+  "release_gate": "BLOCKED_UNTIL_PROJECT_EVIDENCE",
+  "money": {
+    "representation": "integer_minor_units",
+    "currency": "ISO_4217",
+    "binary_floating_point_allowed": false,
+    "client_totals_are_authoritative": false
+  },
+  "orders": {
+    "status": "NOT_IMPLEMENTED",
+    "guarded_state_transitions": true,
+    "tenant_scope_required": true,
+    "idempotency_required": true
+  },
+  "inventory": {
+    "status": "NOT_IMPLEMENTED",
+    "append_only_movements": true,
+    "reservation_expiry_required": true,
+    "negative_stock_allowed": false
+  },
+  "accounting": {
+    "status": "NOT_IMPLEMENTED",
+    "double_entry_required": true,
+    "posted_entries_immutable": true,
+    "corrections_use_reversals": true
+  },
+  "commissions": {
+    "status": "NOT_IMPLEMENTED",
+    "versioned_rules_required": true,
+    "calculation_server_side": true
+  },
+  "wallets": {
+    "status": "NOT_IMPLEMENTED",
+    "append_only_ledger_required": true,
+    "client_balance_writes_allowed": false
+  },
+  "payments": {
+    "status": "NOT_CONFIGURED",
+    "provider": null,
+    "adapter_ref": "templates/commerce/adapters/payment-provider.ts",
+    "live_processing_enabled": false,
+    "raw_card_data_storage_allowed": false,
+    "sandbox_evidence_ref": null
+  },
+  "webhooks": {
+    "status": "NOT_CONFIGURED",
+    "signature_verification_required": true,
+    "raw_body_verification_required": true,
+    "replay_protection_required": true,
+    "durable_inbox_required": true,
+    "idempotent_processing_required": true,
+    "dead_letter_path_required": true
+  },
+  "settlements": {
+    "status": "NOT_IMPLEMENTED",
+    "provider_reconciliation_required": true,
+    "unresolved_differences_must_block_close": true
+  },
+  "security": {
+    "tenant_isolation_required": true,
+    "server_side_authority_required": true,
+    "audit_trail_required": true,
+    "secrets_in_source_control_allowed": false,
+    "secrets_in_client_bundle_allowed": false
+  }
+}
