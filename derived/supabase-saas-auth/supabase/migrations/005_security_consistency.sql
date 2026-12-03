@@ -152,6 +152,7 @@ CREATE TRIGGER on_member_joined
 CREATE OR REPLACE FUNCTION public.guard_api_key_updates()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY INVOKER
 SET search_path = ''
 AS $$
 BEGIN
@@ -178,7 +179,9 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$;
+
+REVOKE ALL ON FUNCTION public.guard_api_key_updates() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS tr_guard_api_key_updates ON public.api_keys;
 CREATE TRIGGER tr_guard_api_key_updates
