@@ -163,6 +163,14 @@ BEGIN
         RAISE EXCEPTION 'Only an owner can change an owner membership'
           USING ERRCODE = '42501';
       END IF;
+      -- Serialize owner demotions for this organization. Without a shared
+      -- organization-row lock, two concurrent owner demotions could each see
+      -- two owners and both commit, leaving the tenant without an owner.
+      PERFORM 1
+      FROM public.organizations AS o
+      WHERE o.id = OLD.org_id
+      FOR UPDATE;
+
       SELECT count(*) INTO v_owner_count
       FROM public.organization_members AS om
       WHERE om.org_id = OLD.org_id AND om.role = 'owner';
@@ -183,6 +191,13 @@ BEGIN
         RAISE EXCEPTION 'Only an owner can remove an owner membership'
           USING ERRCODE = '42501';
       END IF;
+      -- Use the same per-organization lock as owner demotions so concurrent
+      -- owner removals cannot orphan the organization.
+      PERFORM 1
+      FROM public.organizations AS o
+      WHERE o.id = OLD.org_id
+      FOR UPDATE;
+
       SELECT count(*) INTO v_owner_count
       FROM public.organization_members AS om
       WHERE om.org_id = OLD.org_id AND om.role = 'owner';
