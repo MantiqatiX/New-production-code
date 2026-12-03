@@ -12,45 +12,64 @@ export type ServerActionResponse = {
   message?: string;
 };
 
+type OneTimePasswordResetToken = {
+  _id: string;
+  _rev: string;
+  identifier: string;
+  expires: string;
+  consumedAt?: string | null;
+};
+
 export async function newPassword(
   values: z.infer<typeof NewPasswordSchema>,
   token?: string | null,
 ): Promise<ServerActionResponse> {
-  // console.log('newPassword, token:', token);
-  if (!token) {
-    return { status: "error", message: "Missing token!" };
+  if (!token || token.length > 256) {
+    return { status: "error", message: "Invalid or expired reset link" };
   }
 
   const validatedFields = NewPasswordSchema.safeParse(values);
   if (!validatedFields.success) {
-    return { status: "error", message: "Invalid fields!" };
+    return { status: "error", message: "Invalid password details" };
   }
 
-  const { password } = validatedFields.data;
+  try {
+    const tokenResult = await getPasswordResetTokenByToken(token);
+    if (!tokenResult) {
+      return { status: "error", message: "Invalid or expired reset link" };
+    }
 
-  const existingToken = await getPasswordResetTokenByToken(token);
-  if (!existingToken) {
-    return { status: "error", message: "Invalid token!" };
+    const resetToken = tokenResult as OneTimePasswordResetToken;
+    if (resetToken.consumedAt || new Date(resetToken.expires).getTime() <= Date.now()) {
+      return { status: "error", message: "Invalid or expired reset link" };
+    }
+
+    const user = await getUserByEmail(resetToken.identifier);
+    if (!user) {
+      return { status: "error", message: "Invalid or expired reset link" };
+    }
+
+    const hashedPassword = await bcrypt.hash(validatedFields.data.password, 12);
+    const consumedAt = new Date().toISOString();
+
+    // Consume the token and update the user in one revision-guarded transaction.
+    // Concurrent submissions using the same token cannot both succeed.
+    await sanityClient
+      .transaction()
+      .patch(resetToken._id, (patch) =>
+        patch.ifRevisionId(resetToken._rev).set({ consumedAt }),
+      )
+      .patch(user._id, (patch) =>
+        patch.ifRevisionId(user._rev).set({ password: hashedPassword }),
+      )
+      .commit();
+
+    return { status: "success", message: "Password updated" };
+  } catch (error) {
+    console.error("Password reset transaction failed:", error);
+    return {
+      status: "error",
+      message: "The reset link may already have been used; request a new one",
+    };
   }
-
-  const hasExpired = new Date(existingToken.expires) < new Date();
-  if (hasExpired) {
-    return { status: "error", message: "Token has expired!" };
-  }
-
-  const existingUser = await getUserByEmail(existingToken.identifier);
-  if (!existingUser) {
-    return { status: "error", message: "Email does not exist!" };
-  }
-
-  const hashedPassword = await bcrypt.hash(password, 10);
-  await sanityClient
-    .patch(existingUser._id)
-    .set({
-      password: hashedPassword,
-    })
-    .commit();
-
-  await sanityClient.delete(existingToken._id);
-  return { status: "success", message: "Password updated!" };
 }
