@@ -8,6 +8,10 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### Dependency security and tooling
+- Pinned Next.js and eslint-config-next to 15.5.29, the patched Next.js 15 maintenance release available at this audit date.
+- Replaced the deprecated `next lint` script with the ESLint CLI.
+
 ### Security and reliability hardening
 - Added atomic organization onboarding, invite-acceptance onboarding completion, and server-side onboarding completion on organization membership.
 - Hardened organization role changes and last-owner protection.
