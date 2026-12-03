@@ -2,7 +2,7 @@ name: P5 commerce contract validation
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "work/p5-commerce-foundation-2026-12-03"]
   pull_request:
   workflow_dispatch:
 
