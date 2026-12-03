@@ -39,7 +39,6 @@ Run only against a disposable Supabase project or local Supabase stack first.
 - An admin cannot create or update an admin invitation through direct RLS-protected database access; only an owner can issue an admin invitation.
 - An admin can create member/viewer invitations when `invited_by` matches the authenticated user.
 - An ordinary member cannot create invitations.
-- An admin may invite members/viewers; an ordinary member cannot create an invitation; an owner may invite another admin.
 - Anonymous callers cannot execute the invitation RPC.
 
 ### Notification regression cases
@@ -77,7 +76,7 @@ Run only against a disposable Supabase project or local Supabase stack first.
 
 The PR adds:
 
-- `supabase/tests/009_p2_integrity_hardening.test.sql` — database assertions for accepted/replayed/expired/mismatched/unverified/invalid-role invitations, anonymous RPC denial, organization-scoped notifications, API-key mutation and revocation, and Stripe subscription statuses.
+- `supabase/tests/009_p2_integrity_hardening.test.sql` — database assertions for successful, replayed, expired, mismatched, unverified and invalid-role invitations; missing identity and unknown-token rejection; invitation RLS boundaries; anonymous RPC denial; organization-scoped notifications; API-key mutation/revocation; and Stripe subscription statuses.
 - Updates the existing `.github/workflows/derived-supabase-validation.yml` to run the P2 test after migrations and the existing database contract/runtime suite.
 - Updates the disposable Auth bootstrap and tenant runtime fixtures to represent verified email addresses.
 
