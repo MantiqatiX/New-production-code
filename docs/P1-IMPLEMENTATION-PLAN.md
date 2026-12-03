@@ -113,11 +113,14 @@ Priority: **P1 / reuse**
 - Extended P1 SQL regression coverage to prove that an authenticated owner can update the organization name but cannot update the subscription plan.
 - These are code changes awaiting the fresh disposable database and application CI run. Do not mark the P1 security gate passed until GitHub Actions succeeds on the current head.
 
-## Latest webhook-secret access control — 2026-12-03
+## Credential access boundaries — 2026-12-04
 
-- Migration 011 removes the organization-admin browser policy from `public.webhooks`, revokes all direct access for `PUBLIC`, `anon`, and `authenticated`, and grants CRUD access only to `service_role`.
-- Migration 012 revokes all direct webhook-table privileges from browser roles and grants management only to `service_role`. The P1 SQL suite verifies anonymous/authenticated denial and trusted server access.
-- The original table comment says secrets should be encrypted in the app layer, but no encryption/decryption implementation or key-management evidence has yet been verified. Treat encryption at rest and secret rotation as remaining P1.1 verification requirements.
+- Migration 011 serializes initial workspace creation by locking the authenticated user's canonical `auth.users` row before checking memberships and inserting the first organization/owner membership.
+- Migration 012 removes browser access to `public.webhooks`, revokes all direct privileges from `PUBLIC`, `anon`, and `authenticated`, and reserves webhook endpoint/secret CRUD for `service_role`.
+- Migration 013 exposes only safe API-key metadata to authenticated users, keeps `key_hash` inaccessible to browser roles, removes client-side key creation grants, and permits only one-way `revoked_at` updates. The existing API route creates keys through `createAdminClient()`.
+- P1 regression coverage now checks API-key verifier grants, safe metadata/revocation grants, webhook browser denial and service-role access, and workspace-bootstrap serialization.
+- The original webhook-table comment calls for application-layer encryption. No encryption/decryption implementation or KMS/key-management evidence has yet been verified; encryption at rest and secret rotation remain P1.1 verification requirements.
+- These migrations and regression updates still require a fresh successful disposable-database CI run on the latest PR head. They have not been run against a live Supabase project.
 
 ## Explicit exclusions
 
