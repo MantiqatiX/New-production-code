@@ -6,6 +6,8 @@ on:
       - phase/p1-reusable-foundation
     paths:
       - ".github/workflows/p1-supabase-lockfile-bootstrap.yml"
+      - "derived/supabase-saas-auth/package.json"
+      - "derived/supabase-saas-auth/package-lock.json"
   workflow_dispatch:
 
 permissions:
