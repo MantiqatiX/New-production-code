@@ -46,6 +46,9 @@ function isBlockedIpv6(address) {
     value === "::" ||
     value === "::1" ||
     value.startsWith("::ffff:") ||
+    value.startsWith("64:ff9b:") ||
+    value.startsWith("2001:db8:") ||
+    value.startsWith("2002:") ||
     /^f[cd]/.test(value) ||
     /^fe[89ab]/.test(value) ||
     value.startsWith("ff")
