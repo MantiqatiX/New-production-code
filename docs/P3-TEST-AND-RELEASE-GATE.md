@@ -97,16 +97,25 @@ Do not convert NOT VERIFIED into PASS.
 
 ## P3 execution backlog
 
-1. Add lockfiles to runnable JavaScript starters and change CI from `npm install` to `npm ci`.
+1. Commit generated lockfiles for runnable JavaScript starters and the Python API; change JavaScript CI from `npm install` to `npm ci` and install Python dependencies from a hash-pinned lock.
 2. Add browser-level smoke and accessibility checks for the static-site and frontend starters.
 3. Add a real disposable-database Supabase test lane for migrations and RLS; keep credentials scoped to ephemeral CI resources.
 4. Add executable auth, webhook and worker examples with positive and negative tests, without pretending the current guidance folders are implementations.
 5. Add Docker build, non-root runtime, image scan and SBOM validation.
 6. Add staging deployment smoke tests and environment-specific configuration validation.
 7. Add a documented backup/restore and rollback drill template with evidence capture.
-8. Configure protected-branch required checks and release approval; verify the settings in GitHub rather than assuming they exist.
+8. Enable the repository Dependency Graph in Settings → Security & analysis → Advanced Security, rerun Dependency Review, and configure protected-branch required checks and release approval.
 9. Re-run all workflows on the candidate commit and attach exact run URLs to the release record.
 
 ## Current P3 conclusion — 2026-12-03
 
 P3 is **in progress, not complete**. Existing evidence supports the baseline starter checks and selected production builds, while database/RLS integration, auth/webhook/worker executable coverage, browser/accessibility, container, staging, monitoring, restore and rollback evidence remain incomplete or unverified. The Dependency Review API returned 403 Forbidden in run 47209309194; a conditional package-manager audit fallback is now in the workflow, but the repository-wide dependency gate remains partial until dependency-changing PRs demonstrate the fallback or GitHub Dependency Graph access is restored. The repository is a reusable foundation, not a production-certified application.
+
+## P3 continuation evidence — 2026-12-03
+
+- Initial P3 PR baseline validation: PASS — [run 47209309211](https://github.com/MantiqatiX/New-production-code/actions/runs/47209309211).
+- Initial P3 PR dependency review: FAIL before dependency diff evaluation — [run 47209309194](https://github.com/MantiqatiX/New-production-code/actions/runs/47209309194). The job log records HTTP 403 from the dependency-review API. The action's documented handling for HTTP 403 directs repository administrators to enable Dependency Graph; see [GitHub's repository security settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository).
+- The dependency review gate remains blocking. It has not been converted to a warning or suppressed.
+- Static-site checks were expanded to verify heading hierarchy, link names/destinations, aria-labelledby references and image alt attributes. These are source-level checks, not a substitute for real browser and assistive-technology testing; a successful current-commit workflow run is still required.
+- Lockfile generation is being performed in GitHub Actions rather than hand-authoring dependency resolution output. Generated lock files must be committed and then used by CI in locked-install mode before this gate can be marked passed.
+
