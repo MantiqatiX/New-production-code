@@ -158,6 +158,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Browser access to webhook signing secrets is restricted.
 - [x] Add a server-only API-key verifier that hashes Bearer credentials, rejects revoked/expired keys, and updates last-used metadata.
 - [x] Add `GET /api/v1/whoami` as a reference route protected by the API-key verifier; every future `/api/v1` route must call the helper explicitly.
+- [x] Restrict the proxy exception to the exact GET endpoint and test that nested paths and other methods remain protected; CI run 353.
 - [ ] Complete route-level authorization, per-key scopes, rate limits, and abuse tests before exposing broader API resources.
 - [x] Add migration 026 for service_role-only `last_used_at` updates and functional SQL checks for server usage tracking vs. browser-role denial; awaiting the next CI run.
 - [ ] Implement outbound webhook delivery, retries, signing, and management UI before claiming webhook delivery is complete.
@@ -181,7 +182,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - `lib/api-keys/core.ts` strictly parses a single `Authorization: Bearer sk_...` credential and hashes valid generated keys with SHA-256.
 - `lib/api-keys/server.ts` uses the server-only service-role client to look up the digest, reject revoked/expired credentials, and conditionally update `last_used_at`. Raw keys and digests are never returned.
 - `GET /api/v1/whoami` is the reference machine-authenticated route. The proxy exempts only this route from cookie-session authentication; each additional public API route must invoke `authenticateApiKey()` and implement its own resource authorization.
-- Unit tests cover valid/invalid Bearer parsing and stable SHA-256 hashing. Run 351 passed the helper's lint, TypeScript, build, and unit-test checks. Run 352 passed migration 026 and the service-role-vs-authenticated SQL regression assertion. Rate limits, key scopes, broad route authorization, and abuse testing remain open.
+- Unit tests cover valid/invalid Bearer parsing and stable SHA-256 hashing. Run 351 passed the helper's lint, TypeScript, build, and unit-test checks. Run 352 passed migration 026 and the service-role-vs-authenticated SQL regression assertion. Run 353 passed the exact-path/method proxy policy tests. Rate limits, key scopes, broad route authorization, and abuse testing remain open.
 
 ## Level 2 — Release gates
 
@@ -194,8 +195,8 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 | Invitations | In progress | Existing-member, expiry, mismatch, successful acceptance, and reuse passed in CI run 327; parallel acceptance and delivery retry scenarios remain |
 | Billing | In progress | Local event idempotency/lease fencing and past-due entitlement unit tests pass; Stripe test-mode checkout, renewal, failure, cancellation, delayed/out-of-order delivery and checkout concurrency remain |
 | API security | In progress | API-key Bearer verification and a protected reference route have been added; CI verification is pending. Route-level authorization, rate limiting, and abuse tests remain |
-| CI/build | **Passed through run 352** | 26 migrations, SQL security suites, lint, TypeScript, billing/API-key unit tests, production build, and extracted-package checks passed on commit 94648f2 |
-| Independent reuse | **Passed in CI (temporary extraction)** | Clean-directory extraction, `npm ci`, all 26 local migrations, SQL checks, unit tests, lint, typecheck, and build passed in CI run 352; remote project setup remains pending |
+| CI/build | **Passed through run 353** | 26 migrations, SQL security suites, lint, TypeScript, unit tests, production build, and extracted-package checks passed on commit 0d6968d |
+| Independent reuse | **Passed in CI (temporary extraction)** | Clean-directory extraction, `npm ci`, all 26 local migrations, SQL checks, unit tests, lint, typecheck, and build passed in CI run 353; remote project setup remains pending |
 | Production certification | **Blocked** | Every required gate above passes |
 
 ## Current change stack

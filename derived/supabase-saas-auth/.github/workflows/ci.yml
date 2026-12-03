@@ -50,6 +50,9 @@ jobs:
       - name: TypeScript
         run: npm run typecheck
 
+      - name: Unit tests
+        run: npm run test:unit
+
       - name: Production build
         run: npm run build
 

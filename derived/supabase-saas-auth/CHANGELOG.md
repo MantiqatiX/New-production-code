@@ -8,12 +8,16 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### Standalone package CI
+- Added the API-key and proxy route-policy unit suite to the package's own `.github/workflows/ci.yml`, alongside its existing local Supabase SQL and concurrency checks.
+
 ### Proxy route boundary
 - Narrowed the machine API proxy exception to the exact `GET /api/v1/whoami` path; nested paths and other methods remain session-protected.
 - Added route-policy unit tests for public prefixes and the exact machine endpoint.
 
 ### CI verification
 - CI run 352 passed all 26 migrations, API-key usage/privilege regression tests, application quality checks, and clean package extraction checks.
+- CI run 353 passed route-policy tests for the exact API-key proxy exception, along with all migration, SQL, application quality, and clean extraction checks.
 
 ### API-key usage tracking and database guard
 - Added migration 026 so only `service_role` may update `api_keys.last_used_at`; API key identity, tenant, hash, expiry, and creator remain immutable.
