@@ -724,6 +724,38 @@ BEGIN
     NULL;
   END;
 
+  -- Replayed/concurrent webhook UPSERTs enter the UPDATE trigger path too.
+  BEGIN
+    INSERT INTO public.subscriptions (
+      org_id, stripe_subscription_id, stripe_customer_id, plan, status
+    ) VALUES (
+      '20000000-0000-4000-8000-000000000002',
+      'sub_p1_immutable_binding_test',
+      'cus_p1_attacker_controlled',
+      'pro',
+      'active'
+    )
+    ON CONFLICT (stripe_subscription_id)
+    DO UPDATE SET
+      org_id = EXCLUDED.org_id,
+      stripe_customer_id = EXCLUDED.stripe_customer_id,
+      plan = EXCLUDED.plan,
+      status = EXCLUDED.status;
+    RAISE EXCEPTION 'P1_ASSERT_NOT_BLOCKED: Stripe webhook UPSERT reassigned a bound subscription';
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    NULL;
+  END;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM public.subscriptions
+     WHERE stripe_subscription_id = 'sub_p1_immutable_binding_test'
+       AND org_id = '20000000-0000-4000-8000-000000000001'
+       AND stripe_customer_id = 'cus_p1_immutable_binding_test'
+  ) THEN
+    RAISE EXCEPTION 'Stripe UPSERT attempt changed an immutable tenant/customer binding';
+  END IF;
+
   -- Stripe lifecycle fields must remain mutable for legitimate webhook updates.
   UPDATE public.subscriptions
      SET status = 'past_due'
