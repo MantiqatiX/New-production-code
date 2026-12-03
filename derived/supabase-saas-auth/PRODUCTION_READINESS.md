@@ -3,13 +3,21 @@
 This document tracks the standalone package at `derived/supabase-saas-auth/`.
 It is intentionally independent of MantiqatiX. This is an evidence-based work log, not a production certification.
 
+## Latest verified CI evidence
+
+- Workflow run: [run 316](https://github.com/MantiqatiX/New-production-code/actions/runs/47187540216).
+- Verified commit: `30cfb9b90b460e7be5c398f7287ded74c079e91e` on `feat/supabase-next16-react19-node24`.
+- Quality job passed: clean `npm ci`, local Supabase startup/reset, generated database types, ESLint, TypeScript, and Next.js production build.
+- Database job passed: local Supabase startup/reset, `security_privilege_checks.sql`, `functional_rls_checks.sql`, and `concurrent_owner_removal.sh`.
+- These checks ran against local disposable Supabase containers. They do not verify OAuth provider configuration, email delivery, Stripe test-mode behavior, remote Supabase dashboard settings, or a fresh independent-repository installation.
+
 ## Framework upgrade branch
 
 - [x] Next.js 16.5.0 and React/React DOM 19.3.1 are pinned in the isolated upgrade branch.
 - [x] Node.js 24 is configured for package workflows.
 - [x] ESLint 10.16.0 is pinned with the Next.js 16 flat configuration.
 - [x] Request/session entrypoint migrated from `middleware.ts` to `proxy.ts`.
-- [ ] Complete lint, TypeScript, and production build on the latest branch head.
+- [x] Complete lint, TypeScript, and production build on the verified branch head (CI run 316).
 
 ## Level 0 — Independent package
 
@@ -34,7 +42,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Migration 024 moves tenant RLS helpers into the non-exposed `private` schema and updates the policies that call them.
 - [x] Supabase CLI timestamp naming is used for the complete migration chain.
 - [x] A successful CI run replayed migrations 001–021 before migrations 022–024 were added.
-- [ ] Replay all 24 migrations on the latest branch head and retain the successful CI run as release evidence.
+- [x] Replay all 24 timestamped migrations on the verified branch head; CI run 316 completed the local database reset successfully.
 - [ ] Verify organization deletion cascades with the owner guard enabled.
 - [ ] Validate legacy invitation role constraints after reviewing existing data.
 
@@ -44,9 +52,9 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Privilege regression script checks RLS, sensitive columns, RPC grants, and trigger-only functions.
 - [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, existing-member invitation handling, membership identity, and last-owner protection.
 - [x] Two-session owner-removal harness added for READ COMMITTED and REPEATABLE READ.
-- [ ] Re-run privilege and functional SQL checks against the latest 24-migration chain.
+- [x] Re-ran privilege and functional SQL checks against the complete 24-migration chain in CI run 316.
 - [x] Add a two-session owner-removal harness for READ COMMITTED and REPEATABLE READ.
-- [ ] Execute the two-session harness successfully on the latest branch head.
+- [x] Executed the two-session owner-removal harness successfully in CI run 316 for READ COMMITTED and REPEATABLE READ.
 
 ### 2. Authentication and identity
 
@@ -108,8 +116,8 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Database types are generated from the migrated local schema before TypeScript checks.
 - [x] CI runs rollback-only functional RLS and privilege checks.
 - [x] Node.js 24 is configured for the package workflows.
-- [ ] Confirm latest integrated PR head has green lint, typecheck, and production build.
-- [ ] Commit and verify a lockfile, then replace `npm install` with `npm ci`.
+- [x] Confirmed green lint, TypeScript, and production build on the verified branch head in CI run 316.
+- [x] Committed and verified `package-lock.json`; package workflows use `npm ci`.
 - [ ] Resolve GitHub Dependency Review API access; npm audit fallback is configured.
 - [ ] Verify clean deployment configuration in a separate repository.
 - [ ] Verify the remote Supabase Project Settings → API Exposed schemas excludes `private`; local `config.toml` does not change remote dashboard settings.
@@ -119,14 +127,14 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 
 | Gate | State | Evidence required |
 |---|---|---|
-| Schema/migrations | In progress | All 24 migrations replay cleanly on latest head |
-| RLS/privileges | In progress | Privilege and functional SQL suites pass on latest head |
-| Owner concurrency | In progress | Two-session tests pass at READ COMMITTED and REPEATABLE READ |
+| Schema/migrations | **Passed in CI** | All 24 timestamped migrations replayed cleanly in CI run 316 |
+| RLS/privileges | **Passed in CI** | Privilege and functional RLS SQL suites passed in CI run 316 |
+| Owner concurrency | **Passed in CI** | Two-session harness passed at READ COMMITTED and REPEATABLE READ in CI run 316 |
 | Authentication | Pending | End-to-end auth lifecycle tests pass |
 | Invitations | In progress | Existing-member, expiry, mismatch, reuse, and parallel acceptance tests pass |
 | Billing | In progress | Stripe test-mode scenarios pass |
 | API security | In progress | Route-level authorization and abuse tests pass |
-| CI/build | Pending | Latest commit has green lint, typecheck, and production build |
+| CI/build | **Passed in CI** | Lint, TypeScript, and production build passed in CI run 316 |
 | Independent reuse | Pending | Clean extraction, lockfile install, configuration, and startup pass |
 | Production certification | **Blocked** | Every required gate above passes |
 
