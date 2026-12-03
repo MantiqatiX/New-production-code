@@ -1061,7 +1061,7 @@ export const MerchantDashboard: React.FC = () => {
                   <MapPin className="w-4 h-4 text-emerald-600" />
                   <span>تحديد مكان النشاط وعنوانه (قرية أو مركز أو محافظة في مصر):</span>
                 </span>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">المحافظة</label>
