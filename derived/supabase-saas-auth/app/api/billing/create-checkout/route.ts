@@ -62,20 +62,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const { data: subscription, error: subscriptionError } = await supabase
+  const { data: subscriptions, error: subscriptionError } = await supabase
     .from('subscriptions')
     .select('stripe_customer_id, status')
     .eq('org_id', orgId)
     .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
 
   if (subscriptionError) {
     console.error('Checkout subscription lookup failed:', subscriptionError)
     return NextResponse.json({ error: 'Unable to load billing customer' }, { status: 500 })
   }
 
-  if (subscription && ['trialing', 'active', 'past_due', 'incomplete'].includes(subscription.status)) {
+  const subscription = subscriptions?.[0] ?? null
+  const hasManageableSubscription = subscriptions?.some((item) =>
+    ['trialing', 'active', 'past_due', 'incomplete'].includes(item.status)
+  ) ?? false
+
+  if (hasManageableSubscription) {
     return NextResponse.json(
       { error: 'An existing subscription must be managed from the billing portal.' },
       { status: 409 }
