@@ -52,7 +52,17 @@ jobs:
             printf '%s\n' "$sha" > "external-vendor/$name/.SOURCE-COMMIT"
             curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${upstream}/git/trees/${sha}?recursive=1" | jq -r '.tree[] | select(.type == "blob") | .path' | LC_ALL=C sort > "/tmp/$name.upstream"
             git -C "$dir" ls-tree -r --name-only "$sha" | LC_ALL=C sort > "/tmp/$name.expected"
-            (cd "external-vendor/$name" && find . \( -type f -o -type l \) -printf '%P\n' | grep -v '^\.SOURCE-COMMIT
+            (cd "external-vendor/$name" && find . \( -type f -o -type l \) -printf '%P\n' | grep -v '^\.SOURCE-COMMIT$' | LC_ALL=C sort) > "/tmp/$name.actual"
+            echo "GitHub API files: $(wc -l < "/tmp/$name.upstream"); cloned tree files: $(wc -l < "/tmp/$name.expected"); copied files: $(wc -l < "/tmp/$name.actual")"
+            if ! diff -u "/tmp/$name.upstream" "/tmp/$name.expected"; then
+              echo "The local clone does not contain the complete upstream GitHub tree for $name"
+              exit 1
+            fi
+            if ! diff -u "/tmp/$name.upstream" "/tmp/$name.actual"; then
+              echo "The copied snapshot does not match the complete upstream GitHub tree for $name"
+              exit 1
+            fi
+            echo "Upstream-to-clone-to-copy verification passed for $name"
           }
           clone_at https://github.com/MkThingsHQ/mkdirs.git 5ba423d494f82135b4177252b238e0a1f148618c mkdirs MkThingsHQ/mkdirs
           clone_at https://github.com/Edraid/nextjs-supabase-saas-starter.git f92b8a894d237bc16d839f13b342e89b9a4a6dc7 supabase-saas-auth Edraid/nextjs-supabase-saas-starter
