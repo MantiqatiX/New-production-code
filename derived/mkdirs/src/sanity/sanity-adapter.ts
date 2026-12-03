@@ -6,6 +6,7 @@ import {
 } from "@/data/user";
 import { getVerificationTokenByIdentifierAndToken } from "@/data/verification-token";
 import { SHOW_QUERY_LOGS } from "@/lib/constants";
+import { hashOneTimeToken } from "@/lib/token-security";
 import { UserRole } from "@/types/user-role";
 import type { Adapter } from "@auth/core/adapters";
 import type { SanityClient } from "@sanity/client";
@@ -310,7 +311,7 @@ export function SanityAdapter(
         const verificationToken = await sanityClient.create({
           _type: options.schemas.verificationToken,
           identifier,
-          token,
+          tokenHash: hashOneTimeToken(token),
           expires,
         });
 
@@ -341,16 +342,23 @@ export function SanityAdapter(
           return null;
         }
 
-        if (SHOW_QUERY_LOGS) {
-          console.log("useVerificationToken, verToken:", verToken);
+        try {
+          await sanityClient
+            .patch(verToken._id)
+            .ifRevisionId(verToken._rev)
+            .set({ consumedAt: new Date().toISOString() })
+            .commit();
+        } catch (consumeError) {
+          // Revision conflict means another request already consumed the token.
+          console.info("Auth.js verification token was already consumed:", consumeError);
+          return null;
         }
-        await sanityClient.delete(verToken._id);
 
         return {
           ...verToken,
           id: verToken._id,
           expires: verToken.expires ? new Date(verToken.expires) : null,
-          token: verToken.token,
+          token,
           identifier: verToken.identifier,
         };
       } catch (error) {
