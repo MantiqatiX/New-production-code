@@ -41,10 +41,14 @@ That's **4 weeks before you write a single line of your actual product**. This k
 
 ---
 
+## Framework baseline
+
+This starter targets Next.js 16.5.0, React 19.3.1, and Node.js 24 LTS. The request/session entrypoint is `proxy.ts`, following the Next.js 16 convention. Email templates use the unified `react-email` package rather than the deprecated standalone component package.
+
 ## Tech stack
 
 ```
-Next.js 15 (App Router)  →  Framework
+Next.js 16 (App Router)  →  Framework
 Supabase                 →  Database + Auth + RLS
 Stripe                   →  Payments
 Resend + React Email     →  Transactional emails
@@ -162,7 +166,7 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 ├── components/
 │   ├── dashboard/               # Sidebar, NotificationsBell
 │   └── ui/                      # Button, Input, Card, Modal, Toast, Badge
-├── emails/                      # welcome, invite, invoice (React Email)
+├── emails/                      # welcome, invite, invoice (React Email 6)
 ├── hooks/                       # useUser, useSubscription, useOrg
 ├── lib/
 │   ├── supabase/                # client + server + admin clients
@@ -173,7 +177,7 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 │   ├── config.toml              # local CLI configuration (no remote credentials)
 │   ├── migrations/              # timestamped schema, policy, and hardening migrations
 │   └── checks/                  # SQL privilege regression checks
-├── middleware.ts                # session refresh + route protection
+├── proxy.ts                     # session refresh + route protection (Next.js 16)
 └── .env.example                 # all variables documented
 ```
 

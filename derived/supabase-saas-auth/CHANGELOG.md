@@ -8,6 +8,12 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### Framework baseline refresh
+- Upgrade to Next.js 16.5.0 and React/React DOM 19.3.1.
+- Move the request/session entrypoint from the deprecated `middleware.ts` convention to Next.js 16 `proxy.ts`.
+- Upgrade React Email to 6.11.17 and use its unified component exports.
+- Move CI to the supported Node.js 24 LTS line and update Node/React type packages.
+
 ### Dependency security and tooling
 - Pinned Next.js and eslint-config-next to 15.5.29, the patched Next.js 15 maintenance release available at this audit date.
 - Replaced the deprecated `next lint` script with the ESLint CLI.
