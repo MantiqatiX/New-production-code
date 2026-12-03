@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+    paths:
+      - '.gitignore'
+      - '.github/workflows/vendor-external-sources.yml'
+      - 'external-vendor/mkdirs/**'
+      - 'external-vendor/supabase-saas-auth/**'
+      - 'external-vendor/mercur/**'
   workflow_dispatch:
 
 permissions:
