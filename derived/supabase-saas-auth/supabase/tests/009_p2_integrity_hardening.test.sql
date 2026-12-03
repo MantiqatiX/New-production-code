@@ -1,5 +1,5 @@
 -- P2 migration regression checks.
--- Run after migrations 001, 003 and 005 in a disposable Supabase-compatible DB.
+-- Run after migrations 001-007 in the disposable Supabase-compatible CI database.
 
 BEGIN;
 
