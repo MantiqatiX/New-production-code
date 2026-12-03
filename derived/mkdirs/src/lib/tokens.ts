@@ -22,7 +22,9 @@ export const generateVerificationToken = async (email: string) => {
     expires,
   });
 
-  return verificationToken;
+  // Expose the clear token only to the calling email sender; it is never
+  // persisted in the Sanity document.
+  return { ...verificationToken, token };
 };
 
 export const generatePasswordResetToken = async (email: string) => {
@@ -43,5 +45,7 @@ export const generatePasswordResetToken = async (email: string) => {
     expires,
   });
 
-  return passwordResetToken;
+  // Expose the clear token only to the calling email sender; it is never
+  // persisted in the Sanity document.
+  return { ...passwordResetToken, token };
 };
