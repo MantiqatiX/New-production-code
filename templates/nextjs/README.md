@@ -11,7 +11,7 @@ This folder contains a minimal App Router application with:
 ## Run locally
 
 ```bash
-npm install
+npm ci
 npm run dev
 npm run build
 npm start
