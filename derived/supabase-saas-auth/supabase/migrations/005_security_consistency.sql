@@ -159,14 +159,21 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  -- Revocation is irreversible for browser roles. A service-role server
+  -- operation is the only path that may update usage metadata afterward.
+  IF OLD.revoked_at IS NOT NULL THEN
+    RAISE EXCEPTION 'API keys may only be revoked once'
+      USING ERRCODE = 'P0001';
+  END IF;
+
   IF (to_jsonb(NEW) - 'revoked_at') IS DISTINCT FROM (to_jsonb(OLD) - 'revoked_at') THEN
     RAISE EXCEPTION 'API key records are immutable except for revocation'
       USING ERRCODE = '42501';
   END IF;
 
   IF NEW.revoked_at IS NULL THEN
-    RAISE EXCEPTION 'API keys may only be revoked'
-      USING ERRCODE = '42501';
+    RAISE EXCEPTION 'API keys may only be revoked once'
+      USING ERRCODE = 'P0001';
   END IF;
 
   RETURN NEW;
