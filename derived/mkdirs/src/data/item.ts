@@ -4,15 +4,20 @@ import { sanityFetch } from "@/sanity/lib/fetch";
 import { itemSimpleFields } from "@/sanity/lib/queries";
 import type { ItemInfo } from "@/types";
 
+const SAFE_SORT_FIELDS = new Set(["publishDate", "name"] as const);
+const SAFE_FILTERS: Record<string, string> = {
+  "featured==true": "featured == true",
+};
+
 /**
  * get item by id
  */
 export async function getItemById(id: string) {
+  if (!id) return null;
   try {
-    // @sanity-typegen-ignore
-    const itemQry = `*[_type == "item" && _id == "${id}"][0]`;
     const item = await sanityFetch<Item>({
-      query: itemQry,
+      query: '*[_type == "item" && _id == $id][0]',
+      params: { id },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
@@ -29,13 +34,13 @@ export async function getItemById(id: string) {
  * get item info by id, with submitter info & images, etc.
  */
 export async function getItemInfoById(id: string) {
+  if (!id) return null;
   try {
-    // @sanity-typegen-ignore
-    const itemQry = `*[_type == "item" && _id == "${id}"][0] {
-      ${itemSimpleFields}
-    }`;
     const item = await sanityFetch<ItemInfo>({
-      query: itemQry,
+      query: `*[_type == "item" && _id == $id][0] {
+        ${itemSimpleFields}
+      }`,
+      params: { id },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
@@ -72,21 +77,8 @@ export async function getItems({
   currentPage: number;
   hasSponsorItem?: boolean;
 }) {
-  console.log(
-    "getItems, collection",
-    collection,
-    "category",
-    category,
-    "tag",
-    tag,
-    "hasSponsorItem",
-    hasSponsorItem,
-  );
-
   const itemsPerPage = hasSponsorItem ? ITEMS_PER_PAGE - 1 : ITEMS_PER_PAGE;
-  // console.log("getItems, itemsPerPage", itemsPerPage);
-
-  const { countQuery, dataQuery } = buildQuery(
+  const { countQuery, dataQuery, params } = buildQuery(
     collection,
     category,
     tag,
@@ -97,15 +89,17 @@ export async function getItems({
     currentPage,
     itemsPerPage,
   );
+
   const [totalCount, items] = await Promise.all([
-    sanityFetch<number>({ query: countQuery }),
-    sanityFetch<ItemListQueryResult>({ query: dataQuery }),
+    sanityFetch<number>({ query: countQuery, params }),
+    sanityFetch<ItemListQueryResult>({ query: dataQuery, params }),
   ]);
   return { items, totalCount };
 }
 
 /**
- * build count and data query for get items from sanity
+ * Build parameterized catalog queries. Only fixed filter/sort fragments are
+ * interpolated; all URL, search and slug values are passed as GROQ parameters.
  */
 const buildQuery = (
   collection?: string,
@@ -118,50 +112,63 @@ const buildQuery = (
   currentPage = 1,
   itemsPerPage = ITEMS_PER_PAGE,
 ) => {
+  const safeSortKey = SAFE_SORT_FIELDS.has(sortKey as "publishDate" | "name")
+    ? sortKey!
+    : "publishDate";
   const orderDirection = reverse ? "desc" : "asc";
-  const sortOrder = sortKey
-    ? `| order(coalesce(featured, false) desc, ${sortKey} ${orderDirection})`
-    : "| order(coalesce(featured, false) desc, publishDate desc)";
-  const queryPattern = query ? `*${query}*` : "";
-  const queryKeywords = query
-    ? `&& (name match "${queryPattern}" 
-    || description match "${queryPattern}"
-    || introduction match "${queryPattern}")`
-    : "";
-  const filterCondition = filter ? `&& ${filter}` : "";
-  const queryCondition = [queryKeywords, filterCondition]
-    .filter(Boolean)
-    .join(" ");
-  const collectionCondition = collection
-    ? `&& references(*[_type == "collection" && slug.current == "${collection}"]._id)`
-    : "";
-  const categoryCondition = category
-    ? `&& references(*[_type == "category" && slug.current == "${category}"]._id)`
-    : "";
-  // condition for single tag
-  // const tagCondition = tag ? `&& "${tag}" in tags[]->slug.current` : "";
-  // condition for multiple tags
-  // split tag by comma and check if each tag is in tags[]->slug.current
-  const tagList = tag ? tag.split(",") : [];
-  const tagCondition =
-    tagList && tagList.length > 0
-      ? `&& count((tags[]->slug.current)[@ in [${tagList.map((t) => `"${t}"`).join(", ")}]]) == ${tagList.length}`
-      : "";
-  const offsetStart = (currentPage - 1) * itemsPerPage;
-  const offsetEnd = offsetStart + itemsPerPage;
+  const sortOrder = `| order(coalesce(featured, false) desc, ${safeSortKey} ${orderDirection})`;
 
-  // @sanity-typegen-ignore
-  const countQuery = `count(*[_type == "item" && defined(slug.current) 
-      && defined(publishDate) && forceHidden != true && sponsor != true
-      ${queryCondition} ${collectionCondition} ${categoryCondition} ${tagCondition}])`;
-  // @sanity-typegen-ignore
-  const dataQuery = `*[_type == "item" && defined(slug.current) 
-      && defined(publishDate) && forceHidden != true && sponsor != true
-      ${queryCondition} ${collectionCondition} ${categoryCondition} ${tagCondition}] ${sortOrder} 
-      [${offsetStart}...${offsetEnd}] {
-      ${itemSimpleFields}
-    }`;
-  // console.log('buildQuery, countQuery', countQuery);
-  // console.log("buildQuery, dataQuery", dataQuery);
-  return { countQuery, dataQuery };
+  const safeQuery = typeof query === "string" ? query.trim().slice(0, 120) : "";
+  const safeCollection = typeof collection === "string" ? collection.trim().slice(0, 120) : "";
+  const safeCategory = typeof category === "string" ? category.trim().slice(0, 120) : "";
+  const safeTags = typeof tag === "string"
+    ? [...new Set(tag.split(",").map((value) => value.trim()).filter(Boolean))].slice(0, 20)
+    : [];
+
+  const filterCondition = filter ? SAFE_FILTERS[filter] : undefined;
+  const conditions = [
+    '_type == "item"',
+    "defined(slug.current)",
+    "defined(publishDate)",
+    "forceHidden != true",
+    "sponsor != true",
+  ];
+  const params: Record<string, string | string[]> = {};
+
+  if (safeQuery) {
+    conditions.push("(name match $queryPattern || description match $queryPattern || introduction match $queryPattern)");
+    params.queryPattern = `*${safeQuery}*`;
+  }
+  if (filterCondition) {
+    conditions.push(filterCondition);
+  }
+  if (safeCollection) {
+    conditions.push('references(*[_type == "collection" && slug.current == $collectionSlug]._id)');
+    params.collectionSlug = safeCollection;
+  }
+  if (safeCategory) {
+    conditions.push('references(*[_type == "category" && slug.current == $categorySlug]._id)');
+    params.categorySlug = safeCategory;
+  }
+  if (safeTags.length > 0) {
+    conditions.push("count((tags[]->slug.current)[@ in $tagSlugs]) == count($tagSlugs)");
+    params.tagSlugs = safeTags;
+  }
+
+  const whereClause = conditions.join(" && ");
+  const safePage = Number.isSafeInteger(currentPage)
+    ? Math.min(Math.max(currentPage, 1), 10_000)
+    : 1;
+  const safePageSize = Number.isSafeInteger(itemsPerPage)
+    ? Math.min(Math.max(itemsPerPage, 1), ITEMS_PER_PAGE)
+    : ITEMS_PER_PAGE;
+  const offsetStart = (safePage - 1) * safePageSize;
+  const offsetEnd = offsetStart + safePageSize;
+
+  const countQuery = `count(*[${whereClause}])`;
+  const dataQuery = `*[${whereClause}] ${sortOrder} [${offsetStart}...${offsetEnd}] {
+    ${itemSimpleFields}
+  }`;
+
+  return { countQuery, dataQuery, params };
 };
