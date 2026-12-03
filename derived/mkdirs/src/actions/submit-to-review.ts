@@ -50,13 +50,21 @@ export const submitToReview = async (
 
     const statusLink = getItemStatusLinkInWebsite(itemId);
     const reviewLink = getItemLinkInStudio(itemId);
-    await sendNotifySubmissionEmail(
-      user.name ?? user.email ?? "User",
-      user.email ?? "",
-      result.name ?? item.name ?? "Directory item",
-      statusLink,
-      reviewLink,
-    );
+    if (user.email) {
+      try {
+        await sendNotifySubmissionEmail(
+          user.name ?? user.email,
+          user.email,
+          result.name ?? item.name ?? "Directory item",
+          statusLink,
+          reviewLink,
+        );
+      } catch (notificationError) {
+        // The review transition is already committed. Do not report the action
+        // as failed merely because an optional email notification could not send.
+        console.error("Review notification failed after successful submission:", notificationError);
+      }
+    }
 
     return { status: "success", message: "Item submitted to review" };
   } catch (error) {
