@@ -4,10 +4,10 @@ import { sanityFetch } from "@/sanity/lib/fetch";
 
 export const getAccountByUserId = async (userId: string) => {
   try {
-    // @sanity-typegen-ignore
-    const accountQry = `*[_type == "account" && userId == "${userId}"][0]`;
+    if (!userId) return null;
     const account = await sanityFetch<Account>({
-      query: accountQry,
+      query: '*[_type == "account" && userId == $userId][0]',
+      params: { userId },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
@@ -25,10 +25,10 @@ export const getAccountByProviderAccountId = async (
   provider: string,
 ) => {
   try {
-    // @sanity-typegen-ignore
-    const accountQry = `*[_type == "account" && providerAccountId == "${providerAccountId}" && provider == "${provider}"][0]`;
+    if (!providerAccountId || !provider) return null;
     const account = await sanityFetch<Account>({
-      query: accountQry,
+      query: '*[_type == "account" && providerAccountId == $providerAccountId && provider == $provider][0]',
+      params: { providerAccountId, provider },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
