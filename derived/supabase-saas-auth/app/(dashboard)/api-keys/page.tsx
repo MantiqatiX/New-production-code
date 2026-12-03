@@ -6,11 +6,21 @@ import { useUser } from '@/hooks/use-user'
 import { formatDate } from '@/lib/utils'
 import { Key, Plus, Trash2, Copy, Check, AlertTriangle } from 'lucide-react'
 
+type ApiKeyScope = 'identity:read' | 'team:read' | 'billing:read' | 'api_keys:manage'
+
+const API_KEY_SCOPES: Array<{ value: ApiKeyScope; label: string; description: string }> = [
+  { value: 'identity:read', label: 'Identity read', description: 'Read the authenticated key and organization identity.' },
+  { value: 'team:read', label: 'Team read', description: 'Read team and membership resources when those API endpoints are enabled.' },
+  { value: 'billing:read', label: 'Billing read', description: 'Read billing and subscription resources when those API endpoints are enabled.' },
+  { value: 'api_keys:manage', label: 'API key management', description: 'Manage API-key resources when those API endpoints are enabled.' },
+]
+
 interface ApiKey {
   id: string
   user_id: string
   name: string
   key_prefix: string
+  scopes: ApiKeyScope[]
   last_used_at: string | null
   expires_at: string | null
   created_at: string
@@ -24,6 +34,7 @@ export default function ApiKeysPage() {
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
   const [newKeyName, setNewKeyName] = useState('')
+  const [selectedScopes, setSelectedScopes] = useState<ApiKeyScope[]>(['identity:read'])
   const [showForm, setShowForm] = useState(false)
   const [revealedKey, setRevealedKey] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -68,7 +79,11 @@ export default function ApiKeysPage() {
       const res = await fetch('/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newKeyName.trim(), org_id: membership.org_id }),
+        body: JSON.stringify({
+          name: newKeyName.trim(),
+          org_id: membership.org_id,
+          scopes: selectedScopes,
+        }),
       })
       const data = await res.json().catch(() => null) as { key?: string; error?: string } | null
       if (!res.ok || typeof data?.key !== 'string') {
@@ -77,6 +92,7 @@ export default function ApiKeysPage() {
       }
       setRevealedKey(data.key)
       setNewKeyName('')
+      setSelectedScopes(['identity:read'])
       setShowForm(false)
       await fetchKeys()
     } catch (requestError) {
@@ -208,7 +224,7 @@ export default function ApiKeysPage() {
             />
             <button
               onClick={createKey}
-              disabled={creating || !newKeyName.trim()}
+              disabled={creating || !newKeyName.trim() || selectedScopes.length === 0}
               className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
             >
               {creating ? 'Creating…' : 'Create'}
@@ -223,6 +239,32 @@ export default function ApiKeysPage() {
           <p className="mt-2 text-xs text-gray-400">
             Give your key a descriptive name so you know where it&apos;s used.
           </p>
+          <fieldset className="mt-4">
+            <legend className="text-xs font-semibold text-gray-700 mb-2">Permissions for this key</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {API_KEY_SCOPES.map((scope) => (
+                <label key={scope.value} className="flex items-start gap-2 rounded-lg border border-gray-200 p-3">
+                  <input
+                    type="checkbox"
+                    checked={selectedScopes.includes(scope.value)}
+                    onChange={(event) => setSelectedScopes((current) =>
+                      event.target.checked
+                        ? [...current, scope.value]
+                        : current.filter((value) => value !== scope.value)
+                    )}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="block text-xs font-medium text-gray-800">{scope.label}</span>
+                    <span className="block text-xs text-gray-500 mt-0.5">{scope.description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {selectedScopes.length === 0 && (
+              <p role="alert" className="mt-2 text-xs text-red-600">Select at least one permission.</p>
+            )}
+          </fieldset>
         </div>
       )}
 
@@ -246,6 +288,7 @@ export default function ApiKeysPage() {
               <tr className="border-b border-gray-100 bg-gray-50">
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Name</th>
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Key</th>
+                <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Permissions</th>
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Last used</th>
                 <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Created</th>
                 <th className="px-4 py-3" />
@@ -266,6 +309,15 @@ export default function ApiKeysPage() {
                     <code className="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded font-mono">
                       {key.key_prefix}
                     </code>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1">
+                      {(key.scopes ?? []).map((scope) => (
+                        <code key={scope} className="text-[10px] bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">
+                          {scope}
+                        </code>
+                      ))}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-500">
                     {key.last_used_at ? formatDate(key.last_used_at) : 'Never'}
@@ -296,7 +348,7 @@ export default function ApiKeysPage() {
       <div className="mt-4 flex items-start gap-2">
         <AlertTriangle className="h-4 w-4 text-yellow-500 shrink-0 mt-0.5" />
         <p className="text-xs text-gray-500">
-          API keys grant full access to your organization&apos;s data. Never commit them to source control or share them publicly. Revoke immediately if compromised.
+          API keys are limited by their selected permissions. Never commit them to source control or share them publicly. Revoke immediately if compromised.
         </p>
       </div>
     </div>
