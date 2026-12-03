@@ -94,3 +94,4 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/005_schema_contract.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/006_security_contract.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/007_tenant_runtime.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/008_rls_runtime.sql
