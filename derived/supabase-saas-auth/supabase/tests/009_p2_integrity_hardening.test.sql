@@ -155,7 +155,12 @@ $$;
 RESET ROLE;
 
 -- Invitation RLS must enforce the owner-only admin-invitation boundary.
--- Add an admin membership after the notification count assertion above.
+-- The existing member-change guard requires an authenticated organization owner
+-- to add an admin. Do not seed this row as postgres and bypass that user flow.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","email":"owner@example.test"}', true);
 INSERT INTO public.organization_members (org_id, user_id, role)
 VALUES (
   '20000000-0000-4000-8000-000000000001',
@@ -163,8 +168,9 @@ VALUES (
   'admin'
 );
 
-SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000005","role":"authenticated","email":"admin@example.test"}', true);
 DO $$
 DECLARE blocked BOOLEAN := FALSE;
 BEGIN
@@ -196,7 +202,9 @@ VALUES (
 
 -- Ordinary members cannot create invitations.
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
-DO $$
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","email":"member@example.test"}', true);
+DO $
 DECLARE blocked BOOLEAN := FALSE;
 BEGIN
   BEGIN
@@ -220,6 +228,8 @@ RESET ROLE;
 -- Owners retain permission to issue admin invitations.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","email":"owner@example.test"}', true);
 INSERT INTO public.invitations (org_id, email, role, invited_by)
 VALUES (
   '20000000-0000-4000-8000-000000000001',
