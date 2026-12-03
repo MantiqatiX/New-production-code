@@ -12,16 +12,24 @@ Use this gate for each project separately. A repository template is not evidence
 | Database | Reviewed migrations, constraints and recovery plan | Engineering | Not assessed |
 | Secrets | Secret manager configured; no secrets in repository or client bundle | Engineering | Not assessed |
 | Dependencies | Supported versions and vulnerability review | Engineering | Not assessed |
-| Deployment | Staging verification, HTTPS, health checks and rollback | Operations | Not assessed |
-| Observability | Actionable logs, metrics, alerts and incident owner | Operations | Not assessed |
-| Backup and restore | Successful restore drill with recorded evidence | Operations | Not assessed |
+| Deployment | Isolated development/preview/production boundaries, HTTPS, health checks and rollback | Operations | Not assessed |
+| Observability | Redacted structured logs, metrics, tested alerts and named incident owner | Operations | Not assessed |
+| Backup and restore | Provider-backed backups and successful isolated restore drill with measured RPO/RTO | Operations | Not assessed |
+| Rollback | Previous immutable artifact restored in a drill; database compatibility/recovery path verified separately | Operations | Not assessed |
 | Legal and policy | Applicable privacy, consumer, accessibility and sector obligations reviewed | Project owner | Not assessed |
 
-## P4 operations evidence
+## P4 evidence contract
 
-Use the [P4 operations and recovery standard](P4-OPERATIONS-AND-RECOVERY.md), [restore drill evidence record](P4-RESTORE-DRILL-RECORD.md) and [rollback runbook](P4-ROLLBACK-RUNBOOK.md).
+The reusable P4 baseline is in `ops/p4/operations-contract.json`. It intentionally records all live environments and provider integrations as NOT CONFIGURED, and restore/rollback drills as NOT RUN. Downstream projects must replace these placeholders with provider-specific configuration metadata and restricted evidence references.
 
-The Deployment, Observability, and Backup and restore gates remain **Not assessed** until the target project's isolated preview, secret separation, tested alert delivery, log redaction review, successful restore drill, measured RPO/RTO and rollback rehearsal are evidenced against the exact release candidate. A repository template or successful CI run is not operational certification.
+Run the structure and safe-default checks with:
+
+```sh
+node scripts/p4-operations-check.mjs
+node --test scripts/p4-operations-check.test.mjs
+```
+
+These checks do not connect to infrastructure and do not count as evidence of a live backup, restore, alert or rollback. `P4_COMPLETE` records completion of P4 operational controls only; final production authorization is a separate P5 decision for an exact release commit/artifact.
 
 ## Decision
 
@@ -33,3 +41,5 @@ Production approval should identify:
 - test results and unresolved defects;
 - rollback owner and procedure;
 - accepted risks and expiry/review date.
+
+Production release requires a successful staging acceptance run, approved data/privacy review, operational owner, tested alerting, tested backup restore, tested rollback and explicit approval for the exact commit/artifact. A passing repository workflow is not production certification.
