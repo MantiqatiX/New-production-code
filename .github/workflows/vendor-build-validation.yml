@@ -37,8 +37,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "20"
-          cache: pnpm
-          cache-dependency-path: external-vendor/mkdirs/pnpm-lock.yaml
 
       - name: Activate pinned pnpm
         run: |
@@ -135,21 +133,24 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          npm install --no-audit --no-fund --package-lock=false
+          corepack enable
+          corepack prepare pnpm@9.15.0 --activate
+          pnpm --version
+          pnpm install --no-frozen-lockfile
           INSTALL_EXIT=$?
           if [ "$INSTALL_EXIT" -ne 0 ]; then
             echo "Supabase SaaS Auth dependency installation failed with exit $INSTALL_EXIT"
             exit "$INSTALL_EXIT"
           fi
 
-          npm run typecheck
+          pnpm run typecheck
           TYPECHECK_EXIT=$?
-          npm run build
+          pnpm run build
           BUILD_EXIT=$?
 
           {
             echo "### Supabase SaaS Auth isolated validation"
-            echo "- Dependency install (no committed lockfile): $([ "$INSTALL_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
+            echo "- Dependency install (temporary resolution; upstream has no lockfile): $([ "$INSTALL_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
             echo "- TypeScript typecheck: $([ "$TYPECHECK_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
             echo "- Next.js production build: $([ "$BUILD_EXIT" -eq 0 ] && echo PASS || echo FAIL)"
             echo "- Source snapshot: unchanged; checks ran in RUNNER_TEMP copy"
