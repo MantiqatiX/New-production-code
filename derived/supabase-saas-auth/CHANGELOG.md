@@ -8,6 +8,11 @@ Format: [version] — date — description
 
 ## [Unreleased] — 2026-12-03
 
+### Dependency security
+- Upgrade the Supabase CLI dependency to 3.5.0.
+- Upgrade React Email to 6.11.18 and remove the deprecated standalone component package.
+- Move email template imports to the unified `react-email` package and update Next.js server externalization.
+
 ### Invitation and ownership invariants
 - Keep pending invitations unconsumed when the accepting user is already a member of the target organization.
 - Handle a concurrent duplicate membership insert without consuming the invitation.
