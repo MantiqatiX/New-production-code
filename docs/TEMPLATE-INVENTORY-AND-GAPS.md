@@ -11,10 +11,10 @@
 | Folder | What is actually present | Verification evidence | Remaining gaps |
 |---|---|---|---|
 | `static-site/` | HTML/CSS/JavaScript static site example under `site/`, with Node smoke tests | Template validation run 47113327682 passed 5/5 static checks | Still needs real browser, responsive and assistive-technology testing |
-| `react-vite/` | React entry point, package manifest, Vite config, environment example and UI source | Production Vite build passed in Template validation run 47113706572 | No committed lockfile or app-specific automated test suite identified |
-| `nextjs/` | Next App Router page/layout, package manifest, Next config and environment example | Production Next.js build passed in Template validation run 47113706572 | No committed lockfile or app-specific automated test suite identified |
+| `react-vite/` | React entry point, package manifest, Vite config, environment example and UI source | Production Vite build passed in Template validation run 47114148183 | No committed lockfile or app-specific automated test suite identified |
+| `nextjs/` | Next App Router page/layout, package manifest, Next config and environment example | Production Next.js build passed in Template validation run 47114148183 | No committed lockfile or app-specific automated test suite identified |
 | `node-api/` | HTTP server, liveness and illustrative readiness/status routes, package manifest, env example, Node 26 version file and Dockerfile | `npm run check` and `npm test` pass; 2 Node tests passed. CI now reads the Node version from `.nvmrc` to honor the package engine. | No committed lockfile; readiness is a placeholder without dependency checks; expand tests for auth, validation, rate limits, persistence and operational shutdown |
-| `python-api/` | FastAPI app, requirements, pyproject, env example and unit tests | Python 3.12 dependency install and two unit tests cover liveness and root metadata in run 47113706572 | `requirements.txt` is not a complete hash-pinned dependency lock; add API-level and production configuration tests |
+| `python-api/` | FastAPI app, requirements, pyproject, env example and unit tests | Python 3.12 dependency install and two unit tests cover liveness and root metadata in run 47114148183 | `requirements.txt` is not a complete hash-pinned dependency lock; add API-level and production configuration tests |
 
 ### Capability guidance (not complete runnable modules)
 
@@ -32,15 +32,15 @@ These folders are useful engineering guidance, but must not be described as comp
 
 ### Template validation
 
-[GitHub Actions run 47113706572](https://github.com/MantiqatiX/New-production-code/actions/runs/47113706572) completed successfully:
+[GitHub Actions run 47114148183](https://github.com/MantiqatiX/New-production-code/actions/runs/47114148183) completed successfully:
 
 - Static-site smoke tests: PASS, 5/5.
 - React/Vite production build: PASS.
 - Next.js production build: PASS.
-- Node API check and tests: PASS, 2/2 (run 47113706572 used Node v26.13.1 from the starter `.nvmrc`).
+- Node API check and tests: PASS, 2/2 (run 47114148183 used Node v26.13.1 from the starter `.nvmrc`).
 - Python API dependency installation and unit tests: PASS, 2 tests.
 
-The four MantiqatiX helper tests passed in a historical, separate workflow step but are now excluded from generic template validation. They do not certify the generic templates or transform that folder into a general-purpose starter.
+The four MantiqatiX helper tests passed in a historical, separate workflow step but are now excluded from generic template validation; the latest generic run 47114148183 contains no project-specific MantiqatiX job. They do not certify the generic templates or transform that folder into a general-purpose starter.
 
 [Repository checks run 47112939825](https://github.com/MantiqatiX/New-production-code/actions/runs/47112939825) also passed on the later repository documentation commit.
 
