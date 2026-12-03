@@ -34,7 +34,7 @@ export const priceConfig: PriceConfig = {
       limitations: [],
       price: 9.9,
       priceSuffix: "",
-      stripePriceId: process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID,
+      stripePriceId: null,
     },
     {
       title: PricePlans.SPONSOR,
@@ -50,7 +50,7 @@ export const priceConfig: PriceConfig = {
       limitations: [],
       price: 19.9,
       priceSuffix: "/ week",
-      stripePriceId: process.env.NEXT_PUBLIC_STRIPE_SPONSOR_PRICE_ID,
+      stripePriceId: null,
     },
   ],
 };
