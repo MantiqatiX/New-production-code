@@ -95,3 +95,53 @@ jobs:
       - name: Run Python tests
         working-directory: templates/python-api
         run: python -m unittest discover -s tests -v
+
+  node-container:
+    name: Build and smoke-test Node API container
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build Node API image
+        run: docker build --pull -t p3-node-api-starter:${GITHUB_SHA} templates/node-api
+
+      - name: Verify non-root runtime and health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_name="p3-node-api-smoke"
+          cleanup() {
+            docker logs "$container_name" 2>/dev/null || true
+            docker rm --force "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach --name "$container_name" \
+            --publish 127.0.0.1:38125:3000 \
+            "p3-node-api-starter:${GITHUB_SHA}"
+
+          actual_user="$(docker inspect --format '{{.Config.User}}' "$container_name")"
+          test "$actual_user" = "node"
+
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:38125/health/live >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+
+          docker_health=""
+          for attempt in $(seq 1 15); do
+            docker_health="$(docker inspect --format '{{.State.Health.Status}}' "$container_name")"
+            [[ "$docker_health" == "healthy" ]] && break
+            sleep 2
+          done
+          test "$docker_health" = "healthy"
+
+          curl --fail --silent http://127.0.0.1:38125/api/v1/status
