@@ -6,9 +6,18 @@ import { z } from 'zod'
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
 
 const CheckoutSchema = z.object({
-  priceId: z.string(),
+  priceId: z.string().min(1).max(255),
   orgId: z.string().uuid(),
 })
+
+const configuredPrices = new Map<string, string>(
+  [
+    [process.env.STRIPE_PRICE_STARTER_MONTHLY, 'starter'],
+    [process.env.STRIPE_PRICE_STARTER_ANNUAL, 'starter'],
+    [process.env.STRIPE_PRICE_PRO_MONTHLY, 'pro'],
+    [process.env.STRIPE_PRICE_PRO_ANNUAL, 'pro'],
+  ].filter((entry): entry is [string, string] => Boolean(entry[0]))
+)
 
 export async function POST(request: Request) {
   const supabase = await createClient()
@@ -18,49 +27,79 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const body = await request.json()
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  }
+
   const parsed = CheckoutSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }
 
   const { priceId, orgId } = parsed.data
+  const plan = configuredPrices.get(priceId)
+  if (!plan) {
+    return NextResponse.json({ error: 'Unsupported subscription plan' }, { status: 400 })
+  }
 
-  // Verify user belongs to org
-  const { data: membership } = await supabase
+  const { data: membership, error: membershipError } = await supabase
     .from('organization_members')
     .select('role')
     .eq('org_id', orgId)
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
+
+  if (membershipError) {
+    console.error('Checkout membership lookup failed:', membershipError)
+    return NextResponse.json({ error: 'Unable to verify organization access' }, { status: 500 })
+  }
 
   if (!membership || !['owner', 'admin'].includes(membership.role)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  // Check if org already has a Stripe customer
-  const { data: sub } = await supabase
+  const { data: subscription, error: subscriptionError } = await supabase
     .from('subscriptions')
     .select('stripe_customer_id')
     .eq('org_id', orgId)
-    .single()
+    .maybeSingle()
+
+  if (subscriptionError) {
+    console.error('Checkout subscription lookup failed:', subscriptionError)
+    return NextResponse.json({ error: 'Unable to load billing customer' }, { status: 500 })
+  }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL
+  if (!appUrl) {
+    return NextResponse.json({ error: 'Billing is not configured' }, { status: 503 })
+  }
 
-  const session = await stripe.checkout.sessions.create({
-    mode: 'subscription',
-    payment_method_types: ['card'],
-    customer: sub?.stripe_customer_id ?? undefined,
-    customer_email: sub?.stripe_customer_id ? undefined : user.email,
-    line_items: [{ price: priceId, quantity: 1 }],
-    client_reference_id: orgId, // Used in webhook to link to org
-    success_url: `${appUrl}/dashboard/billing?success=1`,
-    cancel_url: `${appUrl}/dashboard/billing`,
-    subscription_data: {
-      metadata: { org_id: orgId },
-    },
-    allow_promotion_codes: true,
-  })
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: 'subscription',
+      payment_method_types: ['card'],
+      customer: subscription?.stripe_customer_id ?? undefined,
+      customer_email: subscription?.stripe_customer_id ? undefined : user.email,
+      line_items: [{ price: priceId, quantity: 1 }],
+      client_reference_id: orgId,
+      success_url: `${appUrl}/dashboard/billing?success=1`,
+      cancel_url: `${appUrl}/dashboard/billing`,
+      subscription_data: {
+        metadata: { org_id: orgId, plan },
+      },
+      allow_promotion_codes: true,
+    })
 
-  return NextResponse.json({ url: session.url })
+    if (!session.url) {
+      return NextResponse.json({ error: 'Unable to create checkout session' }, { status: 502 })
+    }
+
+    return NextResponse.json({ url: session.url })
+  } catch (error) {
+    console.error('Stripe checkout creation failed:', error)
+    return NextResponse.json({ error: 'Unable to create checkout session' }, { status: 502 })
+  }
 }
