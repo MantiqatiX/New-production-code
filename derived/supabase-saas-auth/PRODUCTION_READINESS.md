@@ -92,6 +92,8 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Migration 023 serializes owner demotion/removal through the parent organization row.
 - [x] Migration 024 moves tenant RLS helpers into the non-exposed `private` schema and updates the policies that call them.
 - [x] Migration 026 allows only `service_role` to update API-key usage metadata while retaining authenticated revoke-only access.
+- [ ] Migration 027 adds durable organization-scoped Stripe Checkout attempts, lease recovery, and stable Stripe idempotency keys; functional and two-session checks are implemented, awaiting CI.
+- [ ] Migration 028 adds a service-role-only distributed fixed-window API-key rate limiter; functional and two-session checks are implemented, awaiting CI.
 - [x] Supabase CLI timestamp naming is used for the complete migration chain.
 - [x] A successful CI run replayed migrations 001–021 before migrations 022–024 were added.
 - [x] Replay all 24 timestamped migrations on the verified branch head; CI run 316 completed the local database reset successfully.
@@ -136,7 +138,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Owner/admin authorization reviewed.
 - [x] Price IDs are allowlisted from server environment.
 - [x] Existing manageable subscriptions are directed to the billing portal.
-- [ ] Add checkout reservation/concurrency control.
+- [ ] Verify migration 027 checkout reservation, stale-lease recovery, duplicate-session prevention, and concurrent-request checks in CI; implementation and regression harness are present.
 - [ ] Test repeated and concurrent checkout creation.
 - [ ] Test monthly/annual plan selection and customer reuse.
 
@@ -153,7 +155,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 #### 4.1 API routes
 - [x] Invitation, profile, notification, API-key, checkout, portal, auth-trigger, and Stripe webhook routes inspected statically.
 - [ ] Complete route-by-route authorization and malformed-input tests.
-- [ ] Add rate limits to sensitive public endpoints.
+- [ ] Verify migration 028 distributed API-key rate limiting and concurrent-consumption checks in CI; per-key scopes and IP/edge limits for session-authenticated endpoints remain separate work.
 - [x] Apply a shared private no-store JSON response helper to authenticated and sensitive API routes; CI run 327 passed lint, types, and production build.
 
 #### 4.2 API keys and outbound webhooks
@@ -164,7 +166,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Add a server-only API-key verifier that hashes Bearer credentials, rejects revoked/expired keys, and updates last-used metadata.
 - [x] Add `GET /api/v1/whoami` as a reference route protected by the API-key verifier; every future `/api/v1` route must call the helper explicitly.
 - [x] Restrict the proxy exception to the exact GET endpoint and test that nested paths and other methods remain protected; CI runs 353–354.
-- [ ] Complete route-level authorization, per-key scopes, rate limits, and abuse tests before exposing broader API resources.
+- [ ] Complete route-level authorization, per-key scopes, and abuse tests before exposing broader API resources; add IP/edge rate limits to session-authenticated sensitive endpoints.
 - [x] Add migration 026 for service_role-only `last_used_at` updates and functional SQL checks for server usage tracking vs. browser-role denial; verified by CI runs 352–354, including authenticated denial and service-role success.
 - [ ] Implement outbound webhook delivery, retries, signing, and management UI before claiming webhook delivery is complete.
 
@@ -193,15 +195,15 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 
 | Gate | State | Evidence required |
 |---|---|---|
-| Schema/migrations | **Passed in CI** | All 26 timestamped migrations replayed cleanly in CI run 354 |
+| Schema/migrations | **Passed through 026; pending 027–028** | Run 354 verified 26 migrations; checkout idempotency and API-key rate-limit migrations are implemented but need a fresh complete CI run |
 | RLS/privileges | **Passed in CI** | Privilege/functional RLS checks, invitation/onboarding cases, Stripe lease tests, and API-key usage tracking passed in CI run 354 |
 | Owner concurrency | **Passed in CI** | Owner-removal concurrency and duplicate Stripe event two-session tests passed in CI run 354 |
 | Authentication | Pending | End-to-end auth lifecycle tests pass |
 | Invitations | In progress | Existing-member, expiry, mismatch, successful acceptance, and reuse passed in CI run 327; parallel acceptance and delivery retry scenarios remain |
-| Billing | In progress | Local event idempotency/lease fencing and past-due entitlement unit tests pass; Stripe test-mode checkout, renewal, failure, cancellation, delayed/out-of-order delivery and checkout concurrency remain |
-| API security | In progress | Bearer verification, expiry/revocation, exact-path proxy policy and existing CI tests passed on baseline; database-backed 120/minute per-key limiting has been added but is not yet CI-verified; per-key scopes and broader route authorization/abuse tests remain |
-| CI/build | **Passed through run 354** | 26 migrations, SQL security suites, lint, TypeScript, unit tests, production build, and extracted-package checks passed on commit adc54f3 |
-| Independent reuse | **Passed in CI (temporary extraction)** | Clean-directory extraction, `npm ci`, all 26 local migrations, SQL checks, unit tests, lint, typecheck, and build passed in CI run 354; remote project setup remains pending |
+| Billing | In progress | Stripe webhook event idempotency and entitlement tests passed in run 354; durable checkout reservations and concurrency checks are implemented but await fresh CI; real Stripe test-mode lifecycle remains pending |
+| API security | In progress | Bearer verification and exact-path policy passed through run 354; distributed per-key rate limiting is implemented in migration 028 but awaits fresh CI; scopes, broader route authorization, abuse tests, and IP/edge limits remain |
+| CI/build | **Passed through run 354; newer changes pending** | Run 354 verified 26 migrations, SQL security suites, lint, TypeScript, unit tests, production build, and extracted-package checks on commit adc54f3; migrations 027–028 and their new route/harness changes require a fresh run |
+| Independent reuse | **Passed through 026; newer changes pending** | Clean extraction, `npm ci`, 26 migrations, SQL checks, unit tests, lint, typecheck, and build passed in run 354; extraction validation must be rerun with migrations 027–028 |
 | Production certification | **Blocked** | Every required gate above passes |
 
 ## Current change stack
@@ -256,7 +258,7 @@ All listed changes are draft/unmerged work. No live Supabase database or product
    - Pending: production secrets/configuration, remote Supabase settings review, dependency/CodeQL/secret findings, deployment smoke test, and product-specific Terms of Service and Privacy Policy review.
 
 ### Execution order
-- Checkout concurrency protection is implemented; verify the complete CI run before marking it passed.
+- Checkout concurrency protection (migration 027) and distributed per-key rate limiting (migration 028) are implemented with SQL functional checks and two-session harness coverage; run the full CI workflow and inspect both jobs before marking them passed.
 - Verify the new per-key rate limiter in CI, then implement per-key scopes and IP/edge limits for session-authenticated sensitive endpoints. Run isolated remote Supabase Auth and Stripe test-mode acceptance tests when the project credentials and test environment are available.
 - Finish outbound webhook delivery and production/legal release checks before changing the production-certification state.
 - Keep this PR Draft; do not merge or deploy based only on local CI success.
