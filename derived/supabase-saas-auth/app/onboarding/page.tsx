@@ -84,19 +84,7 @@ export default function OnboardingPage() {
         }
       }
 
-      // Mark onboarding complete only after invitation requests have succeeded.
-      const { data: { user }, error: authError } = await supabase.auth.getUser()
-      if (authError || !user) {
-        throw new Error('Your session has expired. Sign in again to finish onboarding.')
-      }
-
-      const { error: completionError } = await supabase
-        .from('profiles')
-        .update({ onboarding_completed: true })
-        .eq('id', user.id)
-
-      if (completionError) throw completionError
-
+      // The membership-insert trigger marks onboarding complete using database privileges.
       setStep('done')
       setTimeout(() => router.push('/dashboard'), 1500)
     } catch (inviteError) {
