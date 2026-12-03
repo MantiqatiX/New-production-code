@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 import { createHash, randomBytes } from 'crypto'
 
 const CreateKeySchema = z.object({
-  name: z.string().min(1, 'Name is required').max(80),
+  name: z.string().trim().min(1, 'Name is required').max(80),
   org_id: z.string().uuid(),
   expires_in_days: z.number().int().min(1).max(365).optional(),
 })
@@ -18,7 +17,9 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url)
   const orgId = searchParams.get('org_id')
-  if (!orgId) return NextResponse.json({ error: 'org_id is required' }, { status: 400 })
+  if (!orgId || !OrgIdSchema.safeParse(orgId).success) {
+    return NextResponse.json({ error: 'A valid org_id is required' }, { status: 400 })
+  }
 
   const { data, error } = await supabase
     .from('api_keys')
@@ -27,7 +28,10 @@ export async function GET(request: Request) {
     .is('revoked_at', null)
     .order('created_at', { ascending: false })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) {
+    console.error('API key listing failed:', error)
+    return NextResponse.json({ error: 'Unable to load API keys' }, { status: 500 })
+  }
 
   return NextResponse.json({ keys: data ?? [] })
 }
@@ -52,14 +56,14 @@ export async function POST(request: Request) {
   const { name, org_id, expires_in_days } = parsed.data
 
   // Check permission
-  const { data: membership } = await supabase
+  const { data: membership, error: membershipError } = await supabase
     .from('organization_members')
     .select('role')
     .eq('org_id', org_id)
     .eq('user_id', user.id)
     .single()
 
-  if (!membership || !['owner', 'admin'].includes(membership.role)) {
+  if (membershipError || !membership || !['owner', 'admin'].includes(membership.role)) {
     return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
   }
 
@@ -91,15 +95,35 @@ export async function DELETE(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { id } = await request.json()
-  if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 })
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  }
 
-  const { error } = await supabase
+  const parsed = RevokeKeySchema.safeParse(body)
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'A valid API key id is required' }, { status: 400 })
+  }
+
+  // RLS permits revocation by the key creator or an organization owner.
+  const { data, error } = await supabase
     .from('api_keys')
     .update({ revoked_at: new Date().toISOString() })
-    .eq('id', id)
+    .eq('id', parsed.data.id)
+    .is('revoked_at', null)
+    .select('id')
+    .maybeSingle()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) {
+    console.error('API key revocation failed:', error)
+    return NextResponse.json({ error: 'Unable to revoke API key' }, { status: 500 })
+  }
+
+  if (!data) {
+    return NextResponse.json({ error: 'API key not found or you cannot revoke it' }, { status: 404 })
+  }
 
   return NextResponse.json({ success: true })
 }
