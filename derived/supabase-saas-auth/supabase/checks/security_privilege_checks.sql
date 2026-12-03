@@ -1,4 +1,4 @@
--- Run manually in the Supabase SQL Editor after applying migrations 001 and 003-019.
+-- Run after replaying the complete timestamped migration chain through migration 024.
 -- Raises an exception if a sensitive privilege regresses.
 
 DO $$
