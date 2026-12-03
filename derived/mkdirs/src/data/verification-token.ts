@@ -23,8 +23,11 @@ export const getVerificationTokenByEmail = async (email: string) => {
 export const getVerificationTokenByToken = async (token: string) => {
   try {
     const verToken = await sanityFetch<VerificationToken>({
-      query: '*[_type == "verificationToken" && tokenHash == $tokenHash][0]',
-      params: { tokenHash: hashOneTimeToken(token) },
+      query: '*[_type == "verificationToken" && tokenHash == $tokenHash && !defined(consumedAt) && expires > $now][0]',
+      params: {
+        tokenHash: hashOneTimeToken(token),
+        now: new Date().toISOString(),
+      },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
@@ -43,8 +46,12 @@ export const getVerificationTokenByIdentifierAndToken = async (
 ) => {
   try {
     const verToken = await sanityFetch<VerificationToken>({
-      query: '*[_type == "verificationToken" && identifier == $identifier && token == $token][0]',
-      params: { identifier, token },
+      query: '*[_type == "verificationToken" && identifier == $identifier && tokenHash == $tokenHash && !defined(consumedAt) && expires > $now][0]',
+      params: {
+        identifier,
+        tokenHash: hashOneTimeToken(token),
+        now: new Date().toISOString(),
+      },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
