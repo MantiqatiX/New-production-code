@@ -6,7 +6,7 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 
 ## Start here
 
-1. Read [the reuse guide](docs/REUSE-GUIDE.md).
+1. Read the [reuse decision matrix](docs/REUSE-DECISION-MATRIX.md) and [reuse guide](docs/REUSE-GUIDE.md).
 2. Choose the closest starting point under [templates/](templates/).
 3. Copy the applicable root policies and GitHub workflows.
 4. Read [GitHub repository setup](docs/GITHUB-SETUP.md) and protect the default branch.
@@ -16,7 +16,7 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 
 ## Repository map
 
-- `docs/` — architecture, deployment, data protection, incident response, backup/restore, release and readiness guidance, plus the [external-source catalog](docs/EXTERNAL-SOURCE-CATALOG.md), [import rules](docs/EXTERNAL-SOURCE-IMPORTS.md), and [2026-12-03 source completeness/reuse audit](docs/SOURCE-COMPLETENESS-AUDIT-2026-12-03.md).
+- `docs/` — architecture, deployment, data protection, incident response, backup/restore, release and readiness guidance, plus the [reuse decision matrix](docs/REUSE-DECISION-MATRIX.md), [external-source catalog](docs/EXTERNAL-SOURCE-CATALOG.md), [import rules](docs/EXTERNAL-SOURCE-IMPORTS.md), and [2026-12-03 source completeness/reuse audit](docs/SOURCE-COMPLETENESS-AUDIT-2026-12-03.md).
 - `templates/` — runnable static-site, React/Vite, Next.js, Node.js API and Python API starters, plus Supabase SQL examples and capability guides for authentication, webhooks, workers and containers.
 - `external-vendor/` — complete, independently pinned public-source snapshots for a directory application, a Supabase SaaS starter, and a multi-vendor marketplace. These are committed files, not submodules, and are not integrated into one another or MantiqatiX.
 - `.github/workflows/` — baseline CI, dependency review, CodeQL and OpenSSF Scorecard.
