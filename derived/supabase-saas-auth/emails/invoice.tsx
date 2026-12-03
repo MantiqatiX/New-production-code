@@ -64,7 +64,7 @@ export function InvoiceEmail({
 
           <Hr style={hr} />
           <Text style={footer}>
-            Questions about this charge? Reply to this email and we'll help you out.
+            Questions about this charge? Reply to this email and we&apos;ll help you out.
           </Text>
           <Text style={footer}>{appUrl}</Text>
         </Container>
