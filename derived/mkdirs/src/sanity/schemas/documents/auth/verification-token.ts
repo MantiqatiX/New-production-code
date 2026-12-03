@@ -13,10 +13,19 @@ const verificationToken = {
     }),
     defineField({
       name: "token",
-      title: "Token",
+      title: "Legacy Plaintext Token (migration only)",
+      description: "Deprecated. New one-time tokens store only tokenHash. Remove legacy values with the token migration script.",
+      type: "string",
+      readOnly: true,
+      hidden: true,
+    }),
+    defineField({
+      name: "tokenHash",
+      title: "One-Time Token Hash",
       type: "string",
       validation: (rule) => rule.required(),
       readOnly: true,
+      hidden: true,
     }),
     defineField({
       name: "expires",
