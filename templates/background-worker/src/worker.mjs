@@ -11,7 +11,7 @@ function abortableDelay(milliseconds, signal) {
   });
 }
 
-function validateOptions({ queue, handler, signal, concurrency, maxAttempts, baseBackoffMs, pollIntervalMs }) {
+function validateOptions({ queue, handler, signal, concurrency, maxAttempts, baseBackoffMs, maxBackoffMs, pollIntervalMs }) {
   if (!queue || typeof queue.reserve !== "function" || typeof queue.ack !== "function" ||
       typeof queue.retry !== "function" || typeof queue.deadLetter !== "function") {
     throw new TypeError("queue must implement reserve, ack, retry and deadLetter");
@@ -20,8 +20,9 @@ function validateOptions({ queue, handler, signal, concurrency, maxAttempts, bas
   if (!signal || typeof signal.addEventListener !== "function") {
     throw new TypeError("an AbortSignal is required for graceful shutdown");
   }
-  for (const [name, value] of Object.entries({ concurrency, maxAttempts, baseBackoffMs, pollIntervalMs })) {
-    if (!Number.isInteger(value) || value < (name === "baseBackoffMs" || name === "pollIntervalMs" ? 0 : 1)) {
+  for (const [name, value] of Object.entries({ concurrency, maxAttempts, baseBackoffMs, maxBackoffMs, pollIntervalMs })) {
+    const minimum = name === "baseBackoffMs" || name === "pollIntervalMs" ? 0 : 1;
+    if (!Number.isInteger(value) || value < minimum) {
       throw new TypeError(`${name} has an invalid value`);
     }
   }
@@ -44,10 +45,16 @@ export async function runWorker({
   concurrency = 1,
   maxAttempts = 5,
   baseBackoffMs = 250,
+  maxBackoffMs = 60_000,
   pollIntervalMs = 100,
   logger = { info() {}, warn() {}, error() {} },
 }) {
-  validateOptions({ queue, handler, signal, concurrency, maxAttempts, baseBackoffMs, pollIntervalMs });
+  validateOptions({ queue, handler, signal, concurrency, maxAttempts, baseBackoffMs, maxBackoffMs, pollIntervalMs });
+
+  const stopController = new AbortController();
+  const forwardAbort = () => stopController.abort();
+  if (signal.aborted) stopController.abort();
+  else signal.addEventListener("abort", forwardAbort, { once: true });
 
   async function processJob(job) {
     if (!job || typeof job.id !== "string" || job.id.length === 0 ||
@@ -64,7 +71,7 @@ export async function runWorker({
         await queue.deadLetter(job.id, { attempt: job.attempt, reason: safeReason });
         logger.error({ event: "job_dead_lettered", jobId: job.id, attempt: job.attempt, reason: safeReason });
       } else {
-        const delayMs = baseBackoffMs * (2 ** (job.attempt - 1));
+        const delayMs = Math.min(maxBackoffMs, baseBackoffMs * (2 ** (job.attempt - 1)));
         await queue.retry(job.id, { attempt: job.attempt, delayMs });
         logger.warn({ event: "job_retry_scheduled", jobId: job.id, attempt: job.attempt, delayMs, reason: safeReason });
       }
@@ -72,17 +79,41 @@ export async function runWorker({
   }
 
   async function workerLoop() {
-    while (!signal.aborted) {
-      const job = await queue.reserve({ signal });
-      if (signal.aborted) break;
+    const workerSignal = stopController.signal;
+    while (!workerSignal.aborted) {
+      let job;
+      try {
+        job = await queue.reserve({ signal: workerSignal });
+      } catch (error) {
+        if (workerSignal.aborted) return;
+        throw error;
+      }
+      if (workerSignal.aborted) break;
       if (job === null) {
-        await abortableDelay(pollIntervalMs, signal);
+        await abortableDelay(pollIntervalMs, workerSignal);
         continue;
       }
       await processJob(job);
     }
   }
 
-  await Promise.all(Array.from({ length: concurrency }, () => workerLoop()));
+  let fatalError = null;
+  const loops = Array.from({ length: concurrency }, async () => {
+    try {
+      await workerLoop();
+    } catch (error) {
+      if (!stopController.signal.aborted) {
+        fatalError = error;
+        stopController.abort();
+      }
+    }
+  });
+
+  try {
+    await Promise.all(loops);
+  } finally {
+    signal.removeEventListener("abort", forwardAbort);
+  }
+  if (fatalError) throw fatalError;
   return { stopped: true };
 }
