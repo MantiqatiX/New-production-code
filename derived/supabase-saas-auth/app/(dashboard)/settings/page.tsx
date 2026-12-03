@@ -192,28 +192,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
 
       <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
         <h2 className="text-base font-semibold text-gray-900 mb-1">Notifications</h2>
-        <p className="text-sm text-gray-500 mb-5">Choose what you want to be notified about.</p>
-
-        <div className="space-y-4">
-          {[
-            { key: 'new_member', label: 'New team member', desc: 'When someone joins your organization.' },
-            { key: 'invoice', label: 'Billing & invoices', desc: 'Payment receipts and subscription updates.' },
-            { key: 'security', label: 'Security alerts', desc: 'New sign-in from an unrecognized device.' },
-          ].map((item) => (
-            <label key={item.key} className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                defaultChecked
-                name={item.key}
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              <div>
-                <p className="text-sm font-medium text-gray-800">{item.label}</p>
-                <p className="text-xs text-gray-500">{item.desc}</p>
-              </div>
-            </label>
-          ))}
-        </div>
+        <p className="text-sm text-gray-500">
+          Notification preference storage and per-category controls are not connected yet.
+        </p>
       </div>
 
       <div className="bg-white rounded-xl border border-red-200 p-6">
