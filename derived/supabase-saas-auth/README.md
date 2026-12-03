@@ -181,7 +181,7 @@ The `(dashboard)` directory is a Next.js route group and does not become part of
 | `app/(dashboard)/api-keys/page.tsx` | `/api-keys` |
 | `app/(dashboard)/audit-log/page.tsx` | `/audit-log` |
 
-The bundled quality workflow is at `.github/workflows/ci.yml`. It is intended to run when this starter folder is extracted as the root of its own repository. While the starter is nested inside New-production-code, GitHub does not execute nested workflow files.
+The bundled quality workflow is at `.github/workflows/ci.yml` and runs after this folder is extracted as the root of its own repository. While the starter remains nested in `New-production-code`, the parent repository uses `.github/workflows/derived-supabase-saas-auth.yml` to run the same lint, typecheck, and production-build checks from this package directory.
 
 ---
 
