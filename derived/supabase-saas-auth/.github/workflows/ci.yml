@@ -43,3 +43,21 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Start local Supabase
+        run: npm run db:start
+
+      - name: Rebuild local database from migrations
+        run: npm run db:reset
+
+      - name: Run SQL privilege regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_CONTAINER="$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}' | head -n 1)"
+          test -n "$DB_CONTAINER"
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/security_privilege_checks.sql
+
+      - name: Stop local Supabase
+        if: always()
+        run: npm run db:stop
