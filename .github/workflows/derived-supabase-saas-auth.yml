@@ -81,6 +81,44 @@ jobs:
         if: always()
         run: npm run db:stop
 
+      - name: Verify clean package extraction and independent install
+        shell: bash
+        run: |
+          set -euo pipefail
+          extracted="$RUNNER_TEMP/supabase-saas-auth-extracted"
+          mkdir -p "$extracted"
+          git -C "$GITHUB_WORKSPACE" archive --format=tar HEAD derived/supabase-saas-auth \
+            | tar -xf - --strip-components=2 -C "$extracted"
+
+          test -f "$extracted/package.json"
+          test -f "$extracted/package-lock.json"
+          test -f "$extracted/supabase/config.toml"
+          test -f "$extracted/.env.example"
+
+          cd "$extracted"
+          npm ci --no-audit --no-fund
+
+          cleanup() {
+            npm run db:stop || true
+          }
+          trap cleanup EXIT
+
+          npm run db:start:minimal
+          npm run db:reset
+
+          DB_CONTAINER="$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}' | head -n 1)"
+          test -n "$DB_CONTAINER"
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/security_privilege_checks.sql
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/functional_rls_checks.sql
+          bash supabase/checks/concurrent_owner_removal.sh "$DB_CONTAINER"
+
+          npm run db:stop
+          trap - EXIT
+
+          npm run lint
+          npm run typecheck
+          npm run build
+
   database:
     name: Supabase migrations and privilege checks
     runs-on: ubuntu-latest

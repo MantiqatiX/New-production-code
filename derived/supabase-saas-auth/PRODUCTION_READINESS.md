@@ -5,21 +5,30 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 
 ## Latest verified CI evidence
 
-### Run 316 — full schema/security/build baseline
-- Workflow run: [run 316](https://github.com/MantiqatiX/New-production-code/actions/runs/47187540216).
-- Verified commit: `30cfb9b90b460e7be5c398f7287ded74c079e91e` on `feat/supabase-next16-react19-node24`.
-- Quality job passed: clean `npm ci`, local Supabase startup/reset, generated database types, ESLint, TypeScript, and Next.js production build.
-- Database job passed: local Supabase startup/reset, `security_privilege_checks.sql`, `functional_rls_checks.sql`, and `concurrent_owner_removal.sh`.
+### Run 316 — schema/security/build baseline
+- [Run 316](https://github.com/MantiqatiX/New-production-code/actions/runs/47187540216), commit `30cfb9b90b460e7be5c398f7287ded74c079e91e`.
+- Both jobs passed: clean `npm ci`, local Supabase startup/reset, generated database types, ESLint, TypeScript, production build, privilege/RLS SQL checks, and the two-session owner-removal harness.
 
-### Run 318 — password-recovery callback correction
-- Workflow run: [run 318](https://github.com/MantiqatiX/New-production-code/actions/runs/47190485570).
-- Verified commit: `8a81e0fed50b764fef061e72936e1a4c2cab74f6`.
-- Both jobs passed again: lint, TypeScript, production build, full local migration replay, privilege checks, functional RLS checks, and the two-session owner-removal harness.
-- This commit includes the password-recovery redirect through `/auth/callback` so the server exchanges the PKCE code before the reset page is loaded.
+### Run 318 — password-recovery PKCE callback
+- [Run 318](https://github.com/MantiqatiX/New-production-code/actions/runs/47190485570), commit `8a81e0fed50b764fef061e72936e1a4c2cab74f6`.
+- Both jobs passed after password-recovery links were routed through `/auth/callback` for server-side PKCE code exchange.
+
+### Run 321 — session-cookie preservation and documentation
+- [Run 321](https://github.com/MantiqatiX/New-production-code/actions/runs/47191057992), commit `8ca57ec85591e390313325304c14afd11ea34a07`.
+- Both jobs passed, verifying migration replay, privilege/RLS/concurrency checks, ESLint, TypeScript, and production build after `proxy.ts` was changed to preserve Supabase refresh cookies on redirects and unauthenticated API responses.
+
+### Run 324 — profile creation and atomic first-workspace onboarding
+- [Run 324](https://github.com/MantiqatiX/New-production-code/actions/runs/47192019353), commit `6e8e98f5ee4fc3b2d66fe46d794444b4d1598cf5`.
+- Both jobs passed. The functional SQL suite now checks signup profile-trigger creation under the new user's own RLS identity, first-organization owner membership and onboarding completion, and rollback when organization creation fails on a duplicate slug.
+
+### Run 327 — invitation lifecycle assertions and sensitive response caching
+- [Run 327](https://github.com/MantiqatiX/New-production-code/actions/runs/47193057722), commit `fe9a8b3c59ad1b828a2e03d24460c9542357f7c5`.
+- Both jobs passed. The SQL suite checks invitation email mismatch, expiry, successful acceptance, resulting membership/onboarding, and token reuse rejection through the supported RPC rather than bypassing the intentionally restricted invitation-table privileges.
+- Authenticated and sensitive API JSON responses now use a shared `noStoreJson` helper that sets `Cache-Control: private, no-store, max-age=0`.
 
 ### Verification boundary
-- These CI checks ran against local disposable Supabase containers. They do not verify real OAuth provider settings, email delivery, Stripe test-mode behavior, remote Supabase dashboard settings, or a fresh independent-repository installation.
-- The subsequent `proxy.ts` change that carries refreshed Supabase cookies onto redirects and 401 responses is newer than run 318 and remains unverified by CI until a run completes against that commit.
+- These CI checks run against disposable local Supabase containers and placeholder build environment values. They do not verify real OAuth provider settings, confirmation/recovery email delivery, Stripe test-mode behavior, remote Supabase dashboard settings, or production secrets.
+- A clean package extraction into a separate directory/repository, followed by an isolated install and startup, has not yet passed CI.
 
 ## Framework upgrade branch
 
@@ -34,7 +43,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Package is isolated under `derived/supabase-saas-auth/`.
 - [x] No application-level merge into MantiqatiX.
 - [x] Upstream/vendor source snapshots remain untouched by this hardening work.
-- [ ] Verify extraction into a clean, separate repository.
+- [ ] Verify extraction into a clean, separate repository (an isolated extraction/install/database/build workflow is being added).
 - [x] Commit a reproducible package lockfile (`package-lock.json`).
 - [x] Verify clean dependency installation with `npm ci` in CI.
 - [ ] Verify full application startup from a fresh independent clone.
@@ -61,10 +70,8 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Column-level protections reviewed for profiles, invitations, API keys, notifications, organizations, and webhooks.
 - [x] Privilege regression script checks RLS, sensitive columns, RPC grants, and trigger-only functions.
 - [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, existing-member invitation handling, membership identity, and last-owner protection.
-- [x] Two-session owner-removal harness added for READ COMMITTED and REPEATABLE READ.
-- [x] Re-ran privilege and functional SQL checks against the complete 24-migration chain in CI run 316.
-- [x] Add a two-session owner-removal harness for READ COMMITTED and REPEATABLE READ.
-- [x] Executed the two-session owner-removal harness successfully in CI run 316 for READ COMMITTED and REPEATABLE READ.
+- [x] Two-session owner-removal harness added for and executed successfully at READ COMMITTED and REPEATABLE READ in CI runs 316, 321, 324, and 327.
+- [x] Re-ran privilege and functional SQL checks against the complete 24-migration chain in CI runs 316, 321, 324, and 327.
 
 ### 2. Authentication and identity
 
@@ -78,14 +85,15 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 #### 2.2 Profiles and onboarding
 - [x] Profile writes are narrowed to display name and avatar.
 - [x] Onboarding completion is server-controlled after membership creation.
-- [ ] Test signup profile trigger, missing-profile recovery, and onboarding rollback behavior.
+- [x] Test signup profile trigger, first-workspace owner membership, onboarding completion, and atomic rollback on workspace creation failure in CI run 324.
+- [ ] Test missing-profile recovery for legacy accounts.
 
 #### 2.3 Team invitations
 - [x] Invitation bearer-token retrieval is server-side only.
 - [x] Invitation role allowlist and narrow write grants.
 - [x] Existing members cannot consume pending invitations.
-- [ ] Execute latest invitation acceptance tests and parallel acceptance tests.
-- [ ] Test invitation expiry, email mismatch, token reuse, email delivery retries, and concurrent reissue.
+- [x] Execute invitation lifecycle regression checks for expiry, email mismatch, successful acceptance, membership/onboarding, and token reuse in CI run 327.
+- [ ] Test parallel acceptance/reissue and email delivery retries.
 
 ### 3. Billing and subscriptions
 
@@ -111,7 +119,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Invitation, profile, notification, API-key, checkout, portal, auth-trigger, and Stripe webhook routes inspected statically.
 - [ ] Complete route-by-route authorization and malformed-input tests.
 - [ ] Add rate limits to sensitive public endpoints.
-- [ ] Verify consistent no-store/cache headers for sensitive responses.
+- [x] Apply a shared private no-store JSON response helper to authenticated and sensitive API routes; CI run 327 passed lint, types, and production build.
 
 #### 4.2 API keys and outbound webhooks
 - [x] API keys are hashed and revealed once.
@@ -128,7 +136,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Database types are generated from the migrated local schema before TypeScript checks.
 - [x] CI runs rollback-only functional RLS and privilege checks.
 - [x] Node.js 24 is configured for the package workflows.
-- [x] Confirmed green lint, TypeScript, and production build on the verified branch head in CI run 316.
+- [x] Confirmed green lint, TypeScript, and production build in CI runs 316, 318, 321, 324, and 327.
 - [x] Committed and verified `package-lock.json`; package workflows use `npm ci`.
 - [ ] Resolve GitHub Dependency Review API access; npm audit fallback is configured.
 - [ ] Verify clean deployment configuration in a separate repository.
@@ -139,14 +147,14 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 
 | Gate | State | Evidence required |
 |---|---|---|
-| Schema/migrations | **Passed in CI** | All 24 timestamped migrations replayed cleanly in CI run 316 |
-| RLS/privileges | **Passed in CI** | Privilege and functional RLS SQL suites passed in CI run 316 |
-| Owner concurrency | **Passed in CI** | Two-session harness passed at READ COMMITTED and REPEATABLE READ in CI run 316 |
+| Schema/migrations | **Passed in CI** | All 24 timestamped migrations replayed cleanly in CI runs 316, 321, 324, and 327 |
+| RLS/privileges | **Passed in CI** | Privilege and functional RLS SQL suites passed in CI runs 316, 321, 324, and 327 |
+| Owner concurrency | **Passed in CI** | Two-session harness passed at READ COMMITTED and REPEATABLE READ in CI runs 316, 321, 324, and 327 |
 | Authentication | Pending | End-to-end auth lifecycle tests pass |
-| Invitations | In progress | Existing-member, expiry, mismatch, reuse, and parallel acceptance tests pass |
+| Invitations | In progress | Existing-member, expiry, mismatch, successful acceptance, and reuse passed in CI run 327; parallel acceptance and delivery retry scenarios remain |
 | Billing | In progress | Stripe test-mode scenarios pass |
-| API security | In progress | Route-level authorization and abuse tests pass |
-| CI/build | **Passed through run 318; latest proxy patch pending** | Lint, TypeScript, and production build passed on commit 8a81e0f in run 318; re-run after the newer proxy cookie change |
+| API security | In progress | Sensitive JSON caching is disabled; route-level authorization, rate limiting, and abuse tests remain |
+| CI/build | **Passed through run 327** | Migration replay, SQL security suite, ESLint, TypeScript, and production build passed on latest verified code commit fe9a8b3 |
 | Independent reuse | Pending | Clean extraction, lockfile install, configuration, and startup pass |
 | Production certification | **Blocked** | Every required gate above passes |
 
