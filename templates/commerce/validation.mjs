@@ -4,7 +4,7 @@ const isNonEmptyString = (value, max = 200) =>
   !/[\\u0000-\\u001f\\u007f]/.test(value);
 const safeInteger = (value) => Number.isSafeInteger(value);
 
-function validateMoney(value, path, errors) {
+function validateMoney(value, path, errors, supportedCurrencies) {
   if (!isRecord(value)) {
     errors.push(`${path} must be an object.`);
     return;
@@ -14,6 +14,8 @@ function validateMoney(value, path, errors) {
   }
   if (typeof value.currency !== "string" || !/^[A-Z]{3}$/.test(value.currency)) {
     errors.push(`${path}.currency must be a three-letter uppercase ISO 4217 code.`);
+  } else if (!(supportedCurrencies instanceof Set) || !supportedCurrencies.has(value.currency)) {
+    errors.push(`${path}.currency is not in the configured supported-currency allowlist.`);
   }
 }
 
@@ -47,12 +49,12 @@ function validateHttpsUrl(value, path, allowedOrigins, errors) {
  * Validate trusted server-side payment initiation input before calling a provider.
  * allowedReturnOrigins must be a deployment-configured set, never client input.
  */
-export function validatePaymentIntentRequest(request, { allowedReturnOrigins } = {}) {
+export function validatePaymentIntentRequest(request, { allowedReturnOrigins, supportedCurrencies } = {}) {
   const errors = [];
   if (!isRecord(request)) return ["request must be an object."];
   if (!isNonEmptyString(request.tenantId)) errors.push("tenantId is required.");
   if (!isNonEmptyString(request.orderId)) errors.push("orderId is required.");
-  validateMoney(request.amount, "amount", errors);
+  validateMoney(request.amount, "amount", errors, supportedCurrencies);
   validateIdempotencyKey(request.idempotencyKey, "idempotencyKey", errors);
   validateHttpsUrl(request.returnUrl, "returnUrl", allowedReturnOrigins, errors);
 
@@ -80,14 +82,14 @@ export function validatePaymentIntentRequest(request, { allowedReturnOrigins } =
  */
 export function validateRefundRequest(
   request,
-  { paidAmountMinor, alreadyRefundedMinor = 0, paidCurrency } = {},
+  { paidAmountMinor, alreadyRefundedMinor = 0, paidCurrency, supportedCurrencies } = {},
 ) {
   const errors = [];
   if (!isRecord(request)) return ["request must be an object."];
   if (!isNonEmptyString(request.tenantId)) errors.push("tenantId is required.");
   if (!isNonEmptyString(request.orderId)) errors.push("orderId is required.");
   if (!isNonEmptyString(request.providerPaymentId)) errors.push("providerPaymentId is required.");
-  validateMoney(request.amount, "amount", errors);
+  validateMoney(request.amount, "amount", errors, supportedCurrencies);
   validateIdempotencyKey(request.idempotencyKey, "idempotencyKey", errors);
   if (!isNonEmptyString(request.reasonCode, 80)) errors.push("reasonCode is required.");
   if (!safeInteger(paidAmountMinor) || paidAmountMinor < 0) {
@@ -111,15 +113,15 @@ export function validateRefundRequest(
  * Validate a provider response before persisting its normalized state.
  * Checkout origins must be allowlisted per provider/environment.
  */
-export function validatePaymentIntentResult(request, intent, { allowedCheckoutOrigins } = {}) {
+export function validatePaymentIntentResult(request, intent, { allowedCheckoutOrigins, supportedCurrencies } = {}) {
   const errors = [];
   if (!isRecord(request) || !isRecord(intent)) return ["request and intent must be objects."];
   if (!isNonEmptyString(request.orderId)) errors.push("trusted request orderId is required.");
-  validateMoney(request.amount, "request.amount", errors);
+  validateMoney(request.amount, "request.amount", errors, supportedCurrencies);
   if (!isNonEmptyString(intent.provider)) errors.push("provider is required.");
   if (!isNonEmptyString(intent.providerPaymentId)) errors.push("providerPaymentId is required.");
   if (intent.orderId !== request.orderId) errors.push("provider order ID does not match the trusted order.");
-  validateMoney(intent.amount, "intent.amount", errors);
+  validateMoney(intent.amount, "intent.amount", errors, supportedCurrencies);
   if (isRecord(request.amount) && isRecord(intent.amount) &&
       (request.amount.amountMinor !== intent.amount.amountMinor || request.amount.currency !== intent.amount.currency)) {
     errors.push("provider amount/currency does not match the trusted request.");
