@@ -1,5 +1,5 @@
 import { noStoreJson } from '@/lib/http'
-import { isStripeCheckoutUrl, parseCheckoutClaim } from '@/lib/billing/checkout-claims'
+import { isSafeCheckoutReturnUrl, isStripeCheckoutUrl, parseCheckoutClaim } from '@/lib/billing/checkout-claims'
 import Stripe from 'stripe'
 import { randomUUID } from 'node:crypto'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
@@ -93,6 +93,20 @@ export async function POST(request: Request) {
     return noStoreJson({ error: 'Billing is not configured' }, { status: 503 })
   }
 
+  let successUrl: string
+  let cancelUrl: string
+  try {
+    const appBaseUrl = new URL(appUrl)
+    successUrl = new URL('/billing?success=1', appBaseUrl).toString()
+    cancelUrl = new URL('/billing', appBaseUrl).toString()
+  } catch {
+    return noStoreJson({ error: 'Billing return URL is invalid' }, { status: 503 })
+  }
+
+  if (!isSafeCheckoutReturnUrl(successUrl) || !isSafeCheckoutReturnUrl(cancelUrl)) {
+    return noStoreJson({ error: 'Billing return URL must use HTTPS' }, { status: 503 })
+  }
+
   const admin = createAdminClient()
   const leaseToken = randomUUID()
   const { data: rawClaim, error: claimError } = await admin.rpc(
@@ -101,6 +115,9 @@ export async function POST(request: Request) {
       p_org_id: orgId,
       p_plan: plan,
       p_price_id: priceId,
+      p_stripe_customer_id: subscription?.stripe_customer_id ?? null,
+      p_success_url: successUrl,
+      p_cancel_url: cancelUrl,
       p_lease_token: leaseToken,
     }
   )
@@ -140,12 +157,11 @@ export async function POST(request: Request) {
       {
         mode: 'subscription',
         payment_method_types: ['card'],
-        customer: subscription?.stripe_customer_id ?? undefined,
-        customer_email: subscription?.stripe_customer_id ? undefined : user.email ?? undefined,
+        customer: claim.stripeCustomerId ?? undefined,
         line_items: [{ price: priceId, quantity: 1 }],
         client_reference_id: orgId,
-        success_url: appUrl + '/billing?success=1',
-        cancel_url: appUrl + '/billing',
+        success_url: claim.successUrl,
+        cancel_url: claim.cancelUrl,
         subscription_data: { metadata: { org_id: orgId, plan } },
         allow_promotion_codes: true,
       },
