@@ -11,27 +11,39 @@ export type ServerActionResponse = {
   message?: string;
 };
 
+const GENERIC_RESPONSE = {
+  status: "success" as const,
+  message: "If an account matches that email, password-reset instructions will be sent",
+};
+
 export async function reset(
   values: z.infer<typeof ResetSchema>,
 ): Promise<ServerActionResponse> {
   const validatedFields = ResetSchema.safeParse(values);
   if (!validatedFields.success) {
-    return { status: "error", message: "Invalid email!" };
+    return { status: "error", message: "Enter a valid email address" };
   }
 
-  const { email } = validatedFields.data;
+  try {
+    const { email } = validatedFields.data;
+    const existingUser = await getUserByEmail(email);
 
-  const existingUser = await getUserByEmail(email);
-  if (!existingUser) {
-    return { status: "error", message: "Email not found!" };
+    // Keep the response identical for existing and non-existing accounts to
+    // prevent account enumeration through the password-reset endpoint.
+    if (!existingUser) {
+      return GENERIC_RESPONSE;
+    }
+
+    const passwordResetToken = await generatePasswordResetToken(email);
+    await sendPasswordResetEmail(
+      existingUser.name ?? existingUser.email ?? "User",
+      passwordResetToken.identifier,
+      passwordResetToken.token,
+    );
+  } catch (error) {
+    // Avoid disclosing whether an address exists if token/email delivery fails.
+    console.error("Password reset request failed:", error);
   }
 
-  const passwordResetToken = await generatePasswordResetToken(email);
-  await sendPasswordResetEmail(
-    existingUser.name,
-    passwordResetToken.identifier,
-    passwordResetToken.token,
-  );
-
-  return { status: "success", message: "Password reset email sent" };
+  return GENERIC_RESPONSE;
 }
