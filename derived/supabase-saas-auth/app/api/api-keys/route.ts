@@ -36,7 +36,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unable to load API keys' }, { status: 500 })
   }
 
-  return NextResponse.json({ keys: data ?? [] })
+  return NextResponse.json({ keys: data ?? [] }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
 }
 
 // POST /api/api-keys — create a new API key
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json(
     { key: rawKey, meta: data },
-    { status: 201, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    { status: 201, headers: { 'Cache-Control': 'private, no-store, max-age=0' } }
   )
 }
 
@@ -136,5 +136,5 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'API key not found or you cannot revoke it' }, { status: 404 })
   }
 
-  return NextResponse.json({ success: true })
+  return NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
 }
