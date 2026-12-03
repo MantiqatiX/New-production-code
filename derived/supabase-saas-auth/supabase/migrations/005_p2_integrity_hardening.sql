@@ -66,6 +66,7 @@ AS $$
 DECLARE
   v_user_id UUID := auth.uid();
   v_user_email TEXT;
+  v_email_confirmed BOOLEAN;
   v_invitation public.invitations%ROWTYPE;
   v_inserted_count INTEGER;
 BEGIN
@@ -73,13 +74,17 @@ BEGIN
     RETURN jsonb_build_object('error', 'unauthorized');
   END IF;
 
-  SELECT lower(u.email)
-    INTO v_user_email
+  SELECT lower(u.email), (u.email_confirmed_at IS NOT NULL)
+    INTO v_user_email, v_email_confirmed
   FROM auth.users AS u
   WHERE u.id = v_user_id;
 
   IF v_user_email IS NULL THEN
     RETURN jsonb_build_object('error', 'unauthorized');
+  END IF;
+
+  IF NOT COALESCE(v_email_confirmed, FALSE) THEN
+    RETURN jsonb_build_object('error', 'email_not_verified');
   END IF;
 
   SELECT i.*
