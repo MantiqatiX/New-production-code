@@ -55,7 +55,10 @@ export default function ApiKeysPage() {
     }
   }, [orgId])
 
-  useEffect(() => { void fetchKeys() }, [fetchKeys])
+  useEffect(() => {
+    const initialFetch = window.setTimeout(() => { void fetchKeys() }, 0)
+    return () => window.clearTimeout(initialFetch)
+  }, [fetchKeys])
 
   async function createKey() {
     if (!newKeyName.trim() || !membership?.org_id) return
