@@ -9,7 +9,7 @@ Format: [version] — date — description
 ## [Unreleased] — 2026-12-03
 
 ### Security and reliability hardening
-- Added atomic organization onboarding and invite-acceptance onboarding completion.
+- Added atomic organization onboarding, invite-acceptance onboarding completion, and server-side onboarding completion on organization membership.
 - Hardened organization role changes and last-owner protection.
 - Restricted authenticated reads of webhook signing secrets and invitation bearer tokens.
 - Restricted authenticated writes to sensitive invitation, API-key, and profile columns.
