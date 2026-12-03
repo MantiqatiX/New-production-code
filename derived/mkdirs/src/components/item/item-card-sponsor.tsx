@@ -2,14 +2,14 @@
 
 import { urlForIcon } from "@/lib/image";
 import { cn, getItemTargetLinkInWebsite } from "@/lib/utils";
-import type { ItemInfo } from "@/types";
+import type { ItemPublicInfo } from "@/types";
 import { ArrowUpRightIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "../ui/button";
 
 type SponsorItemCardProps = {
-  item: ItemInfo;
+  item: ItemPublicInfo;
 };
 
 /**
