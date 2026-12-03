@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { noStoreJson } from '@/lib/http'
 import Stripe from 'stripe'
 import { createAdminClient } from '@/lib/supabase/server'
 import { z } from 'zod'
@@ -33,14 +33,14 @@ export async function POST(request: Request) {
   const signature = request.headers.get('stripe-signature')
 
   if (!signature) {
-    return NextResponse.json({ error: 'Missing signature' }, { status: 400 })
+    return noStoreJson({ error: 'Missing signature' }, { status: 400 })
   }
 
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY
   if (!webhookSecret || !stripeSecretKey) {
     console.error('Stripe webhook configuration is incomplete')
-    return NextResponse.json({ error: 'Webhook is not configured' }, { status: 503 })
+    return noStoreJson({ error: 'Webhook is not configured' }, { status: 503 })
   }
 
   const stripe = new Stripe(stripeSecretKey)
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     event = stripe.webhooks.constructEvent(body, signature, webhookSecret)
   } catch (error) {
     console.error('Stripe webhook signature verification failed:', error)
-    return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid signature' }, { status: 400 })
   }
 
   const supabase = createAdminClient()
@@ -138,10 +138,10 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     console.error('Error processing Stripe event ' + event.type + ':', error)
-    return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
+    return noStoreJson({ error: 'Webhook processing failed' }, { status: 500 })
   }
 
-  return NextResponse.json({ received: true })
+  return noStoreJson({ received: true })
 }
 
 async function upsertSubscription(

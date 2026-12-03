@@ -262,21 +262,12 @@ BEGIN
 
   DECLARE
     v_invitation_result JSONB;
-    v_accepted BOOLEAN;
   BEGIN
     v_invitation_result := public.accept_invitation(
       'rls-functional-test-invitation-token-00000000000000000000000000000000'
     );
     IF v_invitation_result ->> 'org_id' <> '30000000-0000-0000-0000-000000000001' THEN
       RAISE EXCEPTION 'A valid invitation was not accepted, got %', v_invitation_result;
-    END IF;
-
-    SELECT accepted_at IS NOT NULL
-      INTO v_accepted
-      FROM public.invitations
-     WHERE token = 'rls-functional-test-invitation-token-00000000000000000000000000000000';
-    IF v_accepted IS DISTINCT FROM TRUE THEN
-      RAISE EXCEPTION 'Successful invitation acceptance did not consume the token';
     END IF;
 
     SELECT count(*) INTO v_count

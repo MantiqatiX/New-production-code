@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { noStoreJson } from '@/lib/http'
 import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 
@@ -13,19 +13,19 @@ export async function PATCH(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return noStoreJson({ error: 'Unauthorized' }, { status: 401 })
   }
 
   let body: unknown
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid JSON' }, { status: 400 })
   }
 
   const parsed = UpdateProfileSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json(
+    return noStoreJson(
       { error: 'Validation failed', details: parsed.error.flatten().fieldErrors },
       { status: 422 }
     )
@@ -43,10 +43,10 @@ export async function PATCH(request: Request) {
 
   if (error) {
     console.error('Profile API update failed:', error)
-    return NextResponse.json({ error: 'Unable to update profile' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to update profile' }, { status: 500 })
   }
 
-  return NextResponse.json({ success: true })
+  return noStoreJson({ success: true })
 }
 
 // GET /api/profile — fetch the authenticated user's profile
@@ -55,7 +55,7 @@ export async function GET() {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return noStoreJson({ error: 'Unauthorized' }, { status: 401 })
   }
 
   const { data, error } = await supabase
@@ -66,8 +66,8 @@ export async function GET() {
 
   if (error) {
     console.error('Profile API lookup failed:', error)
-    return NextResponse.json({ error: 'Unable to load profile' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to load profile' }, { status: 500 })
   }
 
-  return NextResponse.json({ profile: data })
+  return noStoreJson({ profile: data })
 }

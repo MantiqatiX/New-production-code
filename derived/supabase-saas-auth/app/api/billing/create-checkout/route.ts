@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { noStoreJson } from '@/lib/http'
 import Stripe from 'stripe'
 import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
@@ -25,25 +25,25 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return noStoreJson({ error: 'Unauthorized' }, { status: 401 })
   }
 
   let body: unknown
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid JSON' }, { status: 400 })
   }
 
   const parsed = CheckoutSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid request' }, { status: 400 })
   }
 
   const { priceId, orgId } = parsed.data
   const plan = configuredPrices.get(priceId)
   if (!plan) {
-    return NextResponse.json({ error: 'Unsupported subscription plan' }, { status: 400 })
+    return noStoreJson({ error: 'Unsupported subscription plan' }, { status: 400 })
   }
 
   const { data: membership, error: membershipError } = await supabase
@@ -55,11 +55,11 @@ export async function POST(request: Request) {
 
   if (membershipError) {
     console.error('Checkout membership lookup failed:', membershipError)
-    return NextResponse.json({ error: 'Unable to verify organization access' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to verify organization access' }, { status: 500 })
   }
 
   if (!membership || !['owner', 'admin'].includes(membership.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    return noStoreJson({ error: 'Forbidden' }, { status: 403 })
   }
 
   const { data: subscriptions, error: subscriptionError } = await supabase
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
 
   if (subscriptionError) {
     console.error('Checkout subscription lookup failed:', subscriptionError)
-    return NextResponse.json({ error: 'Unable to load billing customer' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to load billing customer' }, { status: 500 })
   }
 
   const subscription = subscriptions?.find((item) => item.stripe_customer_id) ?? null
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
   ) ?? false
 
   if (hasManageableSubscription) {
-    return NextResponse.json(
+    return noStoreJson(
       { error: 'An existing subscription must be managed from the billing portal.' },
       { status: 409 }
     )
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY
   if (!appUrl || !stripeSecretKey) {
-    return NextResponse.json({ error: 'Billing is not configured' }, { status: 503 })
+    return noStoreJson({ error: 'Billing is not configured' }, { status: 503 })
   }
 
   try {
@@ -107,12 +107,12 @@ export async function POST(request: Request) {
     })
 
     if (!session.url) {
-      return NextResponse.json({ error: 'Unable to create checkout session' }, { status: 502 })
+      return noStoreJson({ error: 'Unable to create checkout session' }, { status: 502 })
     }
 
-    return NextResponse.json({ url: session.url })
+    return noStoreJson({ url: session.url })
   } catch (error) {
     console.error('Stripe checkout creation failed:', error)
-    return NextResponse.json({ error: 'Unable to create checkout session' }, { status: 502 })
+    return noStoreJson({ error: 'Unable to create checkout session' }, { status: 502 })
   }
 }

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { noStoreJson } from '@/lib/http'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { sendInviteEmail } from '@/lib/email'
 import { z } from 'zod'
@@ -14,19 +14,19 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return noStoreJson({ error: 'Unauthorized' }, { status: 401 })
   }
 
   let body: unknown
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid JSON' }, { status: 400 })
   }
 
   const parsed = InviteSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid invitation request' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid invitation request' }, { status: 400 })
   }
 
   const { email, role, orgId } = parsed.data
@@ -41,11 +41,11 @@ export async function POST(request: Request) {
 
   if (membershipError) {
     console.error('Invitation membership lookup failed:', membershipError)
-    return NextResponse.json({ error: 'Unable to verify organization access' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to verify organization access' }, { status: 500 })
   }
 
   if (!membership || !['owner', 'admin'].includes(membership.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    return noStoreJson({ error: 'Forbidden' }, { status: 403 })
   }
 
   const [{ data: org, error: orgError }, { data: profile, error: profileError }] = await Promise.all([
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
 
   if (orgError || !org) {
     console.error('Invitation organization lookup failed:', orgError)
-    return NextResponse.json({ error: 'Organization not found' }, { status: 404 })
+    return noStoreJson({ error: 'Organization not found' }, { status: 404 })
   }
 
   if (profileError) {
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
 
   if (existingInvitationError) {
     console.error('Pending invitation lookup failed:', existingInvitationError)
-    return NextResponse.json({ error: 'Unable to load pending invitation' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to load pending invitation' }, { status: 500 })
   }
 
   let invitationId = existingInvitation?.id
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
 
     if (roleUpdateError) {
       console.error('Pending invitation role update failed:', roleUpdateError)
-      return NextResponse.json({ error: 'Unable to update pending invitation' }, { status: 500 })
+      return noStoreJson({ error: 'Unable to update pending invitation' }, { status: 500 })
     }
   }
 
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
 
     if (invitationError || !invitation) {
       console.error('Invitation insert failed:', invitationError)
-      return NextResponse.json({ error: 'Unable to create invitation' }, { status: 500 })
+      return noStoreJson({ error: 'Unable to create invitation' }, { status: 500 })
     }
 
     invitationId = invitation.id
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
 
   if (tokenError || !storedInvitation?.token) {
     console.error('Invitation token lookup failed:', tokenError)
-    return NextResponse.json({ error: 'Unable to prepare invitation email' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to prepare invitation email' }, { status: 500 })
   }
 
   try {
@@ -138,18 +138,18 @@ export async function POST(request: Request) {
 
     if (emailResult.error) {
       console.error('Invitation email delivery failed:', emailResult.error)
-      return NextResponse.json(
+      return noStoreJson(
         { error: 'Invitation exists, but email delivery failed. Retry to send the pending invitation.' },
         { status: 502 }
       )
     }
   } catch (error) {
     console.error('Invitation email delivery failed:', error)
-    return NextResponse.json(
+    return noStoreJson(
       { error: 'Invitation exists, but email delivery failed. Retry to send the pending invitation.' },
       { status: 502 }
     )
   }
 
-  return NextResponse.json({ success: true })
+  return noStoreJson({ success: true })
 }

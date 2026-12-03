@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { noStoreJson } from '@/lib/http'
 import Stripe from 'stripe'
 import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
@@ -10,19 +10,19 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return noStoreJson({ error: 'Unauthorized' }, { status: 401 })
   }
 
   let body: unknown
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid JSON' }, { status: 400 })
   }
 
   const parsed = PortalSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid request' }, { status: 400 })
   }
 
   const { orgId } = parsed.data
@@ -35,11 +35,11 @@ export async function POST(request: Request) {
 
   if (membershipError) {
     console.error('Billing portal membership lookup failed:', membershipError)
-    return NextResponse.json({ error: 'Unable to verify organization access' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to verify organization access' }, { status: 500 })
   }
 
   if (!membership || !['owner', 'admin'].includes(membership.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    return noStoreJson({ error: 'Forbidden' }, { status: 403 })
   }
 
   const { data: subscriptions, error: subscriptionError } = await supabase
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
 
   if (subscriptionError) {
     console.error('Billing portal subscription lookup failed:', subscriptionError)
-    return NextResponse.json({ error: 'Unable to load billing customer' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to load billing customer' }, { status: 500 })
   }
 
   const subscription =
@@ -62,13 +62,13 @@ export async function POST(request: Request) {
     null
 
   if (!subscription?.stripe_customer_id) {
-    return NextResponse.json({ error: 'No billing customer exists for this organization' }, { status: 404 })
+    return noStoreJson({ error: 'No billing customer exists for this organization' }, { status: 404 })
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY
   if (!appUrl || !stripeSecretKey) {
-    return NextResponse.json({ error: 'Billing is not configured' }, { status: 503 })
+    return noStoreJson({ error: 'Billing is not configured' }, { status: 503 })
   }
 
   try {
@@ -77,9 +77,9 @@ export async function POST(request: Request) {
       customer: subscription.stripe_customer_id,
       return_url: appUrl + '/billing',
     })
-    return NextResponse.json({ url: portal.url })
+    return noStoreJson({ url: portal.url })
   } catch (error) {
     console.error('Stripe billing portal creation failed:', error)
-    return NextResponse.json({ error: 'Unable to create billing portal session' }, { status: 502 })
+    return noStoreJson({ error: 'Unable to create billing portal session' }, { status: 502 })
   }
 }

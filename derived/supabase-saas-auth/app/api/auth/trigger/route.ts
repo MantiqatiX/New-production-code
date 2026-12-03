@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'crypto'
-import { NextResponse } from 'next/server'
+import { noStoreJson } from '@/lib/http'
 import { z } from 'zod'
 import { sendWelcomeEmail } from '@/lib/email'
 
@@ -24,23 +24,23 @@ export async function POST(request: Request) {
   const webhookSecret = process.env.SUPABASE_AUTH_WEBHOOK_SECRET
   if (!webhookSecret) {
     console.error('Supabase Auth webhook secret is not configured')
-    return NextResponse.json({ error: 'Webhook is not configured' }, { status: 503 })
+    return noStoreJson({ error: 'Webhook is not configured' }, { status: 503 })
   }
 
   if (!isValidWebhookSecret(request.headers.get('Authorization'), webhookSecret)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return noStoreJson({ error: 'Unauthorized' }, { status: 401 })
   }
 
   let payload: unknown
   try {
     payload = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid JSON' }, { status: 400 })
   }
 
   const parsed = AuthWebhookSchema.safeParse(payload)
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid webhook payload' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid webhook payload' }, { status: 400 })
   }
 
   const { email, raw_user_meta_data } = parsed.data.record
@@ -53,12 +53,12 @@ export async function POST(request: Request) {
     const result = await sendWelcomeEmail(email, firstName)
     if (result.error) {
       console.error('Welcome email delivery failed:', result.error)
-      return NextResponse.json({ error: 'Welcome email delivery failed' }, { status: 502 })
+      return noStoreJson({ error: 'Welcome email delivery failed' }, { status: 502 })
     }
   } catch (error) {
     console.error('Welcome email delivery failed:', error)
-    return NextResponse.json({ error: 'Welcome email delivery failed' }, { status: 502 })
+    return noStoreJson({ error: 'Welcome email delivery failed' }, { status: 502 })
   }
 
-  return NextResponse.json({ success: true })
+  return noStoreJson({ success: true })
 }

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { noStoreJson } from '@/lib/http'
 import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 import { createHash, randomBytes } from 'crypto'
@@ -16,12 +16,12 @@ const RevokeKeySchema = z.object({ id: z.string().uuid() })
 export async function GET(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return noStoreJson({ error: 'Unauthorized' }, { status: 401 })
 
   const { searchParams } = new URL(request.url)
   const orgId = searchParams.get('org_id')
   if (!orgId || !OrgIdSchema.safeParse(orgId).success) {
-    return NextResponse.json({ error: 'A valid org_id is required' }, { status: 400 })
+    return noStoreJson({ error: 'A valid org_id is required' }, { status: 400 })
   }
 
   const { data, error } = await supabase
@@ -33,10 +33,10 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error('API key listing failed:', error)
-    return NextResponse.json({ error: 'Unable to load API keys' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to load API keys' }, { status: 500 })
   }
 
-  return NextResponse.json({ keys: data ?? [] }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
+  return noStoreJson({ keys: data ?? [] }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
 }
 
 // POST /api/api-keys — create a new API key
@@ -44,16 +44,16 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return noStoreJson({ error: 'Unauthorized' }, { status: 401 })
 
   let body: unknown
   try { body = await request.json() } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid JSON' }, { status: 400 })
   }
 
   const parsed = CreateKeySchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Validation failed', details: parsed.error.flatten().fieldErrors }, { status: 422 })
+    return noStoreJson({ error: 'Validation failed', details: parsed.error.flatten().fieldErrors }, { status: 422 })
   }
 
   const { name, org_id, expires_in_days } = parsed.data
@@ -67,11 +67,11 @@ export async function POST(request: Request) {
 
   if (membershipError) {
     console.error('API key membership lookup failed:', membershipError)
-    return NextResponse.json({ error: 'Unable to verify organization access' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to verify organization access' }, { status: 500 })
   }
 
   if (!membership || !['owner', 'admin'].includes(membership.role)) {
-    return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
+    return noStoreJson({ error: 'Insufficient permissions' }, { status: 403 })
   }
 
   // Generate a high-entropy key. Only its SHA-256 digest is persisted.
@@ -92,10 +92,10 @@ export async function POST(request: Request) {
 
   if (error) {
     console.error('API key creation failed:', error)
-    return NextResponse.json({ error: 'Unable to create API key' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to create API key' }, { status: 500 })
   }
 
-  return NextResponse.json(
+  return noStoreJson(
     { key: rawKey, meta: data },
     { status: 201, headers: { 'Cache-Control': 'private, no-store, max-age=0' } }
   )
@@ -105,18 +105,18 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return noStoreJson({ error: 'Unauthorized' }, { status: 401 })
 
   let body: unknown
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    return noStoreJson({ error: 'Invalid JSON' }, { status: 400 })
   }
 
   const parsed = RevokeKeySchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: 'A valid API key id is required' }, { status: 400 })
+    return noStoreJson({ error: 'A valid API key id is required' }, { status: 400 })
   }
 
   const { data, error } = await supabase
@@ -129,12 +129,12 @@ export async function DELETE(request: Request) {
 
   if (error) {
     console.error('API key revocation failed:', error)
-    return NextResponse.json({ error: 'Unable to revoke API key' }, { status: 500 })
+    return noStoreJson({ error: 'Unable to revoke API key' }, { status: 500 })
   }
 
   if (!data) {
-    return NextResponse.json({ error: 'API key not found or you cannot revoke it' }, { status: 404 })
+    return noStoreJson({ error: 'API key not found or you cannot revoke it' }, { status: 404 })
   }
 
-  return NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
+  return noStoreJson({ success: true }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
 }
