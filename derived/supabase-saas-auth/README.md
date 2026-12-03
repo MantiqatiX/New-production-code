@@ -218,6 +218,23 @@ export function Component() {
 
 ---
 
+## Known integration boundaries
+
+This is an application starter, not a finished multi-tenant SaaS product. The following pieces still require product-specific implementation:
+
+- Analytics and revenue metrics are placeholders until an analytics and billing reporting source is connected.
+- The billing UI currently exposes monthly Checkout options; annual price IDs are configured but an annual/monthly selector is not implemented.
+- API keys can be created, listed, and revoked, but an API authentication middleware and protected public API surface are not included.
+- Webhook signing-secret storage is protected from browser reads, but an outbound event dispatcher, retry queue, and webhook-management UI are not included.
+- Notification delivery and mark-as-read work; user-level notification preference persistence is not implemented.
+- Team invitations and membership listing are included; member role-change and removal controls are not included in the UI.
+- Ownership transfer, organization deletion, account deletion, and global session revocation are not implemented.
+- The invoice email template is included, but automatic invoice-email delivery must be connected to the billing workflow.
+
+Do not expose these as completed product features until the corresponding service, UI, and tests have been implemented.
+
+---
+
 ## Stripe billing flow
 
 1. User clicks "Upgrade" → `POST /api/billing/create-checkout`
