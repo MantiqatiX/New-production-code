@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hashApiKey, isApiKeyRecordActive, parseApiKeyAuthorization } from '../lib/api-keys/core.ts'
+import { hashApiKey, isApiKeyRecordActive, parseApiKeyAuthorization, parseApiKeyRateLimitResult } from '../lib/api-keys/core.ts'
 
 const apiKey = `sk_${'a'.repeat(64)}`
 
@@ -45,4 +45,55 @@ test('rejects revoked, expired, and invalid-expiry keys', () => {
   assert.equal(isApiKeyRecordActive({ revoked_at: '2026-12-01T00:00:00.000Z', expires_at: null }, now), false)
   assert.equal(isApiKeyRecordActive({ revoked_at: null, expires_at: '2026-12-03T12:00:00.000Z' }, now), false)
   assert.equal(isApiKeyRecordActive({ revoked_at: null, expires_at: 'not-a-date' }, now), false)
+})
+
+
+test('parses an allowed distributed rate-limit result', () => {
+  assert.deepEqual(
+    parseApiKeyRateLimitResult({
+      allowed: true,
+      limit: 120,
+      remaining: 119,
+      reset_at: '2026-12-03T12:01:00.000Z',
+      retry_after_seconds: 0,
+    }),
+    {
+      allowed: true,
+      limit: 120,
+      remaining: 119,
+      retryAfterSeconds: 0,
+    }
+  )
+})
+
+test('parses a blocked rate-limit result with a positive retry delay', () => {
+  assert.deepEqual(
+    parseApiKeyRateLimitResult({
+      allowed: false,
+      limit: 120,
+      remaining: 0,
+      retry_after_seconds: 17,
+    }),
+    {
+      allowed: false,
+      limit: 120,
+      remaining: 0,
+      retryAfterSeconds: 17,
+    }
+  )
+})
+
+test('rejects malformed or contradictory rate-limit results', () => {
+  for (const value of [
+    null,
+    [],
+    {},
+    { allowed: true, limit: 120, remaining: 1, retry_after_seconds: 1 },
+    { allowed: false, limit: 120, remaining: 0, retry_after_seconds: 0 },
+    { allowed: true, limit: 120, remaining: 121, retry_after_seconds: 0 },
+    { allowed: true, limit: 0, remaining: 0, retry_after_seconds: 0 },
+    { allowed: false, limit: 120, remaining: -1, retry_after_seconds: 2 },
+  ]) {
+    assert.equal(parseApiKeyRateLimitResult(value), null)
+  }
 })
