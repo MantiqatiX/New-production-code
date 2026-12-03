@@ -1,7 +1,7 @@
 import {
   Body, Button, Container, Head, Heading,
   Hr, Html, Link, Preview, Section, Text,
-} from '@react-email/components'
+} from 'react-email'
 
 interface InviteEmailProps {
   invitedByName: string
@@ -24,7 +24,7 @@ export function InviteEmail({
       <Preview>{invitedByName} invited you to join {orgName}</Preview>
       <Body style={main}>
         <Container style={container}>
-          <Heading style={h1}>You're invited to {orgName}</Heading>
+          <Heading style={h1}>You&apos;re invited to {orgName}</Heading>
 
           <Text style={text}>
             <strong>{invitedByName}</strong> has invited you to join{' '}
@@ -38,14 +38,14 @@ export function InviteEmail({
           </Section>
 
           <Text style={note}>
-            This invitation expires in {expiresInDays} days. If you don't have an account,
-            you'll be able to create one after accepting.
+            This invitation expires in {expiresInDays} days. If you don&apos;t have an account,
+            you&apos;ll be able to create one after accepting.
           </Text>
 
           <Hr style={hr} />
 
           <Text style={footer}>
-            If you weren't expecting this invitation, you can ignore this email.
+            If you weren&apos;t expecting this invitation, you can ignore this email.
           </Text>
           <Text style={footer}>
             Or copy this link:{' '}

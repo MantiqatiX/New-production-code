@@ -65,6 +65,7 @@ The source package lives at `derived/supabase-saas-auth/` in this repository. Yo
 git clone https://github.com/MantiqatiX/New-production-code.git
 cd New-production-code/derived/supabase-saas-auth
 npm install
+npm run db:start
 ```
 
 To create a completely independent repository, copy the contents of this folder into the root of your new repository before installing dependencies. Keep the included `LICENSE` and upstream attribution.
@@ -75,39 +76,30 @@ cp .env.example .env.local
 # Fill in all values — see comments in .env.example
 ```
 
-### 3. Run database migrations
+### 3. Run database migrations and local tests
 
-The SQL files in this starter are a numbered sequence. For this copy, apply them in order through the Supabase SQL Editor unless you have converted the filenames to the timestamp format required by your Supabase CLI workflow.
+The package includes an isolated Supabase configuration targeting PostgreSQL 17. Migration filenames use Supabase's 14-digit timestamp format, so the CLI can replay the entire chain in order.
 
-Run these files in order:
+From this package directory:
 
-1. `001_initial_schema.sql`
-2. `003_notifications_triggers.sql`
-3. `004_audit_log.sql`
-4. `005_accept_invitation.sql`
-5. `006_notification_compatibility.sql`
-6. `007_security_hardening.sql`
-7. `008_member_profile_relationship.sql`
-8. `009_atomic_organization_onboarding.sql`
-9. `010_membership_role_guard.sql`
-10. `011_organization_settings_admin_access.sql`
-11. `012_invitation_and_webhook_access.sql`
-12. `013_organization_plan_write_protection.sql`
-13. `014_invite_acceptance_completes_onboarding.sql`
-14. `015_invitation_token_server_only.sql`
-15. `016_invitation_and_api_key_write_guards.sql`
-16. `017_profile_write_guards.sql`
-17. `018_notification_write_guards.sql`
-18. `019_membership_completes_onboarding.sql`
-19. `020_trigger_function_execute_guards.sql`
-20. `021_invitation_existing_member_guard.sql`
-21. `022_owner_removal_serialization.sql`
+```bash
+npm run db:start
+npm run db:reset
+npx supabase db query --file supabase/checks/security_privilege_checks.sql
+npm run db:test
+npm run db:stop
+```
 
-`002_onboarding.sql` is documentation only and adds no database objects. Do not skip migrations 005–019: they complete invitation acceptance, notification compatibility, security hardening, team profile joins, atomic first-owner onboarding, organization-role safeguards, organization settings RLS, invitation role constraints, server-only webhook signing-secret access, billing-controlled organization plan protection, onboarding completion for invited users, and server-only reads of invitation bearer tokens, narrow invitation/API-key write privileges, protected profile onboarding fields, system-generated notification content, server-side onboarding completion when an organization membership is created, removal of direct EXECUTE privileges from trigger-only functions, and prevention of invitation consumption when the accepting user is already a member, and transaction-safe owner removal checks.
+Supabase CLI v3 runs database commands against the local stack by default. These commands intentionally do not use `--remote`; do not add it when testing this starter locally. `db:reset` drops and recreates only the local development database before replaying every migration. The pgTAP suite is in `supabase/tests/rls_invitation_notifications.test.sql`.
+
+Migration 002 from the upstream source was documentation only and has been moved to [ONBOARDING_MIDDLEWARE_NOTES.md](docs/ONBOARDING_MIDDLEWARE_NOTES.md); it is not part of the database migration chain. The numbered database migrations 001 and 003–022 are preserved in their original order with timestamped filenames.
 
 Migration 012 adds its invitation role constraint as `NOT VALID` so existing rows remain available for review; validate it after checking legacy invitation data. Migration 015 removes browser access to `invitations.token`; the invitation API retrieves the token server-side only to deliver the email. Migrations 016–017 narrow writes to invitations, API keys, and profiles. Migration 018 makes notifications system-generated and permits users to update only the read acknowledgement. Migration 019 marks a profile onboarded when a trusted organization-membership insert occurs. Migration 020 revokes direct execution of trigger-only functions from browser-facing roles; installed triggers continue to run normally. Migration 021 returns `already_member` without consuming a pending invitation when the user already belongs to the target organization, including a concurrent duplicate-membership attempt. Migration 022 serializes owner demotions/deletions through an organization-row write so concurrent transactions cannot both validate against an outdated owner set; cascading organization deletion is allowed.
 
-After applying the migrations, run `supabase/checks/security_privilege_checks.sql` in the Supabase SQL Editor. It raises an exception if browser roles regain access to invitation/webhook secrets or the organization plan column. For disposable local integration tests, run `supabase test db`; the initial pgTAP suite is in `supabase/tests/rls_invitation_notifications.test.sql` and covers tenant isolation, notification acknowledgement synchronization, duplicate invitation acceptance, and trigger-function execution privileges. The two-session owner-removal concurrency procedure is documented in `supabase/checks/owner_concurrency_two_session_test.md` and must be run separately under READ COMMITTED and REPEATABLE READ.
+The two-session owner-removal procedure is documented in `supabase/checks/owner_concurrency_two_session_test.md` and must also be run separately under READ COMMITTED and REPEATABLE READ. Database integration tests do not replace that concurrency verification.
+
+For a hosted project, explicitly select the intended remote target and review each command before using any remote CLI command. A local test must never target a production database.
+
 ### 4. Configure Supabase Auth
 
 1. Dashboard → Authentication → Providers → enable Email + Google
@@ -227,7 +219,7 @@ export function Component() {
 
 ## Production readiness tracking
 
-See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) for the hierarchical audit tree, release gates, and evidence still required before production certification.
+See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) for the hierarchical audit tree and release gates, and [SUPPLY_CHAIN_AUDIT.md](SUPPLY_CHAIN_AUDIT.md) for the framework security update, Dependency Review limitation, and lockfile requirements.
 
 ---
 
@@ -258,7 +250,7 @@ Do not expose these as completed product features until the corresponding servic
 5. The webhook validates the organization UUID, configured price, customer ownership, and existing subscription-to-tenant association before persistence
 6. It recalculates `organizations.plan` from current active/trialing subscriptions; the plan column is not writable by authenticated tenant users
 7. Existing active/trialing/past-due/incomplete subscriptions are managed through the Billing Portal rather than creating a second Checkout subscription
-8. RLS helper `auth.user_org_ids()` gates tenant data access
+8. RLS helper `app_private.user_org_ids()` gates tenant data access
 
 ---
 
@@ -269,14 +261,14 @@ The hardest part of multi-tenant SaaS on Supabase is avoiding infinite recursion
 ```sql
 -- Instead of joining organization_members inside each policy (causes recursion),
 -- a SECURITY DEFINER function caches the lookup:
-CREATE FUNCTION auth.user_org_role(org_id UUID)
+CREATE FUNCTION app_private.user_org_role(org_id UUID)
 RETURNS TEXT AS $$
   SELECT role FROM organization_members
   WHERE user_id = auth.uid() AND org_id = $1
 $$ LANGUAGE sql STABLE SECURITY DEFINER;
 ```
 
-Every table policy calls `auth.user_org_role()` instead of querying `organization_members` directly. See `supabase/migrations/001_initial_schema.sql` for the full implementation.
+Every table policy calls `app_private.user_org_role()` instead of querying `organization_members` directly. The helper functions live in the non-PostgREST-exposed `app_private` schema; only authenticated users receive schema usage and function execution, and anon/PUBLIC access is revoked. See `supabase/migrations/20261203000100_initial_schema.sql` for the full implementation.
 
 ---
 

@@ -1,5 +1,4 @@
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import { redirect } from 'next/navigation'
 import { AcceptInviteButton } from './accept-button'
 
 interface Props {
@@ -24,14 +23,14 @@ export default async function InvitePage({ params }: Props) {
         <div className="bg-white rounded-2xl border border-gray-200 p-8 max-w-md w-full text-center">
           <p className="text-lg font-semibold text-gray-900">Invalid invitation</p>
           <p className="mt-2 text-sm text-gray-500">
-            This link doesn't exist or has already been used.
+            This link doesn&apos;t exist or has already been used.
           </p>
         </div>
       </div>
     )
   }
 
-  if (invitation.accepted_at || new Date(invitation.expires_at) < new Date()) {
+  if (invitation.accepted_at || !invitation.expires_at || new Date(invitation.expires_at) < new Date()) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <div className="bg-white rounded-2xl border border-gray-200 p-8 max-w-md w-full text-center">
@@ -59,7 +58,7 @@ export default async function InvitePage({ params }: Props) {
             Join <span className="text-blue-600">{orgName}</span>
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            You've been invited as a <strong>{invitation.role}</strong>.
+            You&apos;ve been invited as a <strong>{invitation.role}</strong>.
           </p>
         </div>
 

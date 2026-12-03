@@ -14,10 +14,28 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
+      # This API-backed review requires the repository Dependency Graph feature.
+      # Keep its result visible, but do not let a repository-setting 403 suppress
+      # the package-level vulnerability audit below.
       - name: Dependency review
+        id: dependency-review
+        continue-on-error: true
         uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
+
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install standalone SaaS Auth dependencies
+        working-directory: derived/supabase-saas-auth
+        run: npm install --no-audit --no-fund
+
+      - name: Audit standalone SaaS Auth dependency tree
+        working-directory: derived/supabase-saas-auth
+        run: npm audit --audit-level=high

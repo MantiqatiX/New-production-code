@@ -1,4 +1,5 @@
--- Run manually in the Supabase SQL Editor after applying migrations 001 and 003-019.
+-- Run against a disposable local database after applying the full timestamped migration chain.
+-- CLI v3 example: supabase db query --file supabase/checks/security_privilege_checks.sql
 -- Raises an exception if a sensitive privilege regresses.
 
 DO $$
@@ -6,6 +7,24 @@ DECLARE
   v_table_name TEXT;
   v_rls_enabled BOOLEAN;
 BEGIN
+  IF NOT has_schema_privilege('authenticated', 'app_private', 'USAGE') THEN
+    RAISE EXCEPTION 'authenticated role cannot use the app_private RLS helper schema';
+  END IF;
+
+  IF has_schema_privilege('anon', 'app_private', 'USAGE') THEN
+    RAISE EXCEPTION 'anon role can access the app_private RLS helper schema';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'app_private.user_org_ids()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'app_private.user_org_role(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated role cannot execute the RLS helper functions';
+  END IF;
+
+  IF has_function_privilege('anon', 'app_private.user_org_ids()', 'EXECUTE')
+     OR has_function_privilege('anon', 'app_private.user_org_role(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon role can execute the RLS helper functions';
+  END IF;
+
   FOREACH v_table_name IN ARRAY ARRAY[
     'profiles',
     'organizations',

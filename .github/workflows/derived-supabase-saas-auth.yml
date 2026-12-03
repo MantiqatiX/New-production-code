@@ -44,15 +44,34 @@ jobs:
       NEXT_PUBLIC_APP_URL: https://example.test
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Validate Supabase local configuration
+        run: npx supabase config validate
+
+      - name: Start disposable local Supabase stack
+        run: npm run db:start
+
+      - name: Apply the complete migration chain locally
+        run: npm run db:reset
+
+      - name: Run SQL privilege regression checks
+        run: npx supabase db query --file supabase/checks/security_privilege_checks.sql
+
+      - name: Run database integration tests
+        run: npm run db:test
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: npm run db:stop
 
       - name: Lint
         run: npm run lint

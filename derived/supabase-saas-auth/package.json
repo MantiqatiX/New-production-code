@@ -6,24 +6,27 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "typecheck": "tsc --noEmit",
-    "db:types": "supabase gen types typescript --local > lib/database.types.ts",
-    "db:types:remote": "supabase gen types typescript --project-id $SUPABASE_PROJECT_ID > lib/database.types.ts",
-    "email:preview": "email dev --dir emails --port 3001"
+    "db:types": "supabase gen types typescript > lib/database.types.ts",
+    "db:types:remote": "supabase gen types typescript --remote=$SUPABASE_PROJECT_ID > lib/database.types.ts",
+    "email:preview": "email dev --dir emails --port 3001",
+    "db:test": "supabase test db",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset"
   },
   "dependencies": {
-    "next": "^15.0.0",
+    "next": "15.5.29",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "@supabase/supabase-js": "^2.45.0",
-    "@supabase/ssr": "^0.5.0",
+    "@supabase/supabase-js": "2.120.0",
+    "@supabase/ssr": "0.12.7",
     "stripe": "^16.0.0",
     "@stripe/stripe-js": "^4.0.0",
     "resend": "^4.0.0",
-    "react-email": "^3.0.0",
-    "@react-email/components": "^0.0.22",
-    "zod": "^3.23.0",
+    "react-email": "6.11.18",
+    "zod": "4.6.7",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
     "tailwind-merge": "^2.4.0",
@@ -42,10 +45,17 @@
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
     "tailwindcss": "^3.4.0",
-    "postcss": "^8.4.0",
+    "postcss": "8.5.34",
     "autoprefixer": "^10.4.0",
     "eslint": "^8.57.0",
-    "eslint-config-next": "^15.0.0",
-    "supabase": "^1.190.0"
+    "eslint-config-next": "15.5.29",
+    "supabase": "3.5.0"
+  },
+  "overrides": {
+    "sharp": "0.35.6",
+    "tar": "8.0.2",
+    "next": {
+      "postcss": "$postcss"
+    }
   }
 }
