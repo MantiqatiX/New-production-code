@@ -20,3 +20,15 @@ This is a provider-neutral reference pack, not a running commerce application.
 8. Keep live processing disabled until the project owner approves the evidence and operational controls.
 
 Never put provider secrets in this template, source control or browser code. Never store raw card data. The adapter interface does not certify PCI DSS compliance or provider integration.
+
+## Executable input-boundary checks
+
+`validation.mjs` contains provider-neutral runtime checks for payment initiation, refund limits and normalized provider responses. They enforce safe integer minor units, three-letter uppercase currency-code format, deployment-allowlisted HTTPS return URLs, bounded idempotency keys/metadata, refund totals against trusted captured-payment data, and provider/order/amount consistency.
+
+Run:
+
+```bash
+node --test tests/*.test.mjs
+```
+
+The currency check validates the ISO 4217 code format, not the full currency registry; downstream projects must enforce an explicit supported-currency allowlist. These functions do not implement a payment provider, database idempotency store, accounting ledger, PCI controls or webhook verification.
