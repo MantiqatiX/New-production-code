@@ -88,7 +88,7 @@ Priority: **P1 / reuse**
 
 | Work package | Status | Evidence |
 |---|---|---|
-| P1.1 Supabase derived implementation | In progress | Migrations 001–009 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, and protect server-authored notifications. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests; latest result is pending. |
+| P1.1 Supabase derived implementation | In progress | Migrations 001–010 keep tenant helpers in a private schema, harden tenant-role and invitation writes, require confirmed invitation email, preserve pending invitations for existing members, protect server-authored notifications, serialize last-owner changes, and restrict organization plan writes to trusted server roles. CI runs schema, RLS, tenant-isolation, and P1 SQL regression tests; latest result is pending. |
 | P1.2 Mkdirs derived implementation | Not started in this phase | Known blockers catalogued; remediation not yet verified |
 | P1.3 Mercur isolated validation | Not started in this phase | Upstream CI evidence only; destination runtime validation pending |
 | P1.4 Generic capability packs | Not started in this phase | Existing guides are not complete runnable modules |
@@ -102,6 +102,13 @@ Priority: **P1 / reuse**
 - Invitation acceptance now checks the canonical `auth.users` email and confirmation state, locks the invitation row, preserves pending invitations for existing members, and prevents a consumed token from recreating a removed member. Migration 009 normalizes token case and further hardens notification read-state transitions.
 - The canonical `p1_security.test.sql` regression suite covers invitation success/retry/mismatch/expiry/unverified email, unauthorized invitation creation, role escalation, last-owner protection, API-key immutability/one-way revocation/trusted usage updates, notification integrity, and function/table grants.
 - The disposable PostgreSQL CI workflow applies migrations in order and runs schema contracts, authenticated RLS isolation, and the P1 regression suite. The notification trigger and policy are replaced in migration 009 without leaving duplicate trigger/policy definitions. Latest CI evidence for the newest commit is pending; do not mark P1.1 complete yet.
+
+## Latest security follow-up (2026-12-04)
+
+- Added per-organization row locking before the last-owner count in both owner demotion and owner removal paths. Added a regression assertion that the guard function retains this serialization lock.
+- Added migration 010 to revoke broad client UPDATE on organizations and grant authenticated users only the editable profile columns (name, slug, logo_url). The subscription plan, IDs, and creation metadata remain non-writable by untrusted clients; service-role server operations retain their existing privileges.
+- Extended P1 SQL regression coverage to prove that an authenticated owner can update the organization name but cannot update the subscription plan.
+- These are code changes awaiting the fresh disposable database and application CI run. Do not mark the P1 security gate passed until GitHub Actions succeeds on the current head.
 
 ## Explicit exclusions
 
