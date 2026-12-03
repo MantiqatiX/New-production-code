@@ -2,7 +2,7 @@ import 'server-only'
 
 import { noStoreJson } from '@/lib/http'
 import { createAdminClient } from '@/lib/supabase/server'
-import { hashApiKey, isApiKeyRecordActive, parseApiKeyAuthorization } from './core'
+import { hashApiKey, isApiKeyRecordActive, parseApiKeyAuthorization, parseApiKeyRateLimitResult } from './core'
 
 export interface ApiKeyPrincipal {
   id: string
@@ -10,6 +10,10 @@ export interface ApiKeyPrincipal {
   userId: string
   name: string
   prefix: string
+  rateLimit: {
+    limit: number
+    remaining: number
+  }
 }
 
 export type ApiKeyAuthentication =
@@ -60,6 +64,51 @@ export async function authenticateApiKey(request: Request): Promise<ApiKeyAuthen
 
   if (!storedKey || !isApiKeyRecordActive(storedKey)) return unauthorized()
 
+  // The database-backed fixed window is shared by all application instances.
+  // Fail closed if the limiter cannot be reached or returns malformed data.
+  const { data: rateLimitData, error: rateLimitError } = await admin.rpc(
+    'consume_api_key_rate_limit',
+    {
+      p_api_key_id: storedKey.id,
+      p_limit: 120,
+      p_window_seconds: 60,
+    }
+  )
+
+  if (rateLimitError) {
+    console.error('API key rate-limit lookup failed:', rateLimitError)
+    return {
+      authenticated: false,
+      response: noStoreJson({ error: 'Rate-limit service unavailable' }, { status: 503 }),
+    }
+  }
+
+  const rateLimit = parseApiKeyRateLimitResult(rateLimitData)
+  if (!rateLimit) {
+    console.error('API key rate-limit RPC returned an invalid response')
+    return {
+      authenticated: false,
+      response: noStoreJson({ error: 'Rate-limit service unavailable' }, { status: 503 }),
+    }
+  }
+
+  if (!rateLimit.allowed) {
+    return {
+      authenticated: false,
+      response: noStoreJson(
+        { error: 'Rate limit exceeded', retry_after_seconds: rateLimit.retryAfterSeconds },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(rateLimit.retryAfterSeconds),
+            'X-RateLimit-Limit': String(rateLimit.limit),
+            'X-RateLimit-Remaining': '0',
+          },
+        }
+      ),
+    }
+  }
+
   // Touch only an unrevoked row. The conditional update makes a concurrent
   // revocation win if it commits before this update obtains the row.
   const { data: touched, error: touchError } = await admin
@@ -88,6 +137,10 @@ export async function authenticateApiKey(request: Request): Promise<ApiKeyAuthen
       userId: storedKey.user_id,
       name: storedKey.name,
       prefix: storedKey.key_prefix,
+      rateLimit: {
+        limit: rateLimit.limit,
+        remaining: rateLimit.remaining,
+      },
     },
   }
 }
