@@ -11,7 +11,9 @@ export default async function TeamPage() {
     .from('organization_members')
     .select('org_id, role')
     .eq('user_id', user.id)
-    .single()
+    .order('joined_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
 
   if (!orgMember) redirect('/onboarding')
 
@@ -56,7 +58,7 @@ export default async function TeamPage() {
                   <p className="text-sm font-medium text-gray-900 truncate">
                     {profile?.full_name ?? profile?.email ?? 'Unknown'}
                   </p>
-                  {profile?.full_name && (
+                  {profile?.email && (
                     <p className="text-xs text-gray-500 truncate">{profile.email}</p>
                   )}
                 </div>
