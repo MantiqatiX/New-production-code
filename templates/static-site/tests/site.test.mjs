@@ -52,7 +52,7 @@ test("footer year update uses textContent rather than HTML injection", () => {
 });
 
 test("heading hierarchy has one level-one heading and no skipped levels", () => {
-  const levels = [...html.matchAll(/<h([1-6])\\b/gi)].map((match) => Number(match[1]));
+  const levels = [...html.matchAll(/<h([1-6])\b/gi)].map((match) => Number(match[1]));
   assert.equal(levels.filter((level) => level === 1).length, 1);
   assert.ok(levels.length > 0, "Page should contain headings");
 
@@ -65,12 +65,12 @@ test("heading hierarchy has one level-one heading and no skipped levels", () => 
 });
 
 test("every link has a destination and a non-empty accessible name", () => {
-  const anchors = [...html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+  const anchors = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
   assert.ok(anchors.length > 0, "Page should expose at least one link");
 
   for (const [, attributes, innerHtml] of anchors) {
-    assert.match(attributes, /\\bhref=[\\"'][^\\"']+[\\"']/i);
-    const hasLabel = /\\baria-label=[\\"'][^\\"']+[\\"']/i.test(attributes);
+    assert.match(attributes, /\bhref=[\"'][^\"']+[\"']/i);
+    const hasLabel = /\baria-label=[\"'][^\"']+[\"']/i.test(attributes);
     const visibleText = innerHtml.replace(/<[^>]+>/g, "").replace(/&nbsp;|&#160;/gi, " ").trim();
     assert.ok(hasLabel || visibleText.length > 0, "Link must have visible text or aria-label");
   }
@@ -78,20 +78,20 @@ test("every link has a destination and a non-empty accessible name", () => {
 
 test("ARIA labelledby references point to existing element IDs", () => {
   const ids = new Set(
-    [...html.matchAll(/\\bid=[\\"']([^\\"']+)[\\"']/gi)].map((match) => match[1]),
+    [...html.matchAll(/\bid=[\"']([^\"']+)[\"']/gi)].map((match) => match[1]),
   );
-  const references = [...html.matchAll(/\\baria-labelledby=[\\"']([^\\"']+)[\\"']/gi)];
+  const references = [...html.matchAll(/\baria-labelledby=[\"']([^\"']+)[\"']/gi)];
 
   for (const [, value] of references) {
-    for (const id of value.trim().split(/\\s+/)) {
+    for (const id of value.trim().split(/\s+/)) {
       assert.ok(ids.has(id), `aria-labelledby references missing ID: ${id}`);
     }
   }
 });
 
 test("images provide alternative text", () => {
-  const images = [...html.matchAll(/<img\\b([^>]*)>/gi)];
+  const images = [...html.matchAll(/<img\b([^>]*)>/gi)];
   for (const [, attributes] of images) {
-    assert.match(attributes, /\\balt=[\\"'][^\\"']*[\\"']/i);
+    assert.match(attributes, /\balt=[\"'][^\"']*[\"']/i);
   }
 });
