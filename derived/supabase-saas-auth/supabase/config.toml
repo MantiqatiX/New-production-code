@@ -1,0 +1,4 @@
+# Local Supabase CLI project configuration.
+# This identifier is only for the local stack; link to a remote project explicitly
+# with "supabase link --project-ref <project-ref>" when required.
+project_id = "saas-auth-starter"

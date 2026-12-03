@@ -9,6 +9,8 @@ on:
     branches:
       - main
       - "derived/**"
+      - "fix/**"
+      - "feat/**"
     paths:
       - ".github/workflows/derived-supabase-saas-auth.yml"
       - "derived/supabase-saas-auth/**"
@@ -62,3 +64,40 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  database:
+    name: Supabase migrations and privilege checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: derived/supabase-saas-auth
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Start local Supabase
+        run: npm run db:start
+
+      - name: Rebuild local database from migrations
+        run: npm run db:reset
+
+      - name: Run SQL privilege regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_CONTAINER="$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}' | head -n 1)"
+          test -n "$DB_CONTAINER"
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/checks/security_privilege_checks.sql
+
+      - name: Stop local Supabase
+        if: always()
+        run: npm run db:stop

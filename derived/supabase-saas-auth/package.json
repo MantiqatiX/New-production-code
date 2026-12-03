@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "db:types": "supabase gen types typescript --local > lib/database.types.ts",
     "db:types:remote": "supabase gen types typescript --project-id $SUPABASE_PROJECT_ID > lib/database.types.ts",
-    "email:preview": "email dev --dir emails --port 3001"
+    "email:preview": "email dev --dir emails --port 3001",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "db:stop": "supabase stop"
   },
   "dependencies": {
     "next": "^15.0.0",
