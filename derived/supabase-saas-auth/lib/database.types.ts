@@ -400,6 +400,7 @@ export type Database = {
           event_type?: string
           last_error?: string | null
           locked_at?: string | null
+          lease_token?: string | null
           processed_at?: string | null
           received_at?: string
           status?: string

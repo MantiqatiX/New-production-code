@@ -26,9 +26,27 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - Both jobs passed. The SQL suite checks invitation email mismatch, expiry, successful acceptance, resulting membership/onboarding, and token reuse rejection through the supported RPC rather than bypassing the intentionally restricted invitation-table privileges.
 - Authenticated and sensitive API JSON responses now use a shared `noStoreJson` helper that sets `Cache-Control: private, no-store, max-age=0`.
 
+### Run 328 — clean package extraction
+- [Run 328](https://github.com/MantiqatiX/New-production-code/actions/runs/47193658443), commit `778e4283b186e51e36b0ae40a56d0b11829f912e`.
+- The package was extracted into a clean temporary directory, installed using `npm ci`, migrated against a fresh local Supabase database, checked with the SQL suites, linted, type-checked, and production-built.
+
+### Run 329 — initial Stripe event ledger
+- [Run 329](https://github.com/MantiqatiX/New-production-code/actions/runs/47194590406), commit `fabd0605f1e93651ab5c609ec41672d2e667eb0f`.
+- Both jobs passed for the initial Stripe event-idempotency migration and package extraction. The design was subsequently strengthened with lease fencing and is validated in run 334.
+
+### Run 332 — concurrent duplicate-delivery assertion
+- [Run 332](https://github.com/MantiqatiX/New-production-code/actions/runs/47195761574), commit `97e206a9a48d1fc5278f2822aba26a16824bbf64`.
+- Both jobs passed after the two-session Stripe claim test was made to ignore PostgreSQL command tags and assert only SQL result rows.
+
+### Run 334 — fenced Stripe leases, billing entitlements, and standalone test
+- [Run 334](https://github.com/MantiqatiX/New-production-code/actions/runs/47197417550), commit `fa86d78ec8985c379f56b2ab85d3e817a39d4e76`.
+- Both jobs passed. The 25-migration chain replayed; RLS/privilege checks passed; functional SQL tests covered Stripe claim states, failed retries, stale-lease reclamation, and rejection of old lease tokens; the two-session claim test passed.
+- ESLint, TypeScript, five billing entitlement unit tests, and production build passed.
+- The latest package was extracted into a clean temporary directory; `npm ci`, local Supabase migration replay, SQL privilege/RLS/concurrency checks, unit tests, lint, typecheck, and production build passed from the extracted copy.
+
 ### Verification boundary
-- These CI checks run against disposable local Supabase containers and placeholder build environment values. They do not verify real OAuth provider settings, confirmation/recovery email delivery, Stripe test-mode behavior, remote Supabase dashboard settings, or production secrets.
-- A clean package extraction into a separate directory/repository, followed by an isolated install and startup, has not yet passed CI.
+- CI uses disposable local Supabase containers and placeholder build environment values. It does not verify real OAuth provider settings, confirmation/recovery email delivery, Stripe test-mode checkout/payment flows, remote Supabase dashboard settings, or production secrets.
+- The extraction test proves clean-directory reuse and build/database setup; it does not provision a new remote Supabase project or prove a production runtime deployment.
 
 ## Framework upgrade branch
 
@@ -46,7 +64,7 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [ ] Verify extraction into a clean, separate repository (an isolated extraction/install/database/build workflow is being added).
 - [x] Commit a reproducible package lockfile (`package-lock.json`).
 - [x] Verify clean dependency installation with `npm ci` in CI.
-- [ ] Verify full application startup from a fresh independent clone.
+- [ ] Verify full application runtime startup against a newly provisioned independent Supabase project.
 
 ## Level 1 — Core domains
 
@@ -66,12 +84,13 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [ ] Validate legacy invitation role constraints after reviewing existing data.
 
 #### 1.2 RLS and privilege regression
-- [x] RLS is enabled on core tenant tables in the migration design.
+- [x] RLS is enabled on core tenant tables, including the Stripe webhook event ledger (service_role only).
 - [x] Column-level protections reviewed for profiles, invitations, API keys, notifications, organizations, and webhooks.
-- [x] Privilege regression script checks RLS, sensitive columns, RPC grants, and trigger-only functions.
-- [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, existing-member invitation handling, membership identity, and last-owner protection.
-- [x] Two-session owner-removal harness added for and executed successfully at READ COMMITTED and REPEATABLE READ in CI runs 316, 321, 324, and 327.
-- [x] Re-ran privilege and functional SQL checks against the complete 24-migration chain in CI runs 316, 321, 324, and 327.
+- [x] Privilege regression script checks RLS, sensitive columns, RPC grants, trigger-only functions, and that only service_role can access the Stripe event ledger and its functions.
+- [x] Functional rollback-only SQL suite covers tenant isolation, profile boundaries, invitation/webhook/API-key secrets, notification acknowledgements, invitation lifecycle, profile trigger and atomic onboarding, Stripe event deduplication/retry/lease fencing, and last-owner protection.
+- [x] Two-session owner-removal harness passed at READ COMMITTED and REPEATABLE READ in CI runs 316, 321, 324, and 327.
+- [x] Two-session Stripe duplicate-delivery claim test passed in CI runs 332 and 334.
+- [x] Re-ran privilege and functional SQL checks against the complete 25-migration chain in CI run 334.
 
 ### 2. Authentication and identity
 
@@ -109,8 +128,8 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 - [x] Signature verification reviewed.
 - [x] Subscription/customer tenant association checks reviewed.
 - [x] Subscription updates retrieve current Stripe state before persistence.
-- [ ] Add explicit webhook event processing/idempotency records and retry semantics.
-- [ ] Test duplicate, delayed, and out-of-order events in Stripe test mode.
+- [x] Add a service-role-only webhook event ledger, UUID lease fencing, duplicate suppression, failed-event retry, and 15-minute stale-lease recovery; local SQL and concurrent-session checks passed in CI run 334.
+- [ ] Test duplicate, delayed, and out-of-order deliveries through Stripe test mode; verify real checkout/payment/subscription event sequences.
 - [ ] Verify plan downgrade and grace-period policy for past-due subscriptions.
 
 ### 4. API and application security
@@ -147,15 +166,15 @@ It is intentionally independent of MantiqatiX. This is an evidence-based work lo
 
 | Gate | State | Evidence required |
 |---|---|---|
-| Schema/migrations | **Passed in CI** | All 24 timestamped migrations replayed cleanly in CI runs 316, 321, 324, and 327 |
-| RLS/privileges | **Passed in CI** | Privilege and functional RLS SQL suites passed in CI runs 316, 321, 324, and 327 |
-| Owner concurrency | **Passed in CI** | Two-session harness passed at READ COMMITTED and REPEATABLE READ in CI runs 316, 321, 324, and 327 |
+| Schema/migrations | **Passed in CI** | All 25 timestamped migrations replayed cleanly in CI run 334 |
+| RLS/privileges | **Passed in CI** | Privilege, functional RLS, invitation, onboarding, and Stripe lease checks passed in CI run 334 |
+| Owner concurrency | **Passed in CI** | Owner-removal concurrency and duplicate Stripe event two-session tests passed in CI run 334 |
 | Authentication | Pending | End-to-end auth lifecycle tests pass |
 | Invitations | In progress | Existing-member, expiry, mismatch, successful acceptance, and reuse passed in CI run 327; parallel acceptance and delivery retry scenarios remain |
-| Billing | In progress | Stripe test-mode scenarios pass |
+| Billing | In progress | Local event idempotency/lease fencing and past-due entitlement unit tests pass; Stripe test-mode checkout, renewal, failure, cancellation, delayed/out-of-order delivery and checkout concurrency remain |
 | API security | In progress | Sensitive JSON caching is disabled; route-level authorization, rate limiting, and abuse tests remain |
-| CI/build | **Passed through run 327** | Migration replay, SQL security suite, ESLint, TypeScript, and production build passed on latest verified code commit fe9a8b3 |
-| Independent reuse | Pending | Clean extraction, lockfile install, configuration, and startup pass |
+| CI/build | **Passed through run 334** | 25 migrations, SQL security suites, lint, TypeScript, billing unit tests, production build, and extracted-package checks passed on commit fa86d78 |
+| Independent reuse | **Passed in CI (temporary extraction)** | Clean-directory extraction, `npm ci`, local Supabase migration replay, SQL checks, unit tests, lint, typecheck, and build passed in CI runs 328 and 334; remote project setup remains pending |
 | Production certification | **Blocked** | Every required gate above passes |
 
 ## Current change stack
