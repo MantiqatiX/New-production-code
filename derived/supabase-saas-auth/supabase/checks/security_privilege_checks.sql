@@ -216,14 +216,14 @@ BEGIN
     RAISE EXCEPTION 'service_role lost access to checkout attempts';
   END IF;
 
-  IF has_function_privilege('anon', 'public.claim_checkout_attempt(uuid,text,text,uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.claim_checkout_attempt(uuid,text,text,uuid)', 'EXECUTE')
+  IF has_function_privilege('anon', 'public.claim_checkout_attempt(uuid,text,text,text,text,text,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.claim_checkout_attempt(uuid,text,text,text,text,text,uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.complete_checkout_attempt(uuid,uuid,text,text,timestamp with time zone)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.complete_checkout_attempt(uuid,uuid,text,text,timestamp with time zone)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Browser-facing roles can execute checkout attempt RPCs';
   END IF;
 
-  IF NOT has_function_privilege('service_role', 'public.claim_checkout_attempt(uuid,text,text,uuid)', 'EXECUTE')
+  IF NOT has_function_privilege('service_role', 'public.claim_checkout_attempt(uuid,text,text,text,text,text,uuid)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.complete_checkout_attempt(uuid,uuid,text,text,timestamp with time zone)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute checkout attempt RPCs';
   END IF;
