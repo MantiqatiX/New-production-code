@@ -29,10 +29,6 @@ export default {
     Credentials({
       authorize: async (credentials) => {
         // called when user attempts to sign in with credentials
-        if (SHOW_QUERY_LOGS) {
-          console.log("authorize, credentials:", credentials);
-        }
-
         const validatedFields = LoginSchema.safeParse(credentials);
         if (!validatedFields.success) {
           console.error("authorize error: credentials invalid");
@@ -63,11 +59,14 @@ export default {
             role: user.role,
           };
           if (SHOW_QUERY_LOGS) {
-            console.log("authorize, user:", userWithRole);
+            console.log("authorize, authenticated user id and role:", {
+              id: userWithRole.id,
+              role: userWithRole.role,
+            });
           }
           return userWithRole;
         }
-        console.error("authorize error: passwords do not match");        
+        console.error("authorize error: credentials rejected");
         // Return `null` to indicate that the credentials are invalid
         return null;
       },
