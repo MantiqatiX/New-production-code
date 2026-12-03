@@ -9,6 +9,7 @@ Format: [version] — date — description
 ## [Unreleased] — 2026-12-03
 
 ### Framework baseline refresh
+- Move tenant RLS helper functions from the protected `auth` schema to the non-exposed `private` schema, with a forward migration that updates existing policies.
 - Pin the Supabase CLI to 3.5.0, Zod to 4.6.7, and PostCSS to 8.5.23 to address dependency audit findings.
 - Upgrade the Supabase CLI to 3.5.0 to remove the legacy CLI dependency tree.
 - Upgrade to Next.js 16.5.0 and React/React DOM 19.3.1.
