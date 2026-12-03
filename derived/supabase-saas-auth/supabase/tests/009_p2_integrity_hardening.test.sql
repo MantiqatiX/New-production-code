@@ -202,7 +202,7 @@ END;
 $$;
 
 -- Admins cannot promote an owner-created member invitation to admin.
-DO $
+DO $$
 DECLARE blocked BOOLEAN := FALSE;
 BEGIN
   BEGIN
@@ -216,7 +216,7 @@ BEGIN
     RAISE EXCEPTION 'Admin was allowed to update an invitation to admin';
   END IF;
 END;
-$;
+$$;
 
 -- Admins can still invite ordinary members.
 INSERT INTO public.invitations (org_id, email, role, invited_by)
