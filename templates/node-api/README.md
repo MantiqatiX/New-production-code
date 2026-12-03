@@ -4,7 +4,7 @@
 
 This folder contains a minimal HTTP API using Node.js built-in modules and no third-party runtime dependencies.
 
-- `src/server.js`: health/readiness routes, JSON status endpoint, safe default headers, exact-origin CORS allowlist, request timeout settings and graceful shutdown.
+- `src/server.js`: liveness route, illustrative readiness route, JSON status endpoint, safe default headers, exact-origin CORS allowlist, request timeout settings and graceful shutdown.
 - `src/server.test.js`: built-in Node test-runner coverage for health, status, CORS, 404 and method handling.
 - `package.json`: start, test and syntax-check scripts.
 - `.nvmrc`: Node.js 26 runtime baseline.
@@ -17,7 +17,7 @@ npm run check
 npm start
 ```
 
-Open `http://127.0.0.1:3000/health/live` to verify the process is responding. Configure `HOST=0.0.0.0` only when required by the deployment platform. Configure `CORS_ALLOWED_ORIGINS` with exact trusted origins separated by commas.
+Open `http://127.0.0.1:3000/health/live` to verify the process is responding. The sample `/health/ready` route currently returns a placeholder response and does not check databases, queues or other dependencies; implement real dependency checks before using it for orchestrator traffic gating. Configure `HOST=0.0.0.0` only when required by the deployment platform. Configure `CORS_ALLOWED_ORIGINS` with exact trusted origins separated by commas.
 
 ## Container
 
