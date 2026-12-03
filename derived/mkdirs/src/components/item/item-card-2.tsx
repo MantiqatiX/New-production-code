@@ -2,7 +2,7 @@
 
 import { urlForIcon } from "@/lib/image";
 import { cn } from "@/lib/utils";
-import type { ItemInfo } from "@/types";
+import type { ItemPublicInfo } from "@/types";
 import { HashIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,7 +10,7 @@ import { buttonVariants } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 
 type ItemCard2Props = {
-  item: ItemInfo;
+  item: ItemPublicInfo;
 };
 
 /**
