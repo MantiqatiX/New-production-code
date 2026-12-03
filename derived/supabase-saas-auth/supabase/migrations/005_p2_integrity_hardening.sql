@@ -33,8 +33,10 @@ $$;
 
 REVOKE ALL ON FUNCTION auth.user_org_ids() FROM PUBLIC;
 REVOKE ALL ON FUNCTION auth.user_org_role(UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION auth.user_org_ids() TO authenticated;
-GRANT EXECUTE ON FUNCTION auth.user_org_role(UUID) TO authenticated;
+-- RLS invokes these helpers for anonymous requests too; auth.uid() is NULL
+-- for anon, so the functions return no membership rows without leaking data.
+GRANT EXECUTE ON FUNCTION auth.user_org_ids() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION auth.user_org_role(UUID) TO anon, authenticated;
 
 -- Trigger functions must not resolve attacker-controlled objects via search_path.
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -135,8 +137,17 @@ REVOKE ALL ON FUNCTION public.accept_invitation(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.accept_invitation(TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.accept_invitation(TEXT) TO authenticated;
 
+-- The original base migration has no organization column on notifications.
+-- Add it before the trigger writes organization-scoped notifications.
+ALTER TABLE public.notifications
+  ADD COLUMN IF NOT EXISTS org_id UUID REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+CREATE INDEX IF NOT EXISTS idx_notifications_org_id
+  ON public.notifications (org_id)
+  WHERE org_id IS NOT NULL;
+
 -- Align the notification trigger with the canonical schema from migration 001:
--- notifications(user_id, type, title, body, data, read_at).
+-- notifications(user_id, type, title, body, data, read_at), extended here by org_id.
 CREATE OR REPLACE FUNCTION public.notify_new_member()
 RETURNS TRIGGER
 LANGUAGE plpgsql
