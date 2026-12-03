@@ -28,15 +28,15 @@ export default function LoginPage() {
     setLoading(true)
     setError(null)
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
-    if (error) {
-      setError(error.message)
-      setLoading(false)
-      return
-    }
+      if (error) {
+        setError(error.message)
+        return
+      }
 
-    let destination = getSafeRedirectPath()
+      let destination = getSafeRedirectPath()
     if (data.user && destination !== '/onboarding' && !destination.startsWith('/invite/')) {
       const { data: profile } = await supabase
         .from('profiles')
@@ -56,18 +56,31 @@ export default function LoginPage() {
       }
     }
 
-    router.push(destination)
-    router.refresh()
+      router.push(destination)
+      router.refresh()
+    } catch (requestError) {
+      console.error('Password sign-in request failed:', requestError)
+      setError('Could not contact the authentication service. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   async function handleGoogleLogin() {
     setLoading(true)
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(getSafeRedirectPath()) },
-    })
-    if (error) setError(error.message)
-    setLoading(false)
+    setError(null)
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(getSafeRedirectPath()) },
+      })
+      if (error) setError(error.message)
+    } catch (requestError) {
+      console.error('Google sign-in request failed:', requestError)
+      setError('Could not contact the authentication service. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
