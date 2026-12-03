@@ -116,8 +116,8 @@ export type Database = {
           id: string
           org_id: string
           email: string
-          token?: string
-          role?: string
+          token: string
+          role: string
           invited_by: string | null
           accepted_at: string | null
           expires_at: string | null
