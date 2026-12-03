@@ -33,3 +33,6 @@ jobs:
 
       - name: Test P5 contract failure conditions
         run: node --test scripts/p5-commerce-check.test.mjs
+
+      - name: Test payment and refund runtime boundaries
+        run: node --test templates/commerce/tests/*.test.mjs
