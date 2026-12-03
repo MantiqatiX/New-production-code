@@ -37,24 +37,24 @@ export default function LoginPage() {
       }
 
       let destination = getSafeRedirectPath()
-    if (data.user && destination !== '/onboarding' && !destination.startsWith('/invite/')) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('onboarding_completed')
-        .eq('id', data.user.id)
-        .maybeSingle()
-
-      if (!profile?.onboarding_completed) {
-        const { data: membership } = await supabase
-          .from('organization_members')
-          .select('org_id')
-          .eq('user_id', data.user.id)
-          .limit(1)
+      if (data.user && destination !== '/onboarding' && !destination.startsWith('/invite/')) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('onboarding_completed')
+          .eq('id', data.user.id)
           .maybeSingle()
 
-        if (!membership) destination = '/onboarding'
+        if (!profile?.onboarding_completed) {
+          const { data: membership } = await supabase
+            .from('organization_members')
+            .select('org_id')
+            .eq('user_id', data.user.id)
+            .limit(1)
+            .maybeSingle()
+
+          if (!membership) destination = '/onboarding'
+        }
       }
-    }
 
       router.push(destination)
       router.refresh()
