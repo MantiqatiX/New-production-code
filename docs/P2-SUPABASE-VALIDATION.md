@@ -8,7 +8,7 @@
 ## Included changes
 
 1. Adds the missing `public.accept_invitation(text)` RPC. It requires an authenticated user with a verified email, locks the invitation row, validates the token, expiry, invited email and permitted role, creates the membership and consumes the invitation in one transaction.
-2. Repairs the member-join notification trigger to write the canonical notification columns (`user_id`, `org_id`, `type`, `title`, `body`, `data`) rather than the nonexistent `message` column.
+2. Adds the missing nullable `notifications.org_id` foreign-key column and index, then repairs the member-join trigger to write the canonical columns (`user_id`, `org_id`, `type`, `title`, `body`, `data`) rather than the nonexistent `message` column.
 3. Aligns the subscriptions status CHECK constraint with the Stripe webhook allow-list: `trialing`, `active`, `past_due`, `canceled`, `incomplete`, `incomplete_expired`, `unpaid`, and `paused`.
 4. Adds a database trigger that prevents API-key identity, ownership, hash, prefix, expiry and usage metadata from being changed through the revocation update path. Revocation is one-way.
 5. Replaces the RLS helper and signup trigger functions with fixed search paths and explicit table references; limits execution of the RLS helper and invitation RPC functions.
@@ -34,7 +34,8 @@ Run only against a disposable Supabase project or local Supabase stack first.
 - Authenticated email that differs from the invite returns `email_mismatch`.
 - Valid matching invitation creates exactly one membership and sets `accepted_at`.
 - Replaying the same token does not create a second membership and returns `invitation_already_used`.
-- Invalid invitation roles are rejected.
+- Invalid invitation roles, including an invitation attempting to grant `owner`, are rejected.
+- Anonymous callers cannot execute the invitation RPC.
 
 ### Notification regression cases
 
@@ -71,7 +72,7 @@ Run only against a disposable Supabase project or local Supabase stack first.
 The PR now includes:
 
 - `supabase/tests/005_p2_integrity_hardening.test.sql` — database assertions for successful invitation acceptance, replay protection, unverified and mismatched email rejection, expiry rejection, organization-scoped notification persistence, anonymous helper behavior, API-key immutability/one-way revocation, and supported/unsupported subscription statuses.
-- `.github/workflows/p2-supabase-validation.yml` — starts an ephemeral PostgreSQL 16 service, creates a minimal Supabase Auth compatibility schema, applies migrations 001, 003 and 005, then runs the P2 regression SQL.
+- `.github/workflows/p2-supabase-validation.yml` — starts an ephemeral PostgreSQL 16 service, creates a minimal Supabase Auth compatibility schema, applies migrations 001, 003 and 005, then runs the P2 regression SQL. The harness intentionally applies only migrations 001, 003 and 005 because those provide the schema dependencies for the P2 contracts; it is not a full replay of all derived-starter migrations.
 
 **Harness limitation:** This is an isolated PostgreSQL compatibility test for the P2 migration contract. It is not a full Supabase CLI stack, does not validate Auth server behavior, PostgREST JWT verification, Storage, realtime, Edge Functions, or live project policies. A real disposable Supabase integration/RLS run remains required before production approval.
 
