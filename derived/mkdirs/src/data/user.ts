@@ -1,4 +1,5 @@
 import { SHOW_QUERY_LOGS } from "@/lib/constants";
+import { normalizeAccountEmail } from "@/lib/identity-security";
 import type { User, UserWithAccountsQueryResult } from "@/sanity.types";
 import { sanityFetch } from "@/sanity/lib/fetch";
 import { userWithAccountsQuery } from "@/sanity/lib/queries";
@@ -6,8 +7,8 @@ import { userWithAccountsQuery } from "@/sanity/lib/queries";
 export const getUserByEmail = async (email: string) => {
   try {
     const user = await sanityFetch<User>({
-      query: '*[_type == "user" && email == $email][0]',
-      params: { email },
+      query: '*[_type == "user" && lower(email) == $email][0]',
+      params: { email: normalizeAccountEmail(email) },
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
