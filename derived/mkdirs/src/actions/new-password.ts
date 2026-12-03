@@ -4,6 +4,9 @@ import { getPasswordResetTokenByToken } from "@/data/password-reset-token";
 import { getUserByEmail } from "@/data/user";
 import { NewPasswordSchema } from "@/lib/schemas";
 import { sanityClient } from "@/sanity/lib/client";
+import { hashOneTimeToken } from "@/lib/token-security";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { headers } from "next/headers";
 import bcrypt from "bcryptjs";
 import type * as z from "zod";
 
@@ -31,6 +34,22 @@ export async function newPassword(
   const validatedFields = NewPasswordSchema.safeParse(values);
   if (!validatedFields.success) {
     return { status: "error", message: "Invalid password details" };
+  }
+
+  try {
+    const rateLimit = await enforceRateLimit({
+      scope: "password-reset-token",
+      identifier: hashOneTimeToken(token),
+      limit: 5,
+      windowMs: 15 * 60 * 1000,
+      headers: headers(),
+    });
+    if (!rateLimit.allowed) {
+      return { status: "error", message: "Invalid or expired reset link" };
+    }
+  } catch {
+    console.error("Password reset token rate-limit service unavailable");
+    return { status: "error", message: "Password reset is temporarily unavailable" };
   }
 
   try {
