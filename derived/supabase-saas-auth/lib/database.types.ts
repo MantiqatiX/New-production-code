@@ -352,6 +352,7 @@ export type Database = {
           status: 'processing' | 'processed' | 'failed'
           attempts: number
           received_at: string
+          processing_started_at: string | null
           processed_at: string | null
           last_error: string | null
         }
@@ -361,6 +362,7 @@ export type Database = {
           status: 'processing' | 'processed' | 'failed'
           attempts?: number
           received_at?: string
+          processing_started_at?: string | null
           processed_at?: string | null
           last_error?: string | null
         }
@@ -370,6 +372,7 @@ export type Database = {
           status?: 'processing' | 'processed' | 'failed'
           attempts?: number
           received_at?: string
+          processing_started_at?: string | null
           processed_at?: string | null
           last_error?: string | null
         }
@@ -381,6 +384,10 @@ export type Database = {
       accept_invitation: {
         Args: { invite_token: string }
         Returns: Json
+      }
+      create_organization_with_owner: {
+        Args: { org_name: string }
+        Returns: string
       }
     }
     Enums: { [_ in never]: never }

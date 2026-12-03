@@ -4,66 +4,107 @@ import { sendInviteEmail } from '@/lib/email'
 import { z } from 'zod'
 
 const InviteSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().transform((value) => value.trim().toLowerCase()),
   role: z.enum(['admin', 'member', 'viewer']).default('member'),
   orgId: z.string().uuid(),
 })
 
 export async function POST(request: Request) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
 
-  if (!user) {
+  if (authError || !user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const body = await request.json()
-  const parsed = InviteSchema.safeParse(body)
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  }
 
+  const parsed = InviteSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
+    return NextResponse.json({ error: 'Invalid invitation details' }, { status: 400 })
   }
 
   const { email, role, orgId } = parsed.data
+  if (email === user.email?.toLowerCase()) {
+    return NextResponse.json({ error: 'You are already a member of this workspace' }, { status: 409 })
+  }
 
-  // Check caller is admin/owner of the org
-  const { data: membership } = await supabase
+  const { data: membership, error: membershipError } = await supabase
     .from('organization_members')
     .select('role')
     .eq('org_id', orgId)
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
-  if (!membership || !['owner', 'admin'].includes(membership.role)) {
+  if (membershipError || !membership || !['owner', 'admin'].includes(membership.role)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  // Get org name and inviter profile
-  const adminClient = createAdminClient()
-  const [{ data: org }, { data: profile }] = await Promise.all([
-    adminClient.from('organizations').select('name').eq('id', orgId).single(),
-    adminClient.from('profiles').select('full_name, email').eq('id', user.id).single(),
-  ])
-
-  // Create invitation
-  const { data: invitation, error } = await adminClient
-    .from('invitations')
-    .insert({ org_id: orgId, email, role, invited_by: user.id })
-    .select('token')
-    .single()
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  if (role === 'admin' && membership.role !== 'owner') {
+    return NextResponse.json({ error: 'Only an owner can invite another admin' }, { status: 403 })
   }
 
-  // Send email
-  await sendInviteEmail({
-    to: email,
-    invitedByName: profile?.full_name ?? profile?.email ?? 'Someone',
-    orgName: org?.name ?? 'the team',
-    role,
-    token: invitation.token,
-  })
+  const adminClient = createAdminClient()
+  const [{ data: org }, { data: profile }] = await Promise.all([
+    adminClient.from('organizations').select('name').eq('id', orgId).maybeSingle(),
+    adminClient.from('profiles').select('full_name, email').eq('id', user.id).maybeSingle(),
+  ])
+
+  if (!org) {
+    return NextResponse.json({ error: 'Workspace not found' }, { status: 404 })
+  }
+
+  const { data: existingInvite, error: existingInviteError } = await adminClient
+    .from('invitations')
+    .select('id')
+    .eq('org_id', orgId)
+    .eq('email', email)
+    .is('accepted_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .maybeSingle()
+
+  if (existingInviteError) {
+    return NextResponse.json({ error: 'Unable to check existing invitations' }, { status: 500 })
+  }
+  if (existingInvite) {
+    return NextResponse.json({ error: 'An active invitation already exists for this email' }, { status: 409 })
+  }
+
+  const { data: invitation, error: insertError } = await adminClient
+    .from('invitations')
+    .insert({ org_id: orgId, email, role, invited_by: user.id })
+    .select('id, token')
+    .single()
+
+  if (insertError || !invitation) {
+    console.error('Invitation insert failed:', insertError?.message)
+    return NextResponse.json({ error: 'Unable to create invitation' }, { status: 500 })
+  }
+
+  try {
+    const emailResult = await sendInviteEmail({
+      to: email,
+      invitedByName: profile?.full_name ?? profile?.email ?? 'Someone',
+      orgName: org.name,
+      role,
+      token: invitation.token,
+    })
+
+    if (emailResult.error) {
+      console.error('Invitation email delivery failed:', emailResult.error.message)
+      await adminClient.from('invitations').delete().eq('id', invitation.id)
+      return NextResponse.json({ error: 'Invitation email could not be delivered' }, { status: 502 })
+    }
+  } catch (error) {
+    console.error('Invitation email delivery failed:', error)
+    await adminClient.from('invitations').delete().eq('id', invitation.id)
+    return NextResponse.json({ error: 'Invitation email could not be delivered' }, { status: 502 })
+  }
 
   return NextResponse.json({ success: true })
 }

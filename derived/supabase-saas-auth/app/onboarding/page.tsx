@@ -21,68 +21,94 @@ export default function OnboardingPage() {
     setLoading(true)
     setError(null)
 
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      if (authError || !user) {
+        setError('Your session has expired. Sign in again.')
+        return
+      }
 
-    // Generate slug from org name
-    const slug = orgName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-')
+      const { data, error: orgError } = await supabase.rpc('create_organization_with_owner', {
+        org_name: orgName.trim(),
+      })
 
-    const { data, error: orgError } = await supabase
-      .from('organizations')
-      .insert({ name: orgName, slug: `${slug}-${Date.now()}` })
-      .select('id')
-      .single()
+      if (orgError || !data) {
+        setError(orgError?.message ?? 'Unable to create workspace.')
+        return
+      }
 
-    if (orgError) {
-      setError(orgError.message)
+      // The RPC creates the organization and its initial owner membership atomically.
+      setOrgId(data)
+      setStep('invite')
+    } catch (err) {
+      console.error('Workspace creation failed:', err)
+      setError('Unable to create workspace. Please try again.')
+    } finally {
       setLoading(false)
-      return
     }
+  }
 
-    // Add user as owner
-    await supabase.from('organization_members').insert({
-      org_id: data.id,
-      user_id: user.id,
-      role: 'owner',
-    })
+  async function completeOnboarding(skipInvites = false) {
+    setLoading(true)
+    setError(null)
 
-    setOrgId(data.id)
-    setStep('invite')
-    setLoading(false)
+    try {
+      if (!skipInvites && inviteEmails.trim() && orgId) {
+        const emails = [...new Set(
+          inviteEmails.split(',').map((email) => email.trim().toLowerCase()).filter(Boolean)
+        )]
+        const results = await Promise.all(
+          emails.map(async (email) => {
+            const response = await fetch('/api/invitations', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, role: 'member', orgId }),
+            })
+            return { email, ok: response.ok }
+          })
+        )
+
+        const failedEmails = results.filter((result) => !result.ok).map((result) => result.email)
+        if (failedEmails.length > 0) {
+          setError(`Some invitations could not be sent: ${failedEmails.join(', ')}. You can retry from the Team page.`)
+          return
+        }
+      }
+
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      if (authError || !user) {
+        setError('Your session has expired. Sign in again.')
+        return
+      }
+
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({ onboarding_completed: true })
+        .eq('id', user.id)
+
+      if (profileError) {
+        setError('Workspace created, but onboarding could not be completed. Please try again.')
+        return
+      }
+
+      setStep('done')
+      setTimeout(() => router.push('/dashboard'), 1200)
+    } catch (err) {
+      console.error('Onboarding completion failed:', err)
+      setError('Unable to finish onboarding. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   async function handleInvites(e: React.FormEvent) {
     e.preventDefault()
-    setLoading(true)
-
-    if (inviteEmails.trim() && orgId) {
-      const emails = inviteEmails.split(',').map((e) => e.trim()).filter(Boolean)
-      await Promise.all(
-        emails.map((email) =>
-          fetch('/api/invitations', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, role: 'member', orgId }),
-          })
-        )
-      )
-    }
-
-    // Mark onboarding complete
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      await supabase.from('profiles').update({ onboarding_completed: true }).eq('id', user.id)
-    }
-
-    setStep('done')
-    setLoading(false)
-    setTimeout(() => router.push('/dashboard'), 1500)
+    await completeOnboarding(false)
   }
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
       <div className="w-full max-w-md">
-        {/* Progress */}
         <div className="flex items-center gap-2 mb-8 justify-center">
           {(['org', 'invite', 'done'] as Step[]).map((s, i) => (
             <div key={s} className="flex items-center gap-2">
@@ -112,11 +138,13 @@ export default function OnboardingPage() {
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
                     required
+                    minLength={2}
+                    maxLength={100}
                     placeholder="Acme Inc."
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
-                <button type="submit" disabled={loading || !orgName.trim()}
+                <button type="submit" disabled={loading || orgName.trim().length < 2}
                   className="w-full py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
                   {loading ? 'Creating...' : 'Create workspace →'}
                 </button>
@@ -128,6 +156,7 @@ export default function OnboardingPage() {
             <>
               <h1 className="text-2xl font-semibold text-gray-900 mb-1">Invite your team</h1>
               <p className="text-sm text-gray-500 mb-6">You can always do this later.</p>
+              {error && <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{error}</div>}
               <form onSubmit={handleInvites} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Email addresses</label>
@@ -144,7 +173,7 @@ export default function OnboardingPage() {
                   className="w-full py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
                   {loading ? 'Sending invites...' : 'Continue →'}
                 </button>
-                <button type="button" onClick={() => handleInvites({ preventDefault: () => {} } as React.FormEvent)}
+                <button type="button" disabled={loading} onClick={() => completeOnboarding(true)}
                   className="w-full py-2.5 text-gray-500 text-sm hover:text-gray-700 transition-colors">
                   Skip for now
                 </button>
