@@ -13,6 +13,7 @@ Format: [version] — date — description
 - Hardened organization role changes and last-owner protection.
 - Restricted authenticated reads of webhook signing secrets and invitation bearer tokens.
 - Restricted authenticated writes to sensitive invitation, API-key, and profile columns.
+- Restricted notification mutations to read acknowledgements; notification content remains system-generated.
 - Moved invitation token retrieval to server-side email delivery only.
 - Hardened Stripe signature verification, subscription-to-tenant association, and organization plan synchronization.
 - Hardened API-key creation/revocation and one-time key responses.
