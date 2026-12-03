@@ -32,7 +32,7 @@ export function InvoiceEmail({
 
           <Text style={text}>Hi {customerName},</Text>
           <Text style={text}>
-            Thanks for your payment. Here's your receipt for the {planName} plan.
+            Thanks for your payment. Here&apos;s your receipt for the {planName} plan.
           </Text>
 
           {/* Invoice summary */}
