@@ -89,6 +89,18 @@ export async function POST(request: Request) {
         break
       }
 
+      case 'invoice.payment_failed':
+      case 'invoice.payment_action_required': {
+        const invoice = event.data.object as Stripe.Invoice
+        if (invoice.subscription) {
+          const subscriptionId =
+            typeof invoice.subscription === 'string' ? invoice.subscription : invoice.subscription.id
+          const subscription = await stripe.subscriptions.retrieve(subscriptionId)
+          await upsertSubscription(supabase, subscription, subscription.metadata.org_id)
+        }
+        break
+      }
+
       case 'customer.subscription.updated': {
         // Retrieve the current Stripe object instead of trusting a potentially stale,
         // out-of-order event snapshot.
