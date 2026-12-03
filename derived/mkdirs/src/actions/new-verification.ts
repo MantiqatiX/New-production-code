@@ -3,6 +3,9 @@
 import { getUserByEmail } from "@/data/user";
 import { getVerificationTokenByToken } from "@/data/verification-token";
 import { sanityClient } from "@/sanity/lib/client";
+import { hashOneTimeToken } from "@/lib/token-security";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { headers } from "next/headers";
 
 export type ServerActionResponse = {
   status: "success" | "error";
@@ -22,6 +25,22 @@ export async function newVerification(
 ): Promise<ServerActionResponse> {
   if (typeof token !== "string" || token.length < 1 || token.length > 256) {
     return { status: "error", message: "Invalid or expired verification link" };
+  }
+
+  try {
+    const rateLimit = await enforceRateLimit({
+      scope: "email-verification-token",
+      identifier: hashOneTimeToken(token),
+      limit: 5,
+      windowMs: 15 * 60 * 1000,
+      headers: headers(),
+    });
+    if (!rateLimit.allowed) {
+      return { status: "error", message: "Invalid or expired verification link" };
+    }
+  } catch {
+    console.error("Verification rate-limit service unavailable");
+    return { status: "error", message: "Verification is temporarily unavailable" };
   }
 
   try {
