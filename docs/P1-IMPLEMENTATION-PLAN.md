@@ -1,8 +1,8 @@
 # P1 — Reusable Foundation Hardening
 
-**Branch:** `phase/p1-reusable-foundation`  
-**Started:** 2026-12-03  
-**Status:** In progress  
+**Branch:** `phase/p1-reusable-foundation`
+**Started:** 2026-12-03
+**Status:** In progress
 **Boundary:** This work remains an independent reusable library. It is not an integration with MantiqatiX.
 
 ## Objective
