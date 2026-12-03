@@ -7,6 +7,9 @@ CREATE TABLE IF NOT EXISTS public.checkout_attempts (
   org_id UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
   plan TEXT NOT NULL CHECK (plan IN ('starter', 'pro')),
   price_id TEXT NOT NULL CHECK (length(price_id) BETWEEN 1 AND 255),
+  stripe_customer_id TEXT,
+  success_url TEXT NOT NULL,
+  cancel_url TEXT NOT NULL,
   idempotency_key TEXT NOT NULL UNIQUE,
   status TEXT NOT NULL CHECK (status IN ('creating', 'ready', 'failed', 'expired')),
   lease_token UUID,
@@ -46,6 +49,9 @@ CREATE OR REPLACE FUNCTION public.claim_checkout_attempt(
   p_org_id UUID,
   p_plan TEXT,
   p_price_id TEXT,
+  p_stripe_customer_id TEXT,
+  p_success_url TEXT,
+  p_cancel_url TEXT,
   p_lease_token UUID
 )
 RETURNS JSONB
@@ -61,6 +67,8 @@ BEGIN
   IF p_org_id IS NULL
      OR p_plan IS NULL OR p_plan NOT IN ('starter', 'pro')
      OR p_price_id IS NULL OR length(p_price_id) < 1 OR length(p_price_id) > 255
+     OR p_success_url IS NULL OR length(p_success_url) < 1 OR length(p_success_url) > 2048
+     OR p_cancel_url IS NULL OR length(p_cancel_url) < 1 OR length(p_cancel_url) > 2048
      OR p_lease_token IS NULL THEN
     RAISE EXCEPTION 'Invalid checkout attempt parameters'
       USING ERRCODE = '22023';
@@ -125,17 +133,20 @@ BEGIN
         'status', 'claimed',
         'attempt_id', v_attempt_id,
         'idempotency_key', v_idempotency_key,
-        'lease_token', p_lease_token
+        'lease_token', p_lease_token,
+        'stripe_customer_id', v_attempt.stripe_customer_id,
+        'success_url', v_attempt.success_url,
+        'cancel_url', v_attempt.cancel_url
       );
     END IF;
   END IF;
 
   INSERT INTO public.checkout_attempts (
-    org_id, plan, price_id, idempotency_key, status,
-    lease_token, lease_expires_at
+    org_id, plan, price_id, stripe_customer_id, success_url, cancel_url,
+    idempotency_key, status, lease_token, lease_expires_at
   )
   VALUES (
-    p_org_id, p_plan, p_price_id,
+    p_org_id, p_plan, p_price_id, p_stripe_customer_id, p_success_url, p_cancel_url,
     'saas_checkout_' || gen_random_uuid()::text,
     'creating', p_lease_token, now() + interval '3 minutes'
   )
@@ -146,7 +157,10 @@ BEGIN
     'status', 'claimed',
     'attempt_id', v_attempt_id,
     'idempotency_key', v_idempotency_key,
-    'lease_token', p_lease_token
+    'lease_token', p_lease_token,
+    'stripe_customer_id', p_stripe_customer_id,
+    'success_url', p_success_url,
+    'cancel_url', p_cancel_url
   );
 END;
 $claim$;
@@ -188,7 +202,7 @@ BEGIN
 END;
 $complete$;
 
-REVOKE ALL ON FUNCTION public.claim_checkout_attempt(UUID, TEXT, TEXT, UUID)
+REVOKE ALL ON FUNCTION public.claim_checkout_attempt(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, UUID)
   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.complete_checkout_attempt(UUID, UUID, TEXT, TEXT, TIMESTAMPTZ)
   FROM PUBLIC, anon, authenticated;
@@ -200,7 +214,7 @@ GRANT EXECUTE ON FUNCTION public.complete_checkout_attempt(UUID, UUID, TEXT, TEX
 
 COMMENT ON TABLE public.checkout_attempts IS
   'Server-only durable Stripe Checkout attempts; session URLs and idempotency keys are sensitive.';
-COMMENT ON FUNCTION public.claim_checkout_attempt(UUID, TEXT, TEXT, UUID) IS
+COMMENT ON FUNCTION public.claim_checkout_attempt(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, UUID) IS
   'Serializes checkout attempts per organization and reclaims stale attempts without changing Stripe idempotency keys.';
 COMMENT ON FUNCTION public.complete_checkout_attempt(UUID, UUID, TEXT, TEXT, TIMESTAMPTZ) IS
   'Marks only the current lease owner checkout attempt ready after Stripe Session creation.';
