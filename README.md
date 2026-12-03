@@ -11,13 +11,13 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 3. Copy the applicable root policies and GitHub workflows.
 4. Create a project-specific architecture and deployment plan.
 5. Configure secrets in the deployment platform or GitHub Actions secrets. Never commit real credentials.
-6. Run the security checklist before exposing a production environment.
+6. Complete the [production readiness gate](docs/PRODUCTION-READINESS.md) and security checklist before launch.
 
 ## Repository map
 
-- `docs/` — architecture, deployment, reuse and security guidance.
-- `templates/` — stack-specific setup notes and environment-variable examples.
-- `.github/workflows/` — baseline repository validation and dependency review.
+- `docs/` — architecture, deployment, data protection, incident response, backup/restore, release and readiness guidance.
+- `templates/` — stack and capability guides for static sites, React/Vite, Next.js, APIs, Supabase, authentication, webhooks, workers and containers.
+- `.github/workflows/` — baseline CI, dependency review and OpenSSF Scorecard.
 - `.github/ISSUE_TEMPLATE/` — consistent bug and feature reports.
 
 ## Principles
@@ -32,7 +32,7 @@ This repository is a **stack-neutral baseline**, not a preconfigured application
 
 ## Important
 
-This baseline does not make an application production-ready by itself. Production readiness depends on the actual code, infrastructure, data sensitivity, threat model, operational requirements and successful verification in the target environment.
+This baseline does not make an application production-ready by itself. Production readiness depends on the actual code, infrastructure, data sensitivity, threat model, operational requirements and successful verification in the target environment. The workflows validate this repository's baseline and supply-chain signals; they do not test or certify a downstream application.
 
 ## License
 
