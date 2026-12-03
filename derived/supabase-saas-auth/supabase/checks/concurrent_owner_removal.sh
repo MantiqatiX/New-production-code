@@ -115,7 +115,7 @@ cleanup_stripe_event() {
 }
 
 run_first_stripe_delivery() {
-  docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -A -t -v ON_ERROR_STOP=1 <<SQL
+  docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -q -A -t -v ON_ERROR_STOP=1 <<SQL
 BEGIN;
 SELECT public.claim_stripe_webhook_event('$event_id', 'invoice.payment_succeeded');
 SELECT pg_sleep(1);
