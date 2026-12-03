@@ -12,6 +12,7 @@ This folder contains a minimal HTTP API using Node.js built-in modules and no th
 ## Run locally
 
 ```bash
+npm ci
 npm test
 npm run check
 npm start

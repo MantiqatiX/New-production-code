@@ -2,7 +2,7 @@ name: Template validation
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "work/p3-test-release-gates-2026-12-03"]
     paths:
       - "templates/**"
       - ".github/workflows/template-validation.yml"
@@ -38,23 +38,45 @@ jobs:
         working-directory: templates/static-site
         run: node --test tests/*.test.mjs
 
-      - name: Test Node API
+      - name: Test authentication, webhook and background-worker examples
+        run: |
+          node --test templates/auth/tests/*.test.mjs
+          node --test templates/webhook/tests/*.test.mjs
+          node --test templates/background-worker/tests/*.test.mjs
+
+      - name: Install, audit and test Node API from lockfile
         working-directory: templates/node-api
         run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
           npm run check
           npm test
 
-      - name: Build React + Vite
+      - name: Verify React + Vite lockfile
+        working-directory: templates/react-vite
+        run: test -s package-lock.json
+
+      - name: Install and build React + Vite from lockfile
         working-directory: templates/react-vite
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
           npm run build
 
-      - name: Build Next.js
+      - name: Verify Next.js lockfile
+        working-directory: templates/nextjs
+        run: test -s package-lock.json
+
+      - name: Install and build Next.js from lockfile
         working-directory: templates/nextjs
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
           npm run build
+
+      - name: Verify Node API lockfile
+        working-directory: templates/node-api
+        run: test -s package-lock.json
 
   python-api:
     name: Test Python API
@@ -70,12 +92,145 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install API dependencies
+      - name: Verify hash-pinned requirements lock
+        working-directory: templates/python-api
+        run: test -s requirements.lock
+
+      - name: Install API dependencies from hash-pinned lock
         working-directory: templates/python-api
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install --require-hashes -r requirements.lock
+
+      - name: Audit Python dependencies
+        working-directory: templates/python-api
+        run: |
+          python -m venv "${RUNNER_TEMP}/pip-audit"
+          "${RUNNER_TEMP}/pip-audit/bin/python" -m pip install --disable-pip-version-check "pip-audit==2.10.1"
+          "${RUNNER_TEMP}/pip-audit/bin/pip-audit" --require-hashes -r requirements.lock
 
       - name: Run Python tests
         working-directory: templates/python-api
         run: python -m unittest discover -s tests -v
+
+  node-container:
+    name: Build and smoke-test Node API container
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build Node API image
+        run: docker build --pull -t p3-node-api-starter:${GITHUB_SHA} templates/node-api
+
+      - name: Verify non-root runtime and health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_name="p3-node-api-smoke"
+          cleanup() {
+            docker logs "$container_name" 2>/dev/null || true
+            docker rm --force "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach --name "$container_name" \
+            --health-interval=2s --health-timeout=3s --health-start-period=0s --health-retries=5 \
+            --publish 127.0.0.1:38125:3000 \
+            "p3-node-api-starter:${GITHUB_SHA}"
+
+          actual_user="$(docker inspect --format '{{.Config.User}}' "$container_name")"
+          test "$actual_user" = "node"
+
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:38125/health/live >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+
+          docker_health=""
+          for attempt in $(seq 1 20); do
+            docker_health="$(docker inspect --format '{{.State.Health.Status}}' "$container_name")"
+            [[ "$docker_health" == "healthy" ]] && break
+            sleep 2
+          done
+          test "$docker_health" = "healthy"
+
+          curl --fail --silent http://127.0.0.1:38125/api/v1/status
+
+      - name: Scan image for fixed HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, signed release
+        with:
+          scan-type: image
+          scan-ref: p3-node-api-starter:${{ github.sha }}
+          version: v0.76.2
+          format: table
+          exit-code: "1"
+          ignore-unfixed: false
+          vuln-type: os,library
+          scanners: vuln
+          severity: HIGH,CRITICAL
+
+      - name: Generate CycloneDX SBOM for the tested image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, signed release
+        with:
+          scan-type: image
+          scan-ref: p3-node-api-starter:${{ github.sha }}
+          version: v0.76.2
+          format: cyclonedx
+          output: node-api.sbom.cdx.json
+          list-all-pkgs: true
+          exit-code: "0"
+
+      - name: Upload image SBOM
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: node-api-image-sbom
+          path: node-api.sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 30
+
+  supabase-rls:
+    name: Test generic Supabase profile RLS on disposable PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Bootstrap test-only Supabase Auth compatibility schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f templates/supabase/tests/bootstrap_postgres.sql
+
+      - name: Apply generic profiles migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f templates/supabase/migrations/0001_profiles.sql
+
+      - name: Run cross-user and anonymous-access RLS contract
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f templates/supabase/tests/profiles_rls.contract.sql
