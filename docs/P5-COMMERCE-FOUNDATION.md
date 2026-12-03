@@ -57,7 +57,7 @@ node scripts/p5-commerce-check.mjs
 node --test scripts/p5-commerce-check.test.mjs
 ```
 
-The P5 workflow also runs `templates/commerce/tests/*.test.mjs` against the provider-neutral runtime boundary validators. They reject fractional/unsafe money amounts, non-allowlisted return/checkout URLs, weak idempotency keys, refund amounts above trusted captured balances, and mismatched provider/order/amount responses. The currency helper validates the three-letter format only; downstream applications must use an explicit supported-currency allowlist.
+The P5 workflow also runs `templates/commerce/tests/*.test.mjs` against the provider-neutral runtime boundary validators. They reject fractional/unsafe money amounts, non-allowlisted return/checkout URLs, weak idempotency keys, refund amounts above trusted captured balances, and mismatched provider/order/amount responses. The currency helper requires an explicit supported-currency allowlist and validates the three-letter uppercase format; the allowlist must match the project's approved currencies.
 
 These checks validate local contract shape and server-side input boundaries only. They do not test a database, RLS, accounting engine, payment provider, webhook signature, settlement, PCI scope, or production environment.
 
