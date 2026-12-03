@@ -135,8 +135,8 @@ SELECT lives_ok(
 SELECT throws_ok(
   $$UPDATE public.api_keys SET revoked_at = NULL
     WHERE id = '30000000-0000-4000-8000-000000000001'$$,
-  'P0001',
-  'API keys may only be revoked once',
+  '42501',
+  'API keys may only be revoked',
   'revoked API key cannot be reactivated by member'
 );
 RESET ROLE;
