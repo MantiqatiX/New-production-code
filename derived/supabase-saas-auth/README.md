@@ -99,13 +99,15 @@ npx supabase db push
 # 011_organization_settings_admin_access.sql
 # 012_invitation_and_webhook_access.sql
 # 013_organization_plan_write_protection.sql
+# 014_invite_acceptance_completes_onboarding.sql
 #
 # 002_onboarding.sql is documentation only and adds no database objects.
-# Do not skip migrations 005–013: they complete invitation acceptance,
+# Do not skip migrations 005–014: they complete invitation acceptance,
 # notification compatibility, security hardening, team profile joins,
 # atomic first-owner onboarding, organization-role safeguards, organization settings RLS,
 # invitation role constraints, server-only webhook signing-secret access,
-# and protection of the billing-controlled organization plan column.
+# billing-controlled organization plan protection, and onboarding completion
+# for users who join through an invitation.
 # Migration 012 adds its invitation role constraint as NOT VALID so existing rows
 # remain available for review; validate it after checking legacy invitation data.
 ```
