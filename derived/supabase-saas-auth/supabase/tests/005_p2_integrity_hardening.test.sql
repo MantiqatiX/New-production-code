@@ -25,7 +25,8 @@ VALUES
   ('20000000-0000-4000-8000-000000000001', 'member@example.test', repeat('a', 64), 'member', now() + interval '1 day'),
   ('20000000-0000-4000-8000-000000000001', 'unverified@example.test', repeat('b', 64), 'member', now() + interval '1 day'),
   ('20000000-0000-4000-8000-000000000001', 'other@example.test', repeat('c', 64), 'member', now() - interval '1 day'),
-  ('20000000-0000-4000-8000-000000000001', 'different@example.test', repeat('e', 64), 'member', now() + interval '1 day');
+  ('20000000-0000-4000-8000-000000000001', 'different@example.test', repeat('e', 64), 'member', now() + interval '1 day'),
+  ('20000000-0000-4000-8000-000000000001', 'other@example.test', repeat('f', 64), 'owner', now() + interval '1 day');
 
 -- Valid invitation succeeds once and replays are rejected.
 SET LOCAL ROLE authenticated;
@@ -112,6 +113,13 @@ BEGIN
   IF auth.user_org_role('20000000-0000-4000-8000-000000000001') IS NOT NULL THEN
     RAISE EXCEPTION 'Anonymous role unexpectedly resolved an organization role';
   END IF;
+
+  BEGIN
+    PERFORM public.accept_invitation(repeat('a', 64));
+    RAISE EXCEPTION 'Anonymous role unexpectedly executed invitation acceptance';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
 END;
 $$;
 RESET ROLE;
