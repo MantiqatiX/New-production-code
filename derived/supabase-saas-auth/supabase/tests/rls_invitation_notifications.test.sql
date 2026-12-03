@@ -1,6 +1,6 @@
 -- Supabase integration tests for tenant isolation, notification acknowledgements,
 -- and invitation acceptance consistency.
--- Run after applying migrations 001 and 003-022 to a disposable local Supabase DB:
+-- Run after `supabase db reset` has applied the full timestamped migration chain:
 --   supabase test db
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
