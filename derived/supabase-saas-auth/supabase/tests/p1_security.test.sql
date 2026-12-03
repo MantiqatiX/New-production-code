@@ -581,4 +581,22 @@ END;
 $p1test$;
 
 
+-- Initial workspace creation must lock the canonical user row before its
+-- membership pre-check, otherwise simultaneous requests can create two orgs.
+DO $p1test$
+DECLARE
+  v_definition TEXT;
+BEGIN
+  v_definition := pg_get_functiondef(
+    'public.create_organization_with_owner(text)'::regprocedure
+  );
+  IF v_definition NOT ILIKE '%FROM auth.users%'
+     OR v_definition NOT ILIKE '%FOR UPDATE%'
+     OR v_definition NOT ILIKE '%User already belongs to an organization%' THEN
+    RAISE EXCEPTION 'Organization bootstrap is missing per-user serialization';
+  END IF;
+END;
+$p1test$;
+
+
 ROLLBACK;
