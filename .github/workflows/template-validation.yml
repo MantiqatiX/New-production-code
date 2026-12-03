@@ -2,7 +2,7 @@ name: Template validation
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "work/p3-test-release-gates-2026-12-03"]
     paths:
       - "templates/**"
       - ".github/workflows/template-validation.yml"
