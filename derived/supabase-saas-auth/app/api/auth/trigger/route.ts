@@ -14,7 +14,7 @@ function isValidWebhookSecret(provided: string | null, expected: string | undefi
   if (!provided || !expected) return false
 
   const providedBytes = Buffer.from(provided)
-  const expectedBytes = Buffer.from(`Bearer ${expected}`)
+  const expectedBytes = Buffer.from('Bearer ' + expected)
 
   return providedBytes.length === expectedBytes.length
     && timingSafeEqual(providedBytes, expectedBytes)
@@ -46,14 +46,17 @@ export async function POST(request: Request) {
   const { email, raw_user_meta_data } = parsed.data.record
   const fullName = raw_user_meta_data?.full_name
   const firstName = typeof fullName === 'string'
-    ? fullName.trim().split(/\\s+/)[0] || 'there'
+    ? fullName.trim().split(/\s+/)[0] || 'there'
     : 'there'
 
   try {
-    await sendWelcomeEmail(email, firstName)
+    const result = await sendWelcomeEmail(email, firstName)
+    if (result.error) {
+      console.error('Welcome email delivery failed:', result.error)
+      return NextResponse.json({ error: 'Welcome email delivery failed' }, { status: 502 })
+    }
   } catch (error) {
     console.error('Welcome email delivery failed:', error)
-    // Non-2xx response allows the webhook sender to retry according to its policy.
     return NextResponse.json({ error: 'Welcome email delivery failed' }, { status: 502 })
   }
 
