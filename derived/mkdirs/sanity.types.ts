@@ -122,7 +122,9 @@ export type PasswordResetToken = {
   _rev: string;
   identifier?: string;
   token?: string;
+  tokenHash?: string;
   expires?: string;
+  consumedAt?: string;
 };
 
 export type VerificationToken = {
@@ -133,7 +135,9 @@ export type VerificationToken = {
   _rev: string;
   identifier?: string;
   token?: string;
+  tokenHash?: string;
   expires?: string;
+  consumedAt?: string;
 };
 
 export type Page = {
