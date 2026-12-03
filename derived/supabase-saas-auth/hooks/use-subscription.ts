@@ -25,29 +25,51 @@ export function useSubscription(orgId: string | null): SubscriptionState {
     isEnterprise: false,
     loading: true,
   })
-  const supabase = createClient()
 
   useEffect(() => {
+    let cancelled = false
+
     if (!orgId) {
       setState({ subscription: null, isPro: false, isEnterprise: false, loading: false })
-      return
+      return () => {
+        cancelled = true
+      }
     }
 
-    supabase
-      .from('subscriptions')
-      .select('plan, status, current_period_end, cancel_at_period_end')
-      .eq('org_id', orgId)
-      .single()
-      .then(({ data }) => {
-        const active = isSubscriptionActive(data)
-        setState({
-          subscription: data,
-          isPro: active && ['pro', 'enterprise'].includes(data?.plan ?? ''),
-          isEnterprise: active && data?.plan === 'enterprise',
-          loading: false,
-        })
+    const supabase = createClient()
+
+    async function loadSubscription() {
+      const { data, error } = await supabase
+        .from('subscriptions')
+        .select('plan, status, current_period_end, cancel_at_period_end')
+        .eq('org_id', orgId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+
+      if (cancelled) return
+
+      if (error) {
+        console.error('Subscription lookup failed:', error)
+        setState({ subscription: null, isPro: false, isEnterprise: false, loading: false })
+        return
+      }
+
+      const active = isSubscriptionActive(data)
+      setState({
+        subscription: data,
+        isPro: active && ['pro', 'enterprise'].includes(data?.plan ?? ''),
+        isEnterprise: active && data?.plan === 'enterprise',
+        loading: false,
       })
-  }, [orgId, supabase])
+    }
+
+    void loadSubscription()
+
+    return () => {
+      cancelled = true
+    }
+  }, [orgId])
 
   return state
 }
