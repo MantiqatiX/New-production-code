@@ -59,6 +59,8 @@ It is intentionally independent of MantiqatiX and is not a production certificat
 
 ### 3. Billing and subscriptions
 
+Detailed findings and test matrix: [BILLING_AUDIT.md](BILLING_AUDIT.md).
+
 #### 3.1 Checkout and billing portal
 - [x] Owner/admin authorization reviewed.
 - [x] Price IDs are allowlisted from server environment.
