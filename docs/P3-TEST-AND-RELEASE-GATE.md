@@ -11,12 +11,12 @@ P3 establishes repeatable evidence that a reusable starter can be built, tested,
 | Gate | Required evidence | Current evidence | Status |
 |---|---|---|---|
 | Repository integrity | Required baseline files, clean diff, provenance and license checks | Existing baseline CI; vendor snapshot verification documented | Partial |
-| Runnable starter tests | Static-site, Node API and Python API automated tests | Historical template run 47114148183 (before the P3 test expansion): static 5/5, Node 2/2, Python 2 tests passed | Pass for recorded run; rerun required for each candidate |
-| Frontend production builds | React/Vite and Next.js production builds | Latest recorded template run 47114148183 passed both builds | Pass for recorded run; lockfile reproducibility remains open |
+| Runnable starter tests | Static-site, Node API and Python API automated tests | Completed P3 template run 47210966144: static site 9/9, Node API 2/2 and Python API 2/2 passed. These tests ran before the lockfile-enforced workflow was added; latest locked-install verification is pending | Partial — historical tests passed, current locked-install run pending |
+| Frontend production builds | React/Vite and Next.js production builds | Completed P3 template run 47210966144 passed React/Vite and Next.js production builds using npm install. The lockfiles have since been generated and committed; npm ci builds are configured but current locked-run evidence is pending | Partial |
 | Capability integration | Executable auth, RLS, webhook, worker and storage integration tests | Capability areas are guidance, not complete runnable modules | Blocked / not implemented |
-| Security verification | Dependency review, static analysis, secret scan, least-privilege workflow permissions and threat-model review | CodeQL, Dependency Review and Scorecard workflows exist. Run 47209309194 showed the Dependency Review API returning 403 Forbidden. A 403 can reflect unavailable Dependency Graph access, token permissions, or rate limiting; the exact cause must be confirmed from current repository settings and API diagnostics. The fallback now audits changed npm lockfiles and Python requirements locks, but does not replace GitHub Dependency Review. | Partial |
+| Security verification | Dependency review, static analysis, secret scan, least-privilege workflow permissions and threat-model review | CodeQL, Dependency Review and Scorecard workflows exist. Run 47209309194 returned HTTP 403 before reviewing the diff; exact cause remains unconfirmed. The fallback now audits changed npm lockfiles and Python requirements locks. The current P3 candidate workflow also runs npm audit and pip-audit, but its current run is pending. | Partial |
 | Browser and accessibility | Browser smoke tests, responsive layouts, keyboard navigation, semantic checks and accessibility audit | Static-site Node smoke tests only | Not verified |
-| Container verification | Docker build, non-root runtime, image scan, SBOM and runtime smoke test | Docker guidance only; no complete container validation evidence | Not verified |
+| Container verification | Docker build, non-root runtime, image scan, SBOM and runtime smoke test | A Docker build/runtime smoke test is now configured to check the image, non-root `node` user, liveness and healthy state. The current P3 workflow run has not completed this test yet | Not verified until run passes |
 | Deployment verification | Staging deployment, HTTPS, health checks, environment separation and deployment record | No staging deployment evidence for the generic starters | Not verified |
 | Observability | Structured logs, service metrics, actionable alerts and named incident owner | Guidance exists; no running monitored environment | Not verified |
 | Backup and recovery | Backup policy, successful restore drill, RPO/RTO measurement and evidence | Documentation guidance only | Not verified |
@@ -97,11 +97,11 @@ Do not convert NOT VERIFIED into PASS.
 
 ## P3 execution backlog
 
-1. Commit generated lockfiles for runnable JavaScript starters and the Python API; change JavaScript CI from `npm install` to `npm ci` and install Python dependencies from a hash-pinned lock.
+1. Four lockfiles are now generated and committed (three npm lockfiles and one hash-pinned Python requirements lock). Template CI is configured for `npm ci` and `pip install --require-hashes`; current-candidate proof remains pending.
 2. Add browser-level smoke and accessibility checks for the static-site and frontend starters.
 3. Add a real disposable-database Supabase test lane for migrations and RLS; keep credentials scoped to ephemeral CI resources.
 4. Add executable auth, webhook and worker examples with positive and negative tests, without pretending the current guidance folders are implementations.
-5. Add Docker build, non-root runtime, image scan and SBOM validation.
+5. Docker build, non-root runtime and health smoke checks are configured in the P3 candidate workflow; image vulnerability scanning and SBOM generation remain open.
 6. Add staging deployment smoke tests and environment-specific configuration validation.
 7. Add a documented backup/restore and rollback drill template with evidence capture.
 8. Enable the repository Dependency Graph in Settings → Security & analysis → Advanced Security, rerun Dependency Review, and configure protected-branch required checks and release approval.
@@ -123,3 +123,10 @@ P3 is **in progress, not complete**. Existing evidence supports the baseline sta
 ## P3 security fallback note — 2026-12-03
 
 The dependency-review job returned HTTP 403 before evaluating the PR dependency diff. GitHub's action documentation describes enabling Dependency Graph for this API, while its current guidance also notes that HTTP 403 can arise from rate limits or insufficient permissions. Treat the exact cause as unresolved until the repository settings and token/rate-limit context are verified. The workflow's fallback audits any changed JavaScript lockfile-backed directory with `npm audit`, and changed Python lockfiles with `pip-audit --require-hashes`; it verifies the Python lock is current against `requirements.txt` with `pip-compile --check`. This fallback is supplemental and does not establish GitHub Dependency Review as operational.
+
+## P3 execution evidence update — 2026-12-03
+
+- [Completed template run 47210966144](https://github.com/MantiqatiX/New-production-code/actions/runs/47210966144): static-site tests **9/9**, Node API **2/2**, Python API **2/2**, React/Vite production build **PASS**, Next.js production build **PASS**. At that point the workflow still used `npm install` and the Python constraints file; it does not certify the later lockfile-enforced install path.
+- [Lockfile generation run 47210950796](https://github.com/MantiqatiX/New-production-code/actions/runs/47210950796): **PASS**. Three npm lockfiles and one hash-pinned Python requirements lock were committed to the P3 branch.
+- A new candidate-validation workflow now includes `npm ci`, npm audit, hash-verified Python installation, pip-audit, Python tests and Docker image/runtime checks. The current validation attempt is [run 47212884926](https://github.com/MantiqatiX/New-production-code/actions/runs/47212884926) and is still queued; do not mark those checks as passed until it finishes.
+- One attempt to start the expanded workflow failed before a job was created because of a malformed YAML command scalar. The syntax has been corrected and the new attempt is pending.
