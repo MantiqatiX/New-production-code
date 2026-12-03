@@ -27,3 +27,25 @@ export function userDocumentIdForEmail(email: string): string {
   const digest = createHash("sha256").update(normalized, "utf8").digest("hex");
   return `user.${digest}`;
 }
+
+export function accountDocumentIdForProvider(
+  provider: string,
+  providerAccountId: string,
+): string {
+  const normalizedProvider = provider.trim().toLowerCase();
+  const normalizedAccountId = providerAccountId.trim();
+
+  if (
+    !normalizedProvider ||
+    normalizedProvider.length > 64 ||
+    !normalizedAccountId ||
+    normalizedAccountId.length > 256
+  ) {
+    throw new Error("Invalid OAuth account identity");
+  }
+
+  const digest = createHash("sha256")
+    .update(`${normalizedProvider}:${normalizedAccountId}`, "utf8")
+    .digest("hex");
+  return `account.${digest}`;
+}
