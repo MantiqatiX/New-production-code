@@ -80,12 +80,16 @@ export const sendPaymentSuccessEmail = async (
   //   userName: ${userName},
   //   itemLink: ${itemLink}`);
 
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: process.env.RESEND_EMAIL_FROM,
     to: email,
     subject: "Thank your for your submission",
     react: PaymentSuccessEmail({ userName, itemLink }),
   });
+
+  if (error) {
+    throw new Error(`Payment success email failed: ${error.message}`);
+  }
 };
 
 export const sendApprovalEmail = async (
