@@ -30,7 +30,7 @@ export default async function InvitePage({ params }: Props) {
     )
   }
 
-  if (invitation.accepted_at || new Date(invitation.expires_at) < new Date()) {
+  if (invitation.accepted_at || !invitation.expires_at || new Date(invitation.expires_at) < new Date()) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <div className="bg-white rounded-2xl border border-gray-200 p-8 max-w-md w-full text-center">
