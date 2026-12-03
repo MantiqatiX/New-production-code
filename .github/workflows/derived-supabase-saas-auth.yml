@@ -57,6 +57,22 @@ jobs:
       - name: Validate Supabase local configuration
         run: npx supabase config validate
 
+      - name: Start disposable local Supabase stack
+        run: npm run db:start
+
+      - name: Apply the complete migration chain locally
+        run: npm run db:reset
+
+      - name: Run SQL privilege regression checks
+        run: npx supabase db query --file supabase/checks/security_privilege_checks.sql
+
+      - name: Run database integration tests
+        run: npm run db:test
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: npm run db:stop
+
       - name: Lint
         run: npm run lint
 
