@@ -473,5 +473,116 @@ BEGIN
 END;
 $stripe_event_assertions$;
 
+DO $checkout_attempt_assertions$
+DECLARE
+  v_org_id UUID := '30000000-0000-0000-0000-000000000001';
+  v_first_lease UUID := gen_random_uuid();
+  v_reclaimed_lease UUID := gen_random_uuid();
+  v_foreign_lease UUID := gen_random_uuid();
+  v_first JSONB;
+  v_in_progress JSONB;
+  v_reclaimed JSONB;
+  v_ready JSONB;
+  v_conflict JSONB;
+  v_new_after_expiry JSONB;
+  v_completed BOOLEAN;
+  v_attempt_id UUID;
+  v_new_attempt_id UUID;
+  v_idempotency_key TEXT;
+  v_reclaimed_key TEXT;
+BEGIN
+  v_first := public.claim_checkout_attempt(
+    v_org_id, 'starter', 'price_checkout_starter_test', v_first_lease
+  );
+  IF v_first ->> 'status' IS DISTINCT FROM 'claimed' THEN
+    RAISE EXCEPTION 'Initial checkout request was not claimed: %', v_first;
+  END IF;
+
+  v_attempt_id := (v_first ->> 'attempt_id')::uuid;
+  v_idempotency_key := v_first ->> 'idempotency_key';
+
+  v_in_progress := public.claim_checkout_attempt(
+    v_org_id, 'starter', 'price_checkout_starter_test', gen_random_uuid()
+  );
+  IF v_in_progress ->> 'status' IS DISTINCT FROM 'in_progress' THEN
+    RAISE EXCEPTION 'Concurrent checkout request was not rejected: %', v_in_progress;
+  END IF;
+
+  UPDATE public.checkout_attempts
+     SET lease_expires_at = now() - interval '1 second'
+   WHERE id = v_attempt_id;
+
+  v_reclaimed := public.claim_checkout_attempt(
+    v_org_id, 'starter', 'price_checkout_starter_test', v_reclaimed_lease
+  );
+  IF v_reclaimed ->> 'status' IS DISTINCT FROM 'claimed' THEN
+    RAISE EXCEPTION 'Expired checkout lease was not reclaimed: %', v_reclaimed;
+  END IF;
+
+  v_reclaimed_key := v_reclaimed ->> 'idempotency_key';
+  IF (v_reclaimed ->> 'attempt_id')::uuid IS DISTINCT FROM v_attempt_id
+     OR v_reclaimed_key IS DISTINCT FROM v_idempotency_key THEN
+    RAISE EXCEPTION 'Reclaim changed the attempt ID or Stripe idempotency key';
+  END IF;
+
+  v_completed := public.complete_checkout_attempt(
+    v_attempt_id,
+    v_first_lease,
+    'cs_test_stale_checkout_lease',
+    'https://checkout.stripe.com/c/pay/cs_test_stale_checkout_lease',
+    now() + interval '12 hours'
+  );
+  IF v_completed IS DISTINCT FROM FALSE THEN
+    RAISE EXCEPTION 'A stale checkout lease completed a reclaimed attempt';
+  END IF;
+
+  v_completed := public.complete_checkout_attempt(
+    v_attempt_id,
+    v_reclaimed_lease,
+    'cs_test_checkout_idempotent_001',
+    'https://checkout.stripe.com/c/pay/cs_test_checkout_idempotent_001',
+    now() + interval '12 hours'
+  );
+  IF v_completed IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'Current checkout lease could not persist the Stripe Session';
+  END IF;
+
+  v_ready := public.claim_checkout_attempt(
+    v_org_id, 'starter', 'price_checkout_starter_test', gen_random_uuid()
+  );
+  IF v_ready ->> 'status' IS DISTINCT FROM 'ready'
+     OR v_ready ->> 'checkout_url' IS DISTINCT FROM
+       'https://checkout.stripe.com/c/pay/cs_test_checkout_idempotent_001' THEN
+    RAISE EXCEPTION 'A repeated request did not reuse the same Checkout Session: %', v_ready;
+  END IF;
+
+  v_conflict := public.claim_checkout_attempt(
+    v_org_id, 'pro', 'price_checkout_pro_test', gen_random_uuid()
+  );
+  IF v_conflict ->> 'status' IS DISTINCT FROM 'conflict' THEN
+    RAISE EXCEPTION 'A different plan bypassed the active checkout attempt: %', v_conflict;
+  END IF;
+
+  UPDATE public.checkout_attempts
+     SET session_expires_at = now() - interval '1 second'
+   WHERE id = v_attempt_id;
+
+  v_new_after_expiry := public.claim_checkout_attempt(
+    v_org_id, 'starter', 'price_checkout_starter_test', gen_random_uuid()
+  );
+  IF v_new_after_expiry ->> 'status' IS DISTINCT FROM 'claimed' THEN
+    RAISE EXCEPTION 'An expired Checkout Session did not allow a new attempt: %', v_new_after_expiry;
+  END IF;
+
+  v_new_attempt_id := (v_new_after_expiry ->> 'attempt_id')::uuid;
+  IF v_new_attempt_id = v_attempt_id
+     OR v_new_after_expiry ->> 'idempotency_key' = v_idempotency_key THEN
+    RAISE EXCEPTION 'An expired Checkout Session did not receive a fresh attempt and idempotency key';
+  END IF;
+
+  DELETE FROM public.checkout_attempts WHERE org_id = v_org_id;
+END;
+$checkout_attempt_assertions$;
+
 RESET ROLE;
 ROLLBACK;
