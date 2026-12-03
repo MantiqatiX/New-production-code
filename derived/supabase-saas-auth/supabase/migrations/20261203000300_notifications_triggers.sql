@@ -75,13 +75,13 @@ ALTER TABLE api_keys ENABLE ROW LEVEL SECURITY;
 -- Members can view their org's API keys
 CREATE POLICY "Members view org api keys"
   ON api_keys FOR SELECT
-  USING (org_id IN (SELECT auth.user_org_ids()));
+  USING (org_id IN (SELECT private.user_org_ids()));
 
 -- Only owners/admins can create keys
 CREATE POLICY "Owners and admins create api keys"
   ON api_keys FOR INSERT
   WITH CHECK (
-    auth.user_org_role(org_id) IN ('owner', 'admin')
+    private.user_org_role(org_id) IN ('owner', 'admin')
     AND user_id = auth.uid()
   );
 
@@ -90,12 +90,12 @@ CREATE POLICY "Owner or creator can revoke api keys"
   ON api_keys FOR UPDATE
   USING (
     user_id = auth.uid()
-    OR auth.user_org_role(org_id) = 'owner'
+    OR private.user_org_role(org_id) = 'owner'
   )
   WITH CHECK (
     -- Only allow setting revoked_at; no other field changes via policy
     user_id = auth.uid()
-    OR auth.user_org_role(org_id) = 'owner'
+    OR private.user_org_role(org_id) = 'owner'
   );
 
 -- Indexes
@@ -121,7 +121,7 @@ ALTER TABLE webhooks ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Admins manage webhooks"
   ON webhooks FOR ALL
-  USING  (auth.user_org_role(org_id) IN ('owner', 'admin'))
-  WITH CHECK (auth.user_org_role(org_id) IN ('owner', 'admin'));
+  USING  (private.user_org_role(org_id) IN ('owner', 'admin'))
+  WITH CHECK (private.user_org_role(org_id) IN ('owner', 'admin'));
 
 CREATE INDEX idx_webhooks_org_id ON webhooks (org_id);
