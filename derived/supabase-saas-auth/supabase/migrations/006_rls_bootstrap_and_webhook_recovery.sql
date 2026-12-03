@@ -18,8 +18,8 @@ END;
 $$;
 
 -- Lock the search path for SECURITY DEFINER helpers and auth trigger.
-ALTER FUNCTION private.user_org_ids() SET search_path = public;
-ALTER FUNCTION private.user_org_role(UUID) SET search_path = public;
+ALTER FUNCTION private.user_org_ids() SET search_path = '';
+ALTER FUNCTION private.user_org_role(UUID) SET search_path = '';
 ALTER FUNCTION public.handle_new_user() SET search_path = '';
 
 -- Match the application permission check: owners and admins may edit general
@@ -207,7 +207,7 @@ CREATE OR REPLACE FUNCTION public.create_organization_with_owner(org_name TEXT)
 RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   _org_id UUID;
