@@ -88,9 +88,10 @@ The destination repository's [Repository checks run 47112424264](https://github.
 **Must fix or configure before production:**
 1. `src/data/user.ts`, `src/data/account.ts` and `src/data/order.ts` interpolate untrusted values into GROQ query strings. Replace those expressions with parameterized GROQ queries.
 2. `src/actions/create-checkout-session.ts` accepts `priceId` and `pricePlan` as caller-provided arguments and places them in Stripe Checkout metadata. Derive the plan and permitted price ID from a server-side allow-list; verify the actual paid line item before granting paid listing status.
-3. Verify payment status and webhook handling for asynchronous payments, duplicate/out-of-order delivery and partial failures before using paid listing publication.
-4. The `lint` script runs `biome check --write .`, which modifies files. Do not run it in the preserved vendor snapshot. Run checks on a separate derived copy, and use a read-only lint invocation where appropriate.
-5. No test/spec paths or test script were found in this pinned source. Add targeted tests for auth, Sanity adapter behavior, GROQ parameterization, listing ownership, Stripe webhooks and publish-state transitions.
+3. `src/app/api/webhook/route.ts` verifies the Stripe signature, but the `checkout.session.completed` handler does not inspect `session.payment_status` or independently verify the paid line item before setting the Sanity listing's `paid: true`. It trusts `userId`, `itemId` and `pricePlan` from session metadata. Verify payment state, amount/price and server-derived plan before changing listing state; make order creation atomic/idempotent so concurrent webhook deliveries cannot create duplicate orders.
+4. Verify handling for asynchronous payments, out-of-order events and partial failures between Sanity writes, email and Discord notification.
+5. The `lint` script runs `biome check --write .`, which modifies files. Do not run it in the preserved vendor snapshot. Run checks on a separate derived copy, and use a read-only lint invocation where appropriate.
+6. No test/spec paths or test script were found in this pinned source. Add targeted tests for auth, Sanity adapter behavior, GROQ parameterization, listing ownership, Stripe webhooks and publish-state transitions.
 
 ### C. Supabase SaaS Auth — multi-tenant SaaS starter
 
@@ -106,10 +107,11 @@ The destination repository's [Repository checks run 47112424264](https://github.
    - The notifications API selects `message` and `read`.
    Reconcile the schema, trigger and API in one versioned migration/code change, then test the full notification path.
 3. `app/api/billing/create-checkout/route.ts` accepts a client-provided `priceId`. Check the current user's organization role, but do not authorize the price itself. Enforce a server-side allow-list mapping price IDs to plans.
-4. The Stripe webhook awaits the subscription upsert without checking the returned Supabase error object. Check every write and return a retryable non-2xx response on persistence failure.
-5. Review the API-key update policy: the intended restriction to revocation must be enforced at the database permission/column/function level, not only in comments.
-6. Review all `SECURITY DEFINER` functions, ownership, safe search paths, execute grants and RLS behavior under separate owner/admin/member/viewer accounts.
-7. No test/spec paths or test script were found. No package lockfile is committed. Add a lockfile and automated tests for auth/session flows, tenant isolation, RLS, invitations, API-key authorization and billing webhooks before relying on this starter.
+4. The Stripe webhook awaits the subscription upsert without checking the returned Supabase error object; the cancellation update also does not inspect its returned error. Check every write and return a retryable non-2xx response on persistence failure.
+5. The subscriptions table CHECK constraint permits only `trialing`, `active`, `past_due`, `canceled` and `incomplete`, while the webhook writes Stripe's raw subscription status. Map all relevant Stripe states or deliberately handle unsupported states before persistence.
+6. Review the API-key update policy: the comment says only `revoked_at` may change, but the RLS policy checks row ownership/role and does not restrict the updated columns. Enforce the intended column-level restriction with database privileges or a narrow RPC.
+7. Review all `SECURITY DEFINER` functions, ownership, safe search paths, execute grants and RLS behavior under separate owner/admin/member/viewer accounts. In particular, migration 001's auth helper functions and signup trigger do not set a fixed safe search path.
+8. No test/spec paths or test script were found. No package lockfile is committed. Add a lockfile and automated tests for auth/session flows, tenant isolation, RLS, invitations, API-key authorization and billing webhooks before relying on this starter.
 
 ## 5. Repository governance observation
 
