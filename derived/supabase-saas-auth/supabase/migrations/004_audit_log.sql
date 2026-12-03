@@ -22,7 +22,7 @@ CREATE POLICY "Admins can view audit logs"
   ON audit_logs FOR SELECT
   USING (
     org_id IS NOT NULL
-    AND auth.user_org_role(org_id) IN ('owner', 'admin')
+    AND private.user_org_role(org_id) IN ('owner', 'admin')
   );
 
 -- Only the service role (admin client) can insert — never the user directly
@@ -39,7 +39,7 @@ CREATE INDEX idx_audit_logs_resource   ON audit_logs (resource_type, resource_id
 -- Helper function: log_audit_event
 -- Use this from Edge Functions or API routes via the admin client.
 -- ─────────────────────────────────────────────────────────────────────────────
-CREATE OR REPLACE FUNCTION log_audit_event(
+CREATE OR REPLACE FUNCTION public.log_audit_event(
   p_org_id        UUID,
   p_user_id       UUID,
   p_action        TEXT,
@@ -50,12 +50,12 @@ CREATE OR REPLACE FUNCTION log_audit_event(
 RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   _id UUID;
 BEGIN
-  INSERT INTO audit_logs (org_id, user_id, action, resource_type, resource_id, metadata)
+  INSERT INTO public.audit_logs (org_id, user_id, action, resource_type, resource_id, metadata)
   VALUES (p_org_id, p_user_id, p_action, p_resource_type, p_resource_id, p_metadata)
   RETURNING id INTO _id;
   RETURN _id;
