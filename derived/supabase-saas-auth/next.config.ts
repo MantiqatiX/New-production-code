@@ -1,8 +1,8 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  // Required for React Email packages in the App Router.
-  serverExternalPackages: ['@react-email/components', 'react-email'],
+  // Required for React Email 6 in the App Router.
+  serverExternalPackages: ['react-email'],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },
