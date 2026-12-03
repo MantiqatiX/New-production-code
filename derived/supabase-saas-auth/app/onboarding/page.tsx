@@ -165,7 +165,7 @@ export default function OnboardingPage() {
                   className="w-full py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
                   {loading ? 'Sending invites...' : 'Continue →'}
                 </button>
-                <button type="button" onClick={() => handleInvites()
+                <button type="button" onClick={() => handleInvites()}
                   className="w-full py-2.5 text-gray-500 text-sm hover:text-gray-700 transition-colors">
                   Skip for now
                 </button>
