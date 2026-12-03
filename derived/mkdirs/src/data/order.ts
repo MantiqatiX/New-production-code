@@ -15,7 +15,7 @@ export const getOrderByUserIdAndItemId = async (
       disableCache: true,
     });
     if (SHOW_QUERY_LOGS) {
-      console.log("getOrderByUserIdAndItemId, order:", order);
+      console.log("getOrderByUserIdAndItemId, found:", Boolean(order));
     }
     return order;
   } catch (error) {
