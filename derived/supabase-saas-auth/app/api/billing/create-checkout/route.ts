@@ -1,6 +1,8 @@
 import { noStoreJson } from '@/lib/http'
+import { isStripeCheckoutUrl, parseCheckoutClaim } from '@/lib/billing/checkout-claims'
 import Stripe from 'stripe'
-import { createClient } from '@/lib/supabase/server'
+import { randomUUID } from 'node:crypto'
+import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 
 const CheckoutSchema = z.object({
@@ -62,57 +64,100 @@ export async function POST(request: Request) {
     return noStoreJson({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const { data: subscriptions, error: subscriptionError } = await supabase
-    .from('subscriptions')
-    .select('stripe_customer_id, status')
-    .eq('org_id', orgId)
-    .order('created_at', { ascending: false })
-
-  if (subscriptionError) {
-    console.error('Checkout subscription lookup failed:', subscriptionError)
-    return noStoreJson({ error: 'Unable to load billing customer' }, { status: 500 })
-  }
-
-  const subscription = subscriptions?.find((item) => item.stripe_customer_id) ?? null
-  const hasManageableSubscription = subscriptions?.some((item) =>
-    ['trialing', 'active', 'past_due', 'incomplete'].includes(item.status)
-  ) ?? false
-
-  if (hasManageableSubscription) {
-    return noStoreJson(
-      { error: 'An existing subscription must be managed from the billing portal.' },
-      { status: 409 }
-    )
-  }
-
   const appUrl = process.env.NEXT_PUBLIC_APP_URL
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY
   if (!appUrl || !stripeSecretKey) {
     return noStoreJson({ error: 'Billing is not configured' }, { status: 503 })
   }
 
+  const admin = createAdminClient()
+  const leaseToken = randomUUID()
+  const { data: rawClaim, error: claimError } = await admin.rpc(
+    'claim_checkout_attempt',
+    {
+      p_org_id: orgId,
+      p_plan: plan,
+      p_price_id: priceId,
+      p_lease_token: leaseToken,
+    }
+  )
+
+  if (claimError) {
+    console.error('Unable to claim checkout attempt:', claimError)
+    return noStoreJson({ error: 'Unable to reserve checkout session' }, { status: 503 })
+  }
+
+  const claim = parseCheckoutClaim(rawClaim)
+  if (!claim) {
+    console.error('Checkout claim returned an invalid response')
+    return noStoreJson({ error: 'Invalid checkout reservation response' }, { status: 503 })
+  }
+
+  if (claim.status === 'ready') {
+    return noStoreJson({ url: claim.checkoutUrl, reused: true })
+  }
+
+  if (claim.status === 'in_progress') {
+    return noStoreJson(
+      { error: 'Checkout creation is already in progress. Retry shortly.' },
+      { status: 409 }
+    )
+  }
+
+  if (claim.status === 'conflict') {
+    return noStoreJson(
+      { error: 'A different checkout session is already active for this organization.' },
+      { status: 409 }
+    )
+  }
+
   try {
     const stripe = new Stripe(stripeSecretKey)
-    const session = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      payment_method_types: ['card'],
-      customer: subscription?.stripe_customer_id ?? undefined,
-      customer_email: subscription?.stripe_customer_id ? undefined : user.email,
-      line_items: [{ price: priceId, quantity: 1 }],
-      client_reference_id: orgId,
-      success_url: appUrl + '/billing?success=1',
-      cancel_url: appUrl + '/billing',
-      subscription_data: { metadata: { org_id: orgId, plan } },
-      allow_promotion_codes: true,
-    })
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: 'subscription',
+        payment_method_types: ['card'],
+        customer_email: user.email ?? undefined,
+        line_items: [{ price: priceId, quantity: 1 }],
+        client_reference_id: orgId,
+        success_url: appUrl + '/billing?success=1',
+        cancel_url: appUrl + '/billing',
+        subscription_data: { metadata: { org_id: orgId, plan } },
+        allow_promotion_codes: true,
+      },
+      { idempotencyKey: claim.idempotencyKey }
+    )
 
-    if (!session.url) {
+    if (!session.url || !isStripeCheckoutUrl(session.url)) {
+      console.error('Stripe returned an unexpected Checkout URL')
       return noStoreJson({ error: 'Unable to create checkout session' }, { status: 502 })
     }
 
-    return noStoreJson({ url: session.url })
+    const sessionExpiresAt = new Date(session.expires_at * 1000).toISOString()
+    const { data: completed, error: completionError } = await admin.rpc(
+      'complete_checkout_attempt',
+      {
+        p_attempt_id: claim.attemptId,
+        p_lease_token: claim.leaseToken,
+        p_session_id: session.id,
+        p_checkout_url: session.url,
+        p_session_expires_at: sessionExpiresAt,
+      }
+    )
+
+    if (completionError || completed !== true) {
+      // Do not mint a new Stripe idempotency key here. A retry after the lease
+      // expires reuses the same key and recovers the same Session from Stripe.
+      console.error('Unable to persist Checkout Session:', completionError)
+      return noStoreJson({ error: 'Checkout session is being finalized. Retry shortly.' }, { status: 503 })
+    }
+
+    return noStoreJson({ url: session.url, reused: false })
   } catch (error) {
+    // Keep the durable attempt in "creating". Once its short lease expires,
+    // another request can safely retry the identical Stripe request with the
+    // same idempotency key, covering ambiguous network failures after creation.
     console.error('Stripe checkout creation failed:', error)
-    return noStoreJson({ error: 'Unable to create checkout session' }, { status: 502 })
+    return noStoreJson({ error: 'Unable to create checkout session. Retry shortly.' }, { status: 502 })
   }
 }
