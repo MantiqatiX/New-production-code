@@ -245,7 +245,7 @@ Do not expose these as completed product features until the corresponding servic
 1. User clicks "Upgrade" → `POST /api/billing/create-checkout`
 2. Redirect to Stripe Checkout (`client_reference_id` = orgId)
 3. Stripe fires `checkout.session.completed`
-4. Webhook verifies the Stripe signature and retrieves the current subscription object for update events
+4. Webhook verifies the Stripe signature and retrieves the current subscription object for updates and failed/action-required invoice events
 5. The webhook validates the organization UUID, configured price, customer ownership, and existing subscription-to-tenant association before persistence
 6. It recalculates `organizations.plan` from current active/trialing subscriptions; the plan column is not writable by authenticated tenant users
 7. Existing active/trialing/past-due/incomplete subscriptions are managed through the Billing Portal rather than creating a second Checkout subscription
