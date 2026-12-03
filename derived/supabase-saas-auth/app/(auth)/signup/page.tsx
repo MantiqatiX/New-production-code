@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 
 export default function SignupPage() {
+  const router = useRouter()
   const supabase = createClient()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -28,33 +30,51 @@ export default function SignupPage() {
     setLoading(true)
     setError(null)
 
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: fullName },
-        emailRedirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(getSafeRedirectPath()),
-      },
-    })
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: { full_name: fullName.trim() },
+          emailRedirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(getSafeRedirectPath()),
+        },
+      })
 
-    if (error) {
-      setError(error.message)
+      if (error) {
+        setError(error.message)
+        return
+      }
+
+      if (data.session) {
+        router.push(getSafeRedirectPath())
+        router.refresh()
+        return
+      }
+
+      setSuccess(true)
+    } catch (requestError) {
+      console.error('Account creation request failed:', requestError)
+      setError('Could not contact the authentication service. Please try again.')
+    } finally {
       setLoading(false)
-      return
     }
-
-    setSuccess(true)
-    setLoading(false)
   }
 
   async function handleGoogleSignup() {
     setLoading(true)
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(getSafeRedirectPath()) },
-    })
-    if (error) setError(error.message)
-    setLoading(false)
+    setError(null)
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(getSafeRedirectPath()) },
+      })
+      if (error) setError(error.message)
+    } catch (requestError) {
+      console.error('Google signup request failed:', requestError)
+      setError('Could not contact the authentication service. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   if (success) {
@@ -182,10 +202,7 @@ export default function SignupPage() {
           </p>
 
           <p className="mt-4 text-center text-xs text-gray-400">
-            By creating an account, you agree to our{' '}
-            <Link href="/terms" className="underline hover:text-gray-600">Terms</Link>
-            {' '}and{' '}
-            <Link href="/privacy" className="underline hover:text-gray-600">Privacy Policy</Link>.
+            Legal terms and privacy disclosures must be configured for your product before production launch.
           </p>
         </div>
       </div>
