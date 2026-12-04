@@ -10,7 +10,15 @@ export const REQUIRED_GATES = [
 const fail = (errors, message) => errors.push(message);
 const isSha = value => typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value);
 const isDigest = value => typeof value === 'string' && /^(sha256:)?[a-f0-9]{64}$/i.test(value);
-const isUtc = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(value);
+const isUtc = value => {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,3})?Z$/.exec(value);
+  if (!match) return false;
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return false;
+  const expected = `${match[1]}${match[2] ? `.${match[2].slice(1).padEnd(3, '0')}` : '.000'}Z`;
+  return new Date(timestamp).toISOString() === expected;
+};
 const isHttpUrl = value => { try { const u = new URL(value); return u.protocol === 'https:'; } catch { return false; } };
 
 export function validateRelease(record, expectedCommit) {
