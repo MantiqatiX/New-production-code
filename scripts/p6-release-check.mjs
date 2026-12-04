@@ -24,33 +24,38 @@ const isHttpUrl = value => { try { const u = new URL(value); return u.protocol =
 export function validateRelease(record, expectedCommit) {
   const errors = [];
   if (!record || typeof record !== 'object') return { ok:false, errors:['Release record must be an object'] };
+  if (record.schema_version !== 1) fail(errors, 'schema_version must be 1');
   if (record.phase !== 'P6') fail(errors, 'phase must be P6');
   if (record.status !== 'VERIFIED') fail(errors, 'release status must be VERIFIED');
   if (!record.release || !isSha(record.release.commit_sha)) fail(errors, 'release.commit_sha must be a full 40-character commit SHA');
+  if (typeof record.release?.version !== 'string' || !record.release.version.trim() || record.release.version === 'UNASSIGNED') fail(errors, 'release.version must be assigned before verification');
   if (!isSha(expectedCommit)) fail(errors, 'an exact expected CI/release commit SHA is required');
   else if (record.release?.commit_sha !== expectedCommit) fail(errors, 'release commit does not match the exact CI commit');
   if (!isDigest(record.release?.artifact_digest)) fail(errors, 'release.artifact_digest must be an immutable SHA-256 digest');
-  if (!record.release?.approver?.trim()) fail(errors, 'release.approver is required');
+  if (typeof record.release?.approver !== 'string' || !record.release.approver.trim()) fail(errors, 'release.approver is required');
   if (!isUtc(record.release?.approval_timestamp_utc)) fail(errors, 'release approval timestamp must be UTC ISO-8601');
   if (record.release?.environment !== 'staging') fail(errors, 'release environment must be staging');
-  if (!record.project?.trim() || record.project === 'TARGET_PROJECT_MUST_BE_CONFIGURED') fail(errors, 'a configured target project is required');
+  if (typeof record.project !== 'string' || !record.project.trim() || record.project === 'TARGET_PROJECT_MUST_BE_CONFIGURED') fail(errors, 'a configured target project is required');
   for (const gate of REQUIRED_GATES) {
     const item = record.gates?.[gate];
     if (!item || item.status !== 'PASS') { fail(errors, `gate ${gate} must be PASS`); continue; }
     if (!isHttpUrl(item.evidence_url)) fail(errors, `gate ${gate} requires an HTTPS evidence URL`);
-    if (!item.owner?.trim()) fail(errors, `gate ${gate} requires an owner`);
+    if (typeof item.owner !== 'string' || !item.owner.trim()) fail(errors, `gate ${gate} requires an owner`);
     if (!isUtc(item.verified_at_utc)) fail(errors, `gate ${gate} requires a UTC verification timestamp`);
   }
   if (record.deployment?.environment !== 'staging') fail(errors, 'P6 verification contract must target staging; production is a separate controlled action');
+  if (typeof record.deployment?.performed !== 'boolean') fail(errors, 'deployment.performed must be an explicit boolean');
+  if (record.deployment?.performed !== true) fail(errors, 'a staging deployment must be performed before P6 can be VERIFIED');
+  if (typeof record.production_authorization?.approved !== 'boolean') fail(errors, 'production_authorization.approved must be an explicit boolean');
   if (record.deployment?.performed === true) {
     if (record.deployment.commit_sha !== record.release?.commit_sha) fail(errors, 'deployed commit must equal the verified release commit');
     if (record.deployment.artifact_digest !== record.release?.artifact_digest) fail(errors, 'deployed artifact digest must equal the verified artifact digest');
     if (!isUtc(record.deployment.deployed_at_utc)) fail(errors, 'staging deployment timestamp must be UTC ISO-8601');
     if (!isHttpUrl(record.deployment.health_check_url)) fail(errors, 'staging health check requires an HTTPS URL');
-    if (!record.deployment.rollback_reference?.trim()) fail(errors, 'staging deployment requires a rollback reference');
+    if (typeof record.deployment.rollback_reference !== 'string' || !record.deployment.rollback_reference.trim()) fail(errors, 'staging deployment requires a rollback reference');
   }
   if (record.production_authorization?.approved === true) {
-    if (!record.production_authorization.approver?.trim()) fail(errors, 'production approval requires a named approver');
+    if (typeof record.production_authorization.approver !== 'string' || !record.production_authorization.approver.trim()) fail(errors, 'production approval requires a named approver');
     if (!isUtc(record.production_authorization.approved_at_utc)) fail(errors, 'production approval timestamp must be UTC ISO-8601');
     if (!isHttpUrl(record.production_authorization.change_record_url)) fail(errors, 'production approval requires an HTTPS change record');
   }
