@@ -7,8 +7,8 @@ const digest = 'b'.repeat(64);
 const now = '2026-12-04T00:00:00Z';
 function validRecord() {
   return {
-    phase:'P6', status:'VERIFIED', project:'MantiqatiX staging',
-    release:{commit_sha:sha,artifact_digest:digest,approver:'Release owner',approval_timestamp_utc:now,environment:'staging'},
+    schema_version:1, phase:'P6', status:'VERIFIED', project:'MantiqatiX staging',
+    release:{version:'2026.12.04-rc1',commit_sha:sha,artifact_digest:digest,approver:'Release owner',approval_timestamp_utc:now,environment:'staging'},
     gates:Object.fromEntries(REQUIRED_GATES.map(g=>[g,{status:'PASS',evidence_url:'https://ci.example.test/evidence/'+g,owner:'QA',verified_at_utc:now}])),
     production_authorization:{approved:false},
     deployment:{performed:true,environment:'staging',commit_sha:sha,artifact_digest:digest,deployed_at_utc:now,health_check_url:'https://staging.example.test/health',rollback_reference:'release-previous-sha'},
@@ -92,6 +92,33 @@ test('rejects impossible UTC calendar dates and out-of-range time values', () =>
   const result=validateRelease(r,sha);
   assert.ok(result.errors.some(e=>e.includes('release approval timestamp')));
   assert.ok(result.errors.some(e=>e.includes('gate build requires a UTC verification timestamp')));
+});
+
+
+test('rejects unassigned release version and unsupported schema version', () => {
+  const r=validRecord(); r.release.version='UNASSIGNED'; r.schema_version=2;
+  const result=validateRelease(r,sha);
+  assert.ok(result.errors.some(e=>e.includes('release.version must be assigned')));
+  assert.ok(result.errors.some(e=>e.includes('schema_version must be 1')));
+});
+
+test('requires a real staging deployment before marking P6 VERIFIED', () => {
+  const r=validRecord(); r.deployment.performed=false;
+  const result=validateRelease(r,sha);
+  assert.ok(result.errors.some(e=>e.includes('staging deployment must be performed')));
+});
+
+test('rejects non-boolean deployment and production authorization flags', () => {
+  const r=validRecord(); r.deployment.performed='true'; r.production_authorization.approved='false';
+  const result=validateRelease(r,sha);
+  assert.ok(result.errors.some(e=>e.includes('deployment.performed must be an explicit boolean')));
+  assert.ok(result.errors.some(e=>e.includes('production_authorization.approved must be an explicit boolean')));
+});
+
+test('malformed gate ownership is rejected without throwing', () => {
+  const r=validRecord(); r.gates.build.owner=42;
+  const result=validateRelease(r,sha);
+  assert.ok(result.errors.some(e=>e.includes('gate build requires an owner')));
 });
 
 test('accepts valid UTC timestamps with fractional seconds', () => {
