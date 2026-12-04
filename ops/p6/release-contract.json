@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "phase": "P6",
+  "project": "TARGET_PROJECT_MUST_BE_CONFIGURED",
+  "release": {
+    "version": "UNASSIGNED",
+    "commit_sha": "",
+    "artifact_digest": "",
+    "environment": "staging",
+    "approver": "",
+    "approval_timestamp_utc": ""
+  },
+  "status": "NOT_CONFIGURED",
+  "gates": {
+    "build": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "typescript": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "lint": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "unit_tests": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "integration_tests": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "browser_e2e": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "mobile": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "accessibility": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "performance": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "security_review": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "backup_restore": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "rollback_drill": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    },
+    "staging_smoke": {
+      "status": "NOT_RUN",
+      "evidence_url": "",
+      "owner": "",
+      "verified_at_utc": "",
+      "notes": ""
+    }
+  },
+  "production_authorization": {
+    "approved": false,
+    "approver": "",
+    "approved_at_utc": "",
+    "change_record_url": ""
+  },
+  "deployment": {
+    "performed": false,
+    "environment": "staging",
+    "commit_sha": "",
+    "artifact_digest": "",
+    "deployed_at_utc": "",
+    "health_check_url": "",
+    "rollback_reference": ""
+  },
+  "policy": {
+    "require_exact_commit": true,
+    "require_immutable_artifact_digest": true,
+    "production_deployment_requires_separate_approval": true,
+    "never_run_live_deployment_from_validation_workflow": true
+  }
+}
