@@ -47,6 +47,7 @@ jobs:
           const contract = JSON.parse(fs.readFileSync('ops/p6/release-contract.json', 'utf8'));
           if (contract.status === 'NOT_CONFIGURED') {
             const safeDefault =
+              contract.schema_version === 1 &&
               contract.phase === 'P6' &&
               contract.project === 'TARGET_PROJECT_MUST_BE_CONFIGURED' &&
               contract.release?.version === 'UNASSIGNED' &&
@@ -70,12 +71,14 @@ jobs:
               contract.policy?.require_immutable_artifact_digest === true &&
               contract.policy?.production_deployment_requires_separate_approval === true &&
               contract.policy?.never_run_live_deployment_from_validation_workflow === true &&
+              Object.keys(contract.gates || {}).length === REQUIRED_GATES.length &&
               REQUIRED_GATES.every(gate => {
                 const item = contract.gates?.[gate];
                 return item?.status === 'NOT_RUN' &&
                   item.evidence_url === '' &&
                   item.owner === '' &&
-                  item.verified_at_utc === '';
+                  item.verified_at_utc === '' &&
+                  item.notes === '';
               });
             if (!safeDefault) {
               console.error('P6 safe-default contract is inconsistent or partially populated.');
