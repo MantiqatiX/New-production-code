@@ -29,8 +29,8 @@ CREATE OR REPLACE FUNCTION public.accept_invitation(invite_token TEXT)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
-AS $$
+SET search_path = ''
+AS $p1$
 DECLARE
   _invite public.invitations%ROWTYPE;
   _email TEXT;
@@ -91,7 +91,7 @@ BEGIN
     'already_member', _already_member
   );
 END;
-$$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.accept_invitation(TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.accept_invitation(TEXT) TO authenticated;
@@ -101,8 +101,8 @@ CREATE OR REPLACE FUNCTION public.notify_new_member()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
-AS $$
+SET search_path = ''
+AS $p1$
 DECLARE
   _new_member_name TEXT;
   _org_name TEXT;
@@ -140,7 +140,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$p1$;
 
 DROP TRIGGER IF EXISTS on_member_joined ON public.organization_members;
 CREATE TRIGGER on_member_joined
@@ -152,11 +152,19 @@ CREATE TRIGGER on_member_joined
 CREATE OR REPLACE FUNCTION public.guard_api_key_updates()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SET search_path = public
-AS $$
+SECURITY INVOKER
+SET search_path = ''
+AS $p1$
 BEGIN
   IF auth.role() = 'service_role' THEN
     RETURN NEW;
+  END IF;
+
+  -- Revocation is irreversible for browser roles. A service-role server
+  -- operation is the only path that may update usage metadata afterward.
+  IF OLD.revoked_at IS NOT NULL THEN
+    RAISE EXCEPTION 'API keys may only be revoked once'
+      USING ERRCODE = 'P0001';
   END IF;
 
   IF (to_jsonb(NEW) - 'revoked_at') IS DISTINCT FROM (to_jsonb(OLD) - 'revoked_at') THEN
@@ -165,13 +173,15 @@ BEGIN
   END IF;
 
   IF NEW.revoked_at IS NULL THEN
-    RAISE EXCEPTION 'API keys may only be revoked'
-      USING ERRCODE = '42501';
+    RAISE EXCEPTION 'API keys may only be revoked once'
+      USING ERRCODE = 'P0001';
   END IF;
 
   RETURN NEW;
 END;
-$$;
+$p1$;
+
+REVOKE ALL ON FUNCTION public.guard_api_key_updates() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS tr_guard_api_key_updates ON public.api_keys;
 CREATE TRIGGER tr_guard_api_key_updates

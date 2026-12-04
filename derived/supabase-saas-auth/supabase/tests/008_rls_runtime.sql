@@ -92,14 +92,15 @@ BEGIN
     RAISE EXCEPTION 'Invitation RLS leaked tenants: expected 1 row, got %', _count;
   END IF;
 
-  SELECT count(*) INTO _count FROM public.api_keys;
+  SELECT count(id) INTO _count FROM public.api_keys;
   IF _count <> 1 THEN
     RAISE EXCEPTION 'API-key RLS leaked tenants: expected 1 row, got %', _count;
   END IF;
 
-  SELECT count(*) INTO _count FROM public.webhooks;
-  IF _count <> 1 THEN
-    RAISE EXCEPTION 'Webhook RLS leaked tenants: expected 1 row, got %', _count;
+  -- Outbound webhook registrations contain server-side signing secrets.
+  -- Authenticated browser roles are intentionally denied table access.
+  IF has_table_privilege('authenticated', 'public.webhooks', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated users can read server-managed webhook registrations';
   END IF;
 
   SELECT count(*) INTO _count FROM public.audit_logs;

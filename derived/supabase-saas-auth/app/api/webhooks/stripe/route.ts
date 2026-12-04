@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createAdminClient } from '@/lib/supabase/server'
+import { resolveSubscriptionOrgId } from '@/lib/billing/resolve-org-id.mjs'
 
 const VALID_SUBSCRIPTION_STATUSES = new Set([
   'trialing', 'active', 'past_due', 'canceled',
@@ -204,8 +205,14 @@ async function upsertSubscription(
     .maybeSingle()
   if (lookupError) throw lookupError
 
-  const orgId = requestedOrgId ?? subscription.metadata?.org_id ?? existing?.org_id
-  if (!orgId) throw new Error('Stripe subscription has no trusted organization reference')
+  // The database binding is authoritative for an existing subscription.
+  // Metadata and checkout references must agree; neither may move a subscription
+  // from one tenant to another when a later or replayed event is received.
+  const orgId = resolveSubscriptionOrgId({
+    existingOrgId: existing?.org_id,
+    metadataOrgId: subscription.metadata?.org_id,
+    checkoutOrgId: requestedOrgId,
+  })
 
   const plan = getPlanFromPriceId(subscription.items.data[0]?.price.id)
   const status = normalizeSubscriptionStatus(subscription.status)

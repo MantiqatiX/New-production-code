@@ -21,8 +21,16 @@ CREATE SCHEMA IF NOT EXISTS auth;
 
 CREATE TABLE IF NOT EXISTS auth.users (
   id UUID PRIMARY KEY,
+  instance_id UUID,
+  aud TEXT,
+  role TEXT,
   email TEXT UNIQUE,
-  raw_user_meta_data JSONB NOT NULL DEFAULT '{}'::jsonb
+  encrypted_password TEXT,
+  email_confirmed_at TIMESTAMPTZ DEFAULT now(),
+  raw_app_meta_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  raw_user_meta_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
 );
 
 CREATE OR REPLACE FUNCTION auth.uid()

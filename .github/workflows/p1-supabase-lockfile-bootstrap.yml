@@ -1,0 +1,102 @@
+name: P1 Supabase derived lockfile bootstrap
+
+on:
+  push:
+    branches:
+      - phase/p1-reusable-foundation
+    paths:
+      - ".github/workflows/p1-supabase-lockfile-bootstrap.yml"
+      - "derived/supabase-saas-auth/package.json"
+      - "derived/supabase-saas-auth/package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: p1-supabase-lockfile-bootstrap-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-and-verify:
+    name: Generate and verify derived Supabase npm lockfile
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: derived/supabase-saas-auth
+    env:
+      NEXT_PUBLIC_APP_URL: https://example.invalid
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key-for-build-only
+      SUPABASE_SERVICE_ROLE_KEY: placeholder-service-role-key-for-build-only
+      STRIPE_SECRET_KEY: sk_test_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_placeholder
+      STRIPE_PRICE_STARTER_MONTHLY: price_starter_monthly_placeholder
+      STRIPE_PRICE_STARTER_ANNUAL: price_starter_annual_placeholder
+      STRIPE_PRICE_PRO_MONTHLY: price_pro_monthly_placeholder
+      STRIPE_PRICE_PRO_ANNUAL: price_pro_annual_placeholder
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate package-lock.json without install scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Commit the generated lockfile to this P1 branch only
+        shell: bash
+        env:
+          TARGET_BRANCH: phase/p1-reusable-foundation
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_NAME}" != "${TARGET_BRANCH}" ]]; then
+            echo "Refusing to write a derived lockfile outside ${TARGET_BRANCH}."
+            exit 1
+          fi
+
+          GENERATED_LOCK="${RUNNER_TEMP}/supabase-saas-auth-package-lock.json"
+          cp package-lock.json "${GENERATED_LOCK}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          for attempt in 1 2 3; do
+            git fetch origin "${TARGET_BRANCH}"
+            git reset --hard FETCH_HEAD
+            cp "${GENERATED_LOCK}" package-lock.json
+            git add package-lock.json
+
+            if git diff --cached --quiet; then
+              echo "package-lock.json is already current."
+              break
+            fi
+
+            git commit -m "build(supabase): add reproducible derived npm lockfile"
+            if git push origin "HEAD:${TARGET_BRANCH}"; then
+              break
+            fi
+
+            echo "P1 branch advanced during push attempt ${attempt}; retrying against latest head."
+            if [[ "${attempt}" -eq 3 ]]; then
+              echo "Could not update the P1 branch after three fast-forward attempts." >&2
+              exit 1
+            fi
+          done
+
+      - name: Clean install from the generated lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Run focused Stripe tenant-binding tests
+        run: npm run test
+
+      - name: TypeScript validation
+        run: npm run typecheck
+
+      - name: Production build
+        run: npm run build

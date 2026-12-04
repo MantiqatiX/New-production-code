@@ -3,7 +3,7 @@
 
 -- The original membership FK points to auth.users, which is not exposed for
 -- relational selects. Add a public profile FK for the team view.
-DO $$
+DO $p1$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -15,20 +15,20 @@ BEGIN
       FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
   END IF;
 END;
-$$;
+$p1$;
 
 -- Lock the search path for SECURITY DEFINER helpers and auth trigger.
-ALTER FUNCTION auth.user_org_ids() SET search_path = public;
-ALTER FUNCTION auth.user_org_role(UUID) SET search_path = public;
-ALTER FUNCTION public.handle_new_user() SET search_path = public;
+ALTER FUNCTION private.user_org_ids() SET search_path = '';
+ALTER FUNCTION private.user_org_role(UUID) SET search_path = '';
+ALTER FUNCTION public.handle_new_user() SET search_path = '';
 
 -- Match the application permission check: owners and admins may edit general
 -- organization details.
 DROP POLICY IF EXISTS "organizations: owners update" ON public.organizations;
 CREATE POLICY "organizations: owners and admins update"
   ON public.organizations FOR UPDATE
-  USING (auth.user_org_role(id) IN ('owner', 'admin'))
-  WITH CHECK (auth.user_org_role(id) IN ('owner', 'admin'));
+  USING (private.user_org_role(id) IN ('owner', 'admin'))
+  WITH CHECK (private.user_org_role(id) IN ('owner', 'admin'));
 
 -- Replace broad FOR ALL membership permissions with narrowly scoped access.
 DROP POLICY IF EXISTS "org_members: see same org" ON public.organization_members;
@@ -36,14 +36,14 @@ DROP POLICY IF EXISTS "org_members: owners manage" ON public.organization_member
 
 CREATE POLICY "org_members: same org read"
   ON public.organization_members FOR SELECT
-  USING (org_id IN (SELECT auth.user_org_ids()));
+  USING (org_id IN (SELECT private.user_org_ids()));
 
 CREATE POLICY "org_members: owner or admin insert"
   ON public.organization_members FOR INSERT
   WITH CHECK (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role IN ('member', 'viewer')
     )
   );
@@ -51,16 +51,16 @@ CREATE POLICY "org_members: owner or admin insert"
 CREATE POLICY "org_members: owner or admin update"
   ON public.organization_members FOR UPDATE
   USING (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role IN ('member', 'viewer')
     )
   )
   WITH CHECK (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role IN ('member', 'viewer')
     )
   );
@@ -68,9 +68,9 @@ CREATE POLICY "org_members: owner or admin update"
 CREATE POLICY "org_members: owner or admin delete"
   ON public.organization_members FOR DELETE
   USING (
-    auth.user_org_role(org_id) = 'owner'
+    private.user_org_role(org_id) = 'owner'
     OR (
-      auth.user_org_role(org_id) = 'admin'
+      private.user_org_role(org_id) = 'admin'
       AND role IN ('member', 'viewer')
     )
   );
@@ -78,9 +78,9 @@ CREATE POLICY "org_members: owner or admin delete"
 CREATE OR REPLACE FUNCTION public.guard_organization_member_changes()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+SECURITY INVOKER
+SET search_path = ''
+AS $p1$
 DECLARE
   _org_id UUID;
   _actor_role TEXT;
@@ -97,7 +97,7 @@ BEGIN
     _org_id := NEW.org_id;
   END IF;
 
-  _actor_role := auth.user_org_role(_org_id);
+  _actor_role := private.user_org_role(_org_id);
 
   -- Workspace bootstrap: the only member is the owner inserted in the same
   -- transaction as the organization by create_organization_with_owner().
@@ -193,7 +193,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$p1$;
 
 DROP TRIGGER IF EXISTS tr_guard_organization_member_changes
   ON public.organization_members;
@@ -207,8 +207,8 @@ CREATE OR REPLACE FUNCTION public.create_organization_with_owner(org_name TEXT)
 RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
-AS $$
+SET search_path = ''
+AS $p1$
 DECLARE
   _org_id UUID;
   _base_slug TEXT;
@@ -246,7 +246,7 @@ BEGIN
 
   RETURN _org_id;
 END;
-$$;
+$p1$;
 
 REVOKE ALL ON FUNCTION public.create_organization_with_owner(TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_organization_with_owner(TEXT) TO authenticated;
@@ -262,11 +262,16 @@ CREATE POLICY "notifications: mark own read"
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+-- Notification creation and deletion are server-owned operations. RLS remains
+-- an additional row-level boundary; table privileges reject these writes early.
+REVOKE INSERT, DELETE ON public.notifications FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.guard_notification_updates()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SET search_path = public
-AS $$
+SECURITY INVOKER
+SET search_path = ''
+AS $p1$
 BEGIN
   IF auth.role() = 'service_role' THEN
     RETURN NEW;
@@ -284,7 +289,9 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$p1$;
+
+REVOKE ALL ON FUNCTION public.guard_notification_updates() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS tr_guard_notification_updates ON public.notifications;
 CREATE TRIGGER tr_guard_notification_updates

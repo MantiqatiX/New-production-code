@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'derived/supabase-saas-auth/**'
+      - 'derived/mkdirs/**'
       - '.github/workflows/derived-supabase-validation.yml'
   pull_request:
     paths:
@@ -43,11 +44,130 @@ jobs:
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
 
+      - name: Stripe subscription tenant-binding regression tests
+        run: npm run test
+
       - name: TypeScript validation
         run: npm run typecheck
 
       - name: Production build
         run: npm run build
+
+
+  mkdirs:
+    name: Mkdirs security and application validation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: derived/mkdirs
+    env:
+      NEXT_PUBLIC_APP_URL: https://example.invalid
+      NEXT_PUBLIC_SANITY_DATASET: production
+      NEXT_PUBLIC_SANITY_PROJECT_ID: testproject
+      SANITY_API_TOKEN: ci-placeholder-sanity-token
+      AUTH_SECRET: ci-placeholder-auth-secret-not-for-production
+      AUTH_GOOGLE_ID: ci-placeholder-google-client
+      AUTH_GOOGLE_SECRET: ci-placeholder-google-secret
+      AUTH_GITHUB_ID: ci-placeholder-github-client
+      AUTH_GITHUB_SECRET: ci-placeholder-github-secret
+      RESEND_API_KEY: re_placeholder
+      RESEND_EMAIL_FROM: ci@example.invalid
+      RESEND_EMAIL_ADMIN: ci@example.invalid
+      STRIPE_API_KEY: sk_test_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_placeholder
+      STRIPE_PRO_PRICE_ID: price_pro_ci123456
+      STRIPE_SPONSOR_PRICE_ID: price_sponsor_ci123456
+      RATE_LIMIT_TRUSTED_IP_HEADER: x-ci-client-ip
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm 9
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: derived/mkdirs/pnpm-lock.yaml
+
+      - name: Install frozen dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Regenerate Sanity schema and TypeScript contracts
+        run: pnpm typegen
+
+      - name: GROQ query-builder regression tests
+        run: pnpm test
+
+      - name: Read-only static analysis for hardened paths
+        run: >-
+          pnpm exec biome check
+          src/auth.config.ts
+          src/auth.ts
+          src/data/account.ts
+          src/data/blog.ts
+          src/data/item.ts
+          src/data/order.ts
+          src/data/password-reset-token.ts
+          src/data/submission.ts
+          src/data/user.ts
+          src/data/verification-token.ts
+          src/lib/discord.ts
+          src/lib/groq/item-query-builder.mjs
+          src/lib/groq/item-query-builder.test.mjs
+          src/lib/groq/public-fields.test.mjs
+          src/lib/identity-security.ts
+          src/lib/mail.ts
+          src/lib/payment-security.ts
+          src/lib/rate-limit-key.mjs
+          src/lib/rate-limit-key.test.mjs
+          src/lib/rate-limit.ts
+          src/lib/submission.ts
+          scripts/cleanup-rate-limit-buckets.ts
+          src/sanity/schemas/documents/rate-limit-bucket.ts
+          src/lib/token-security.ts
+          src/lib/utils.ts
+          src/lib/workflow-security.mjs
+          src/sanity/lib/queries.ts
+          src/sanity/sanity-adapter.ts
+          src/types/index.d.ts
+          src/actions/create-checkout-session.ts
+          src/actions/edit.ts
+          src/actions/login.ts
+          src/actions/publish.ts
+          src/actions/register.ts
+          src/actions/reset.ts
+          src/actions/new-password.ts
+          src/actions/new-verification.ts
+          src/app/api/draft/route.tsx
+          src/app/api/send-email/route.ts
+          src/app/api/upload-image/route.ts
+          src/app/api/webhook/route.ts
+          src/components/item/item-bread-crumb.tsx
+          src/components/item/item-card.tsx
+          src/components/item/item-card-2.tsx
+          src/components/item/item-card-sponsor.tsx
+          src/components/payment/free-plan-button.tsx
+          src/components/payment/pro-plan-button.tsx
+          src/components/payment/sponsor-plan-button.tsx
+          src/sanity/schemas/documents/auth/password-reset-token.ts
+          src/sanity/schemas/documents/auth/verification-token.ts
+          src/sanity/schemas/documents/order/order.ts
+          tests/identity-security.test.ts
+          tests/payment-security.test.ts
+          tests/token-security.test.ts
+          tests/workflow-security.test.mjs
+          scripts/migrate-one-time-tokens.ts
+
+      - name: TypeScript validation
+        run: pnpm exec tsc --noEmit
+
+      - name: Production build with placeholder-only credentials
+        run: pnpm build
 
   database:
     runs-on: ubuntu-latest
@@ -93,5 +213,6 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/005_schema_contract.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/006_security_contract.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/007_tenant_runtime.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/008_rls_runtime.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/p1_security.test.sql
+          bash supabase/tests/concurrent_workspace_bootstrap.sh

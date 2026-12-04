@@ -1,0 +1,80 @@
+name: Derived Supabase SaaS Auth CI
+
+on:
+  push:
+    branches: ["phase/p1-reusable-foundation"]
+    paths:
+      - "derived/supabase-saas-auth/**"
+  pull_request:
+    paths:
+      - "derived/supabase-saas-auth/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: derived-supabase-auth-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database-and-app:
+    name: Database security tests and application validation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: derived/supabase-saas-auth
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start disposable Supabase stack
+        run: supabase start
+
+      - name: Apply all migrations
+        run: supabase db reset
+
+      - name: Run database regression tests
+        run: supabase test db
+
+      - name: Generate database types from migrated schema
+        run: supabase gen types typescript --local > lib/database.types.ts
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install pnpm
+        run: npm install --global pnpm@10
+
+      - name: Install application dependencies
+        run: pnpm install --no-frozen-lockfile --strict-peer-dependencies=false
+
+      - name: Billing tenant-binding regression tests
+        run: pnpm test
+
+      - name: TypeScript validation
+        run: pnpm typecheck
+
+      - name: Production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          STRIPE_SECRET_KEY: sk_test_ci_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
+          RESEND_API_KEY: re_ci_placeholder
+        run: pnpm build
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        run: supabase stop --no-backup
