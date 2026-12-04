@@ -48,9 +48,27 @@ jobs:
           if (contract.status === 'NOT_CONFIGURED') {
             const safeDefault =
               contract.phase === 'P6' &&
+              contract.project === 'TARGET_PROJECT_MUST_BE_CONFIGURED' &&
+              contract.release?.version === 'UNASSIGNED' &&
+              contract.release?.commit_sha === '' &&
+              contract.release?.artifact_digest === '' &&
+              contract.release?.environment === 'staging' &&
+              contract.release?.approver === '' &&
+              contract.release?.approval_timestamp_utc === '' &&
               contract.production_authorization?.approved === false &&
+              contract.production_authorization?.approver === '' &&
+              contract.production_authorization?.approved_at_utc === '' &&
+              contract.production_authorization?.change_record_url === '' &&
               contract.deployment?.performed === false &&
               contract.deployment?.environment === 'staging' &&
+              contract.deployment?.commit_sha === '' &&
+              contract.deployment?.artifact_digest === '' &&
+              contract.deployment?.deployed_at_utc === '' &&
+              contract.deployment?.health_check_url === '' &&
+              contract.deployment?.rollback_reference === '' &&
+              contract.policy?.require_exact_commit === true &&
+              contract.policy?.require_immutable_artifact_digest === true &&
+              contract.policy?.production_deployment_requires_separate_approval === true &&
               contract.policy?.never_run_live_deployment_from_validation_workflow === true &&
               REQUIRED_GATES.every(gate => {
                 const item = contract.gates?.[gate];
