@@ -27,10 +27,13 @@ export function validateRelease(record, expectedCommit) {
   if (record.phase !== 'P6') fail(errors, 'phase must be P6');
   if (record.status !== 'VERIFIED') fail(errors, 'release status must be VERIFIED');
   if (!record.release || !isSha(record.release.commit_sha)) fail(errors, 'release.commit_sha must be a full 40-character commit SHA');
-  if (expectedCommit && record.release?.commit_sha !== expectedCommit) fail(errors, 'release commit does not match the exact CI commit');
+  if (!isSha(expectedCommit)) fail(errors, 'an exact expected CI/release commit SHA is required');
+  else if (record.release?.commit_sha !== expectedCommit) fail(errors, 'release commit does not match the exact CI commit');
   if (!isDigest(record.release?.artifact_digest)) fail(errors, 'release.artifact_digest must be an immutable SHA-256 digest');
   if (!record.release?.approver?.trim()) fail(errors, 'release.approver is required');
   if (!isUtc(record.release?.approval_timestamp_utc)) fail(errors, 'release approval timestamp must be UTC ISO-8601');
+  if (record.release?.environment !== 'staging') fail(errors, 'release environment must be staging');
+  if (!record.project?.trim() || record.project === 'TARGET_PROJECT_MUST_BE_CONFIGURED') fail(errors, 'a configured target project is required');
   for (const gate of REQUIRED_GATES) {
     const item = record.gates?.[gate];
     if (!item || item.status !== 'PASS') { fail(errors, `gate ${gate} must be PASS`); continue; }
@@ -44,12 +47,16 @@ export function validateRelease(record, expectedCommit) {
     if (record.deployment.artifact_digest !== record.release?.artifact_digest) fail(errors, 'deployed artifact digest must equal the verified artifact digest');
     if (!isUtc(record.deployment.deployed_at_utc)) fail(errors, 'staging deployment timestamp must be UTC ISO-8601');
     if (!isHttpUrl(record.deployment.health_check_url)) fail(errors, 'staging health check requires an HTTPS URL');
+    if (!record.deployment.rollback_reference?.trim()) fail(errors, 'staging deployment requires a rollback reference');
   }
   if (record.production_authorization?.approved === true) {
     if (!record.production_authorization.approver?.trim()) fail(errors, 'production approval requires a named approver');
     if (!isUtc(record.production_authorization.approved_at_utc)) fail(errors, 'production approval timestamp must be UTC ISO-8601');
     if (!isHttpUrl(record.production_authorization.change_record_url)) fail(errors, 'production approval requires an HTTPS change record');
   }
+  if (record.policy?.require_exact_commit !== true) fail(errors, 'policy must require exact commit identity');
+  if (record.policy?.require_immutable_artifact_digest !== true) fail(errors, 'policy must require an immutable artifact digest');
+  if (record.policy?.production_deployment_requires_separate_approval !== true) fail(errors, 'policy must require separate production approval');
   if (record.policy?.never_run_live_deployment_from_validation_workflow !== true) fail(errors, 'live deployment must remain outside the validation workflow');
   return { ok: errors.length === 0, errors };
 }
