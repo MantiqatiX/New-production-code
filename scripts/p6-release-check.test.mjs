@@ -7,23 +7,28 @@ const digest = 'b'.repeat(64);
 const now = '2026-12-04T00:00:00Z';
 function validRecord() {
   return {
-    phase:'P6', status:'VERIFIED',
-    release:{commit_sha:sha,artifact_digest:digest,approver:'Release owner',approval_timestamp_utc:now},
+    phase:'P6', status:'VERIFIED', project:'MantiqatiX staging',
+    release:{commit_sha:sha,artifact_digest:digest,approver:'Release owner',approval_timestamp_utc:now,environment:'staging'},
     gates:Object.fromEntries(REQUIRED_GATES.map(g=>[g,{status:'PASS',evidence_url:'https://ci.example.test/evidence/'+g,owner:'QA',verified_at_utc:now}])),
     production_authorization:{approved:false},
-    deployment:{performed:true,environment:'staging',commit_sha:sha,artifact_digest:digest,deployed_at_utc:now,health_check_url:'https://staging.example.test/health'},
-    policy:{never_run_live_deployment_from_validation_workflow:true},
+    deployment:{performed:true,environment:'staging',commit_sha:sha,artifact_digest:digest,deployed_at_utc:now,health_check_url:'https://staging.example.test/health',rollback_reference:'release-previous-sha'},
+    policy:{require_exact_commit:true,require_immutable_artifact_digest:true,production_deployment_requires_separate_approval:true,never_run_live_deployment_from_validation_workflow:true},
   };
 }
 
 test('safe default contract is blocked until evidence is supplied', () => {
-  const result = validateRelease({phase:'P6',status:'NOT_CONFIGURED',gates:{},deployment:{environment:'staging'},policy:{never_run_live_deployment_from_validation_workflow:true}});
+  const result = validateRelease({phase:'P6',status:'NOT_CONFIGURED',gates:{},deployment:{environment:'staging'},policy:{never_run_live_deployment_from_validation_workflow:true}},sha);
   assert.equal(result.ok,false);
   assert.ok(result.errors.length >= REQUIRED_GATES.length);
 });
 
 test('complete staging evidence passes for the exact commit', () => {
   assert.deepEqual(validateRelease(validRecord(),sha),{ok:true,errors:[]});
+});
+
+test('rejects missing exact commit context', () => {
+  const result=validateRelease(validRecord());
+  assert.ok(result.errors.some(e=>e.includes('exact expected CI/release commit')));
 });
 
 test('rejects evidence for a different commit', () => {
@@ -57,6 +62,27 @@ test('does not allow the verification contract to perform a production deploymen
   const r=validRecord(); r.deployment.environment='production';
   const result=validateRelease(r,sha);
   assert.ok(result.errors.some(e=>e.includes('target staging')));
+});
+
+test('rejects missing rollback reference for a staging deployment', () => {
+  const r=validRecord(); r.deployment.rollback_reference='';
+  const result=validateRelease(r,sha);
+  assert.ok(result.errors.some(e=>e.includes('rollback reference')));
+});
+
+test('requires every release policy invariant to be enabled', () => {
+  const r=validRecord(); r.policy.require_exact_commit=false; r.policy.require_immutable_artifact_digest=false; r.policy.production_deployment_requires_separate_approval=false;
+  const result=validateRelease(r,sha);
+  assert.ok(result.errors.some(e=>e.includes('exact commit identity')));
+  assert.ok(result.errors.some(e=>e.includes('immutable artifact digest')));
+  assert.ok(result.errors.some(e=>e.includes('separate production approval')));
+});
+
+test('rejects unconfigured target project and non-staging release identity', () => {
+  const r=validRecord(); r.project='TARGET_PROJECT_MUST_BE_CONFIGURED'; r.release.environment='production';
+  const result=validateRelease(r,sha);
+  assert.ok(result.errors.some(e=>e.includes('configured target project')));
+  assert.ok(result.errors.some(e=>e.includes('release environment must be staging')));
 });
 
 test('rejects impossible UTC calendar dates and out-of-range time values', () => {
