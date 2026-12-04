@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate P6 gate logic (no deployment)
+    name: Validate P6 release contract (no deployment)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,6 +36,42 @@ jobs:
           node-version: 22
       - name: Run P6 gate unit tests
         run: node --test scripts/p6-release-check.test.mjs
-      - name: Confirm the release contract is safely blocked by default
+      - name: Validate safe default or exact-commit release evidence
+        env:
+          GITHUB_SHA: ${{ github.sha }}
         run: |
-          node --input-type=module -e "import fs from 'node:fs'; const c=JSON.parse(fs.readFileSync('ops/p6/release-contract.json','utf8')); if(c.phase!=='P6'||c.status!=='NOT_CONFIGURED'||c.production_authorization.approved!==false||c.deployment.performed!==false) process.exit(1); console.log('Safe default verified: release blocked; no deployment configured.');"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { REQUIRED_GATES, validateRelease } from './scripts/p6-release-check.mjs';
+
+          const contract = JSON.parse(fs.readFileSync('ops/p6/release-contract.json', 'utf8'));
+          if (contract.status === 'NOT_CONFIGURED') {
+            const safeDefault =
+              contract.phase === 'P6' &&
+              contract.production_authorization?.approved === false &&
+              contract.deployment?.performed === false &&
+              contract.deployment?.environment === 'staging' &&
+              contract.policy?.never_run_live_deployment_from_validation_workflow === true &&
+              REQUIRED_GATES.every(gate => {
+                const item = contract.gates?.[gate];
+                return item?.status === 'NOT_RUN' &&
+                  item.evidence_url === '' &&
+                  item.owner === '' &&
+                  item.verified_at_utc === '';
+              });
+            if (!safeDefault) {
+              console.error('P6 safe-default contract is inconsistent or partially populated.');
+              process.exit(1);
+            }
+            console.log('Safe default verified: release blocked; no deployment configured.');
+            process.exit(0);
+          }
+
+          const result = validateRelease(contract, process.env.GITHUB_SHA);
+          if (!result.ok) {
+            console.error('P6 RELEASE GATE: BLOCKED');
+            for (const error of result.errors) console.error('- ' + error);
+            process.exit(1);
+          }
+          console.log('P6 RELEASE GATE: VERIFIED for exact commit (staging evidence only; no deployment).');
+          NODE
