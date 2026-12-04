@@ -58,3 +58,18 @@ test('does not allow the verification contract to perform a production deploymen
   const result=validateRelease(r,sha);
   assert.ok(result.errors.some(e=>e.includes('target staging')));
 });
+
+test('rejects impossible UTC calendar dates and out-of-range time values', () => {
+  const r=validRecord();
+  r.release.approval_timestamp_utc='2026-02-31T00:00:00Z';
+  r.gates.build.verified_at_utc='2026-12-04T25:61:61Z';
+  const result=validateRelease(r,sha);
+  assert.ok(result.errors.some(e=>e.includes('release approval timestamp')));
+  assert.ok(result.errors.some(e=>e.includes('gate build requires a UTC verification timestamp')));
+});
+
+test('accepts valid UTC timestamps with fractional seconds', () => {
+  const r=validRecord();
+  r.release.approval_timestamp_utc='2026-12-04T00:00:00.125Z';
+  assert.deepEqual(validateRelease(r,sha),{ok:true,errors:[]});
+});
